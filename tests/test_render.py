@@ -159,3 +159,40 @@ def test_person_audio_level_changes_mouth_pixels():
     render.draw_person(closed, {**obj, "_audio_level": 0.0}, 0.2)
     render.draw_person(opened, {**obj, "_audio_level": 1.0}, 0.2)
     assert closed.tobytes() != opened.tobytes()
+
+
+def test_bengali_phonemes_map_to_viseme_classes():
+    from lip_sync import phoneme_to_viseme
+    assert phoneme_to_viseme("m") == "MBP"
+    assert phoneme_to_viseme("a") == "AA"
+    assert phoneme_to_viseme("u") == "U"
+    assert phoneme_to_viseme("sh") == "REST"  # unknown labels fail safely
+
+
+def test_phoneme_timeline_selects_correct_viseme_and_time():
+    from lip_sync import viseme_at
+    timeline = [
+        {"start": 0.0, "end": 0.1, "phoneme": "m"},
+        {"start": 0.1, "end": 0.3, "phoneme": "a"},
+        {"start": 0.3, "end": 0.4, "phoneme": "u"},
+    ]
+    assert viseme_at(0.05, timeline)["viseme"] == "MBP"
+    assert viseme_at(0.20, timeline)["viseme"] == "AA"
+    assert viseme_at(0.35, timeline)["viseme"] == "U"
+    assert viseme_at(0.50, timeline)["viseme"] == "REST"
+
+
+def test_phoneme_timeline_rejects_negative_duration():
+    from lip_sync import viseme_at
+    with pytest.raises(ValueError, match="end must be"):
+        viseme_at(0.2, [{"start": 0.3, "end": 0.1, "phoneme": "a"}])
+
+
+def test_person_phoneme_viseme_changes_mouth_pixels():
+    from PIL import Image
+    obj = {"type": "person", "x": 120, "y": 245, "size": 180}
+    closed = Image.new("RGBA", (240, 260), (0, 0, 0, 0))
+    open_mouth = Image.new("RGBA", (240, 260), (0, 0, 0, 0))
+    render.draw_person(closed, {**obj, "_viseme_state": {"viseme": "MBP", "opening": 0.02}}, 0.2)
+    render.draw_person(open_mouth, {**obj, "_viseme_state": {"viseme": "AA", "opening": 1.0}}, 0.2)
+    assert closed.tobytes() != open_mouth.tobytes()
