@@ -36,3 +36,8 @@ Characters now support articulated limbs, walking gait, hand/foot details, groun
 ## Bangla and limitations
 Set `font` to a local Bengali Unicode font such as Noto Sans Bengali. Pillow with libraqm is recommended for complex-script shaping; inspect a rendered frame.
 This renderer creates stylized 2D characters. It does not generate photorealistic humans, AI voices, music, or phoneme-accurate audio-to-viseme lip-sync. Audio-energy lip-sync is supported when a person sets `lip_sync: true` and top-level narration is supplied. Supply narration/music as a local audio file.
+
+
+## Phoneme-timed lip-sync
+
+For more precise mouth poses, add a `phonemes` array to a `person`. Each entry uses scene-relative `start`, `end`, and `phoneme` fields. Example: `[{"start":0.00,"end":0.12,"phoneme":"m"},{"start":0.12,"end":0.28,"phoneme":"a"}]`. The renderer maps phonemes to broad viseme classes. Timings must come from a trusted forced aligner or reviewed annotation. Bengali graphemes do not map one-to-one to phonemes; automatic Bengali G2P and forced alignment are future work.
