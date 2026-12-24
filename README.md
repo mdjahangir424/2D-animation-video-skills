@@ -27,3 +27,6 @@ See [SKILL.md](SKILL.md) for the complete scene format and workflow.
 Audio is optional. To add narration, include an `"audio": "narration.mp3"` field in the JSON and place that file at the referenced path. The default demo runs without an audio asset.
 
 **Limit:** This is a 2D renderer, not a photorealistic AI video generator. Audio-driven lip-sync follows voice energy (works with Bengali and other languages) but does not recognize phonemes or visemes. Voice and music must be supplied as audio files.
+
+
+Phoneme-timed lip-sync is supported through a per-character `phonemes` timeline. Provide scene-relative start/end times and phoneme labels; the renderer maps them to broad viseme mouth poses. Automatic Bengali pronunciation conversion and forced alignment are not yet included.
