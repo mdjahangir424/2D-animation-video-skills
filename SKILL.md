@@ -28,6 +28,8 @@ A Bangla font is bundled, so `font` is normally unnecessary.
 - `background_objects`, `objects` (drawn in order)
 - `camera`: `{"from":{"zoom":1},"to":{"zoom":1.1,"x":0,"y":20}}`
 - `transition`: `{"type":"fade"|"crossfade"|"slide"|"wipe"|"iris","duration":0.5}`
+- `shots`: `[{"at":0,"shot":"wide"},{"at":2,"shot":"closeup","target":"mitu"}]` cuts between
+  `wide`, `medium` and `closeup`; `camera` applies only during wide shots
 - `captions`: `[{"start":0.3,"end":2.5,"text":"..."}]`; word highlight is spread evenly over
   the interval, so it is approximate
 
@@ -44,6 +46,12 @@ Any numeric value can animate: `"to": {"x": 800}, "start": 0, "end": 2, "easing"
 - `expression`: `smile`, `happy`, `neutral`, `sad`, `angry`, `surprised`
 - `actions`: `[{"at":2,"arm_pose":"wave","expression":"happy"}]`, poses blend smoothly
 - walking and facing are automatic while `to.x` animates
+- `view`: `front` or `side` (profile); turns are animated when `view` or `facing` changes in `actions`
+- `gait`: `walk` or `run` (a runner moving with `to.x` turns to profile)
+- `hold`: `book`, `ball`, `flower`, `cup`, `phone`, `bag`
+- `sit: true`, or `{"at":2,"sit":true}` in actions; a stool is drawn unless `seat: false`
+- jump: `{"at":1.5,"jump":0.25,"duration":0.6}` (height as a fraction of size)
+- `name`: lets camera shots target this character
 - talking: `speaking: [[start,end]]`; or `lip_sync: true` with top-level `audio`; or `phonemes`.
   With two characters and one narration, give each its own `speaking` intervals.
 
@@ -65,5 +73,5 @@ character, converting times to scene-relative. Timings are estimates from Whispe
 timestamps, **not forced alignment**; review them and do not promise phoneme-perfect lip-sync.
 
 ## Limits
-Flat vector-style characters, front-facing only (`facing` mirrors them). No generated artwork:
+Flat vector-style characters in front and profile views only (no three-quarter or back view). No generated artwork:
 use `image` objects for custom art.

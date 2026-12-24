@@ -7,11 +7,13 @@ from PIL import Image, ImageDraw, ImageFont, features
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from lip_sync import viseme_at
-from characters import draw_person, PRESETS, POSES, EXPRESSIONS
+from characters import draw_person, acting_at, PRESETS, POSES, EXPRESSIONS, VIEWS, GAITS, HOLDABLE, SIT_DROP
 from environments import draw_environment, draw_prop, NAMES as ENVIRONMENTS, PROPS
 
 BUNDLED_FONT = ROOT / "assets" / "fonts" / "NotoSansBengali.ttf"
 OBJECT_TYPES = {"circle", "rect", "text", "person", "image", "prop", "bubble"}
+# visible height and head-to-centre offset, both in units of character size
+SHOTS = {"wide": None, "medium": (1.05, 0.62), "closeup": (0.66, 0.80)}
 TWO_SCENE_TRANSITIONS = {"crossfade", "slide", "wipe", "iris"}
 
 def load_font(path, size, weight="Regular"):
@@ -307,10 +309,21 @@ def validate(cfg):
                 if obj.get("preset","boy") not in PRESETS:
                     raise ValueError(f"Scene {i+1}: unknown character preset {obj['preset']!r}")
                 for state in [obj]+obj.get("actions",[]):
+                    for key,allowed in (("view",VIEWS),("gait",GAITS),("hold",(None,)+HOLDABLE)):
+                        if key in state and state[key] not in allowed:
+                            raise ValueError(f"Scene {i+1}: unknown {key} {state[key]!r}")
+                    if not 0<=float(state.get("jump",0))<=0.6:
+                        raise ValueError(f"Scene {i+1}: jump must be between 0 and 0.6")
                     if state.get("arm_pose","swing") not in POSES:
                         raise ValueError(f"Scene {i+1}: unknown arm_pose {state['arm_pose']!r}")
                     if state.get("expression","smile") not in EXPRESSIONS:
                         raise ValueError(f"Scene {i+1}: unknown expression {state['expression']!r}")
+        names={o.get("name") for o in sc.get("objects",[]) if o.get("type")=="person"}
+        for shot in sc.get("shots",[]):
+            if shot.get("shot","wide") not in SHOTS:
+                raise ValueError(f"Scene {i+1}: unknown shot {shot['shot']!r}; choose from {', '.join(SHOTS)}")
+            if "target" in shot and shot["target"] not in names:
+                raise ValueError(f"Scene {i+1}: shot target {shot['target']!r} is not a named person")
         for cap in sc.get("captions",[]):
             if not float(cap["end"])>float(cap["start"]):
                 raise ValueError(f"Scene {i+1}: caption end must be after start")
@@ -330,6 +343,41 @@ def resolve_paths(cfg, base):
             if obj.get("src"):
                 obj["src"]=fix(obj["src"])
 
+def shot_view(sc, size, t):
+    """(left, top, zoom) of the active close-up or medium shot, or None for wide."""
+    active=None
+    for shot in sorted(sc.get("shots",[]),key=lambda s:float(s.get("at",0))):
+        if t>=float(shot.get("at",0)):
+            active=shot
+    framing=SHOTS.get((active or {}).get("shot","wide"))
+    people=[o for o in sc.get("objects",[]) if o.get("type")=="person"]
+    if not framing or not people:
+        return None
+    person=next((o for o in people if o.get("name")==active.get("target")),people[0])
+    person=value_at(person,t,float(sc["duration"]))
+    w,h=size; tall=float(person.get("size",180))
+    zoom=max(1.0,min(4.0,h/(tall*framing[0]),w/(tall*0.6)))
+    cx=float(person["x"])
+    cy=float(person["y"])-tall*(framing[1]-SIT_DROP*acting_at(person,t)["sit"])
+    left=min(max(cx-w/zoom/2,0),w-w/zoom)
+    top=min(max(cy-h/zoom/2,0),h-h/zoom)
+    return left,top,zoom
+
+def reframe(obj, t, duration, view):
+    """Move an object into shot coordinates; redrawing keeps edges sharp."""
+    o=value_at(obj,t,duration); o.pop("to",None)
+    left,top,z=view
+    if o["type"]=="text":
+        return o  # titles stay fixed on screen
+    for key,offset in (("x",left),("tail_x",left),("y",top),("tail_y",top)):
+        if key in o:
+            o[key]=(o[key]-offset)*z
+    if o["type"]!="bubble":
+        for key,default in (("size",180 if o["type"]=="person" else 200),("r",None),("w",None),("h",None)):
+            if key in o or (key=="size" and default and o["type"] in ("person","prop")):
+                o[key]=o.get(key,default)*z
+    return o
+
 def render_frame(cfg, sc, size, t, level=0.0):
     """Render one finished frame (without transitions) at scene time t."""
     duration=float(sc["duration"]); font=cfg.get("font")
@@ -340,6 +388,11 @@ def render_frame(cfg, sc, size, t, level=0.0):
         draw_background(frame,sc.get("background","#FFFFFF"))
     for obj in sc.get("background_objects",[]):
         draw_object(frame,obj,t,duration,font)
+    view=shot_view(sc,size,t)
+    if view:
+        left,top,z=view
+        box=(left,top,left+size[0]/z,top+size[1]/z)
+        frame=frame.resize(size,Image.Resampling.LANCZOS,box=box)
     for obj in sc.get("objects",[]):
         if obj.get("type")=="person":
             obj=dict(obj)
@@ -350,12 +403,17 @@ def render_frame(cfg, sc, size, t, level=0.0):
                 obj["walk"]=moving and obj.get("walk",True)
                 if "facing" not in obj:
                     obj["facing"]=-1 if moving and to_x<obj["x"] else 1
+                if moving and obj.get("gait")=="run" and "view" not in obj:
+                    obj["view"]="side"
             if obj.get("phonemes"):
                 obj["_viseme_state"]=viseme_at(t,obj["phonemes"])
             elif obj.get("lip_sync"):
                 obj["_audio_level"]=level
+        if view:
+            obj=reframe(obj,t,duration,view)
         draw_object(frame,obj,t,duration,font)
-    frame=apply_camera(frame,sc.get("camera"),t,duration)
+    if not view:
+        frame=apply_camera(frame,sc.get("camera"),t,duration)
     draw_captions(frame,sc.get("captions",[]),t,font)  # captions ignore camera moves
     return frame
 
