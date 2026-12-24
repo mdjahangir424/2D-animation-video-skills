@@ -16,7 +16,7 @@ python render.py examples/advanced_demo.json output.mp4
 - 16:9 and 9:16 video output
 - Animated shapes, text, images and stylized characters
 - Articulated character limbs, walking gait, waving and poses
-- Facial expressions, blinking and timed mouth movement
+- Facial expressions, blinking, timed mouth movement and audio-driven lip-sync
 - Keyframe motion with easing and opacity
 - Animated camera pan/zoom and fade-to-black scene transitions
 - Text wrapping and optional narration/music audio muxing
@@ -26,4 +26,4 @@ See [SKILL.md](SKILL.md) for the complete scene format and workflow.
 
 Audio is optional. To add narration, include an `"audio": "narration.mp3"` field in the JSON and place that file at the referenced path. The default demo runs without an audio asset.
 
-**Limit:** This is a 2D renderer, not a photorealistic AI video generator. Mouth movement is timed animation, not phoneme-accurate lip-sync. Voice and music must be supplied as audio files.
+**Limit:** This is a 2D renderer, not a photorealistic AI video generator. Audio-driven lip-sync follows voice energy (works with Bengali and other languages) but does not recognize phonemes or visemes. Voice and music must be supplied as audio files.

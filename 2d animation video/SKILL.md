@@ -26,13 +26,13 @@ Supported objects:
 - `circle`: x, y, r, color
 - `rect`: x, y, w, h, color
 - `text`: x, y, text, size, color; optional max_width, anchor, align, spacing
-- `person`: x, y (feet position), size; optional skin, shirt, pants, shoes, hair, outline, walk, speaking, walk_speed, arm_pose (`swing`, `wave`, `hands_on_hips`), wave_side, expression (`smile`, `sad`, `surprised`), blink_period, blink_offset, and look
+- `person`: x, y (feet position), size; optional skin, shirt, pants, shoes, hair, outline, walk, speaking, walk_speed, arm_pose (`swing`, `wave`, `hands_on_hips`), wave_side, expression (`smile`, `sad`, `surprised`), blink_period, blink_offset, look, and optional `lip_sync: true`
 - `image`: x, y, w, h, src
 
 ## Motion and speech
 Objects may use `to` with numeric end values and optional `start`, `end`, and `easing` (`smooth`, `linear`, `ease_in`, `ease_out`). Opacity is supported.
-Characters now support articulated limbs, walking gait, hand/foot details, ground shadows, timed blinking, expressions, waving and hands-on-hips poses. A person can use `speaking: [[0.2, 1.4]]` for timed mouth movement. This is not phoneme-accurate lip-sync. Add narration using the top-level `audio` field; FFmpeg muxes it into the MP4.
+Characters now support articulated limbs, walking gait, hand/foot details, ground shadows, timed blinking, expressions, waving and hands-on-hips poses. A person can use `speaking: [[0.2, 1.4]]` for timed mouth movement. This is not phoneme-accurate lip-sync. Add narration using the top-level `audio` field; FFmpeg muxes it into the MP4. Set `lip_sync: true` on a person to drive mouth opening from a language-independent audio-energy envelope. It is not phoneme/viseme recognition and requires top-level audio.
 
 ## Bangla and limitations
 Set `font` to a local Bengali Unicode font such as Noto Sans Bengali. Pillow with libraqm is recommended for complex-script shaping; inspect a rendered frame.
-This renderer creates stylized 2D characters. It does not generate photorealistic humans, AI voices, music, or automatic audio-to-viseme lip-sync. Supply narration/music as a local audio file.
+This renderer creates stylized 2D characters. It does not generate photorealistic humans, AI voices, music, or phoneme-accurate audio-to-viseme lip-sync. Audio-energy lip-sync is supported when a person sets `lip_sync: true` and top-level narration is supplied. Supply narration/music as a local audio file.

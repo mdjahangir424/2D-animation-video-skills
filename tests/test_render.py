@@ -126,3 +126,36 @@ def test_invalid_camera_zoom_rejected():
     cfg = {"scenes": [{"duration": 1, "camera": {"from": {"zoom": 5}}, "objects": []}]}
     with pytest.raises(ValueError, match="camera zoom"):
         render.validate(cfg)
+
+
+def test_audio_envelope_is_language_independent_and_smoothed(monkeypatch):
+    import array
+    from types import SimpleNamespace
+    samples = array.array("h", [0] * 800 + [5000] * 800)
+    monkeypatch.setattr(render.subprocess, "run",
+                        lambda *args, **kwargs: SimpleNamespace(stdout=samples.tobytes()))
+    levels = render.load_audio_envelope("voice.wav", fps=10, sample_rate=8000)
+    assert len(levels) == 2
+    assert levels[0] == 0
+    assert 0 < levels[1] <= 1
+
+
+def test_lip_sync_requires_audio_before_render(tmp_path):
+    scene = {"width": 64, "height": 64, "fps": 2,
+             "scenes": [{"duration": 1, "objects": [
+                 {"type": "person", "x": 32, "y": 60, "lip_sync": True}]}]}
+    source, output = tmp_path / "scene.json", tmp_path / "render.mp4"
+    source.write_text(json.dumps(scene), encoding="utf-8")
+    with pytest.raises(ValueError, match="top-level 'audio'"):
+        render.main(str(source), str(output))
+    assert not output.exists()
+
+
+def test_person_audio_level_changes_mouth_pixels():
+    from PIL import Image
+    obj = {"type": "person", "x": 120, "y": 245, "size": 180, "lip_sync": True}
+    closed = Image.new("RGBA", (240, 260), (0, 0, 0, 0))
+    opened = Image.new("RGBA", (240, 260), (0, 0, 0, 0))
+    render.draw_person(closed, {**obj, "_audio_level": 0.0}, 0.2)
+    render.draw_person(opened, {**obj, "_audio_level": 1.0}, 0.2)
+    assert closed.tobytes() != opened.tobytes()
