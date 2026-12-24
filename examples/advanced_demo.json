@@ -1,0 +1,26 @@
+{
+  "width": 1280,
+  "height": 720,
+  "fps": 24,
+  "font": "NotoSansBengali-Regular.ttf",
+  "audio": "narration.mp3",
+  "scenes": [
+    {
+      "duration": 5,
+      "background": "#BDE3FF",
+      "objects": [
+        {"type": "circle", "x": 1120, "y": 120, "r": 55, "color": "#FFC83D", "to": {"y": 150}, "easing": "ease_in_out"},
+        {"type": "rect", "x": 640, "y": 665, "w": 1280, "h": 110, "color": "#69A85B"},
+        {"type": "person", "x": 170, "y": 610, "size": 230, "shirt": "#2563EB", "walk": true, "speaking": [[0.5, 2.2], [3.1, 4.5]], "to": {"x": 850}, "end": 4.5},
+        {"type": "text", "x": 640, "y": 95, "text": "নদীর পাড়ের গল্প", "size": 54, "color": "#123456", "max_width": 1050, "to": {"y": 145}, "end": 1.5}
+      ]
+    },
+    {
+      "duration": 3,
+      "background": "#123456",
+      "objects": [
+        {"type": "text", "x": 640, "y": 330, "text": "ধন্যবাদ!", "size": 76, "color": "#FFFFFF", "to": {"size": 100}, "end": 1.5}
+      ]
+    }
+  ]
+}
