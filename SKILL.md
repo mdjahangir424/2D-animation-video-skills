@@ -1,51 +1,69 @@
 ---
 name: 2d-animation-video
-description: Create 2D cartoon and explainer MP4 videos from storyboards and JSON scenes. Use for animated stories, character movement, talking-character mockups, motion text, and social videos.
-compatibility: Python 3.10+, Pillow, FFmpeg
+description: Create 2D cartoon story and explainer MP4 videos from JSON scenes, with Bangla text, talking characters, gestures, captions and music. Use for animated stories, social videos and narrated explainers.
+compatibility: Python 3.10+, Pillow (with libraqm for Bangla), FFmpeg
 ---
 
 # 2D Animation Video Skill
 
-Generate an MP4 from a JSON storyboard using the included Pillow + FFmpeg renderer.
+Run all commands from this skill's folder (or use full paths to `render.py`).
 
 ## Workflow
-1. Confirm story/topic, target duration, aspect ratio (16:9 landscape or 9:16 vertical), language, and visual style.
-2. Break the story into scenes of roughly 3-8 seconds.
-3. Prepare local image assets, a font file, and optional narration/music audio.
-4. Write a UTF-8 scene JSON file and render with `python render.py scene.json output.mp4`.
-5. Inspect representative frames for Bangla shaping, text clipping, overlap, and pacing.
+1. Confirm topic, duration, aspect ratio (1280x720 or 720x1280), language and narration.
+2. Storyboard scenes of 3-8 seconds: one setting, one or two characters, one idea each.
+3. Write UTF-8 scene JSON (start from `examples/dialogue_story.json`).
+4. Check the look: `python render.py --preview scene.json sheet.png` and **view the sheet**.
+   Fix overlaps, clipped text and characters standing off the ground.
+5. Render: `python render.py scene.json output.mp4`.
 
-## Scene JSON
-Top-level fields: `width`, `height`, `fps`, optional `font`, optional `audio`, and `scenes`.
-- Landscape: 1280x720; vertical: 720x1280.
-- FPS: 24 or 30 recommended; supported range 1-60.
+## Top level
+`width`, `height`, `fps` (24 or 30), `scenes`; optional `audio` (narration), `music`
+(loops, ducks under narration), `music_volume` (default 0.18), `font`.
+A Bangla font is bundled, so `font` is normally unnecessary.
 
-Each scene has `duration`, optional `background`, `background_objects`, `camera`, and `transition`, plus an `objects` array. `background` accepts a flat colour or `{ "type": "gradient", "top": "#...", "bottom": "#..." }`; optional `glow` adds a soft atmospheric light. `background_objects` are rendered behind foreground objects for layered scenery.
-Supported objects:
-- `circle`: x, y, r, color
-- `rect`: x, y, w, h, color
-- `text`: x, y, text, size, color; optional max_width, anchor, align, spacing
-- `person`: x, y (feet position), size; optional clothing, hair, walk, speaking, expression, arm_pose, blink settings, look, `lip_sync: true`, or a `phonemes` timeline. Character rendering adds facial highlights, cheek tint, nose and clothing-collar details.
-- `image`: x, y, w, h, src
+## Scene
+- `duration` (seconds)
+- `environment`: `park`, `village`, `river`, `room`, `classroom`, `city`, `night`;
+  or `background` (colour or `{"type":"gradient","top":..,"bottom":..,"glow":{..}}`)
+- `background_objects`, `objects` (drawn in order)
+- `camera`: `{"from":{"zoom":1},"to":{"zoom":1.1,"x":0,"y":20}}`
+- `transition`: `{"type":"fade"|"crossfade"|"slide"|"wipe"|"iris","duration":0.5}`
+- `captions`: `[{"start":0.3,"end":2.5,"text":"..."}]`; word highlight is spread evenly over
+  the interval, so it is approximate
 
-## Visual quality and depth\nUse gradient backgrounds and `background_objects` to build foreground/midground silhouettes, sun or moon shapes, ground planes, and environmental details. Keep background objects separate from characters so scene depth and visual hierarchy remain clear. See `examples/cinematic_demo.json`.\n\n## Motion and speech
-Objects may use `to` with numeric end values and optional `start`, `end`, and `easing`. Characters support articulated limbs, walking gait, hand/foot details, expressions, blinking, waving and hands-on-hips poses.
+Times are relative to the scene.
 
-A person can use `speaking: [[0.2, 1.4]]` for timed mouth movement. Set `lip_sync: true` and provide top-level narration audio to drive mouth opening from an audio-energy envelope. For phoneme-specific poses, supply scene-relative `phonemes` entries with `start`, `end`, and `phoneme` fields; the renderer maps these to broad viseme classes.
+## Objects
+Any numeric value can animate: `"to": {"x": 800}, "start": 0, "end": 2, "easing": "smooth"`.
 
-## Bangla speech alignment
-Optional automatic transcription/timing is available with `speech_alignment.py`:
+### person
+`x`, `y` (feet), `size` (about 0.55 x frame height for landscape).
+- `preset`: `boy`, `girl`, `man`, `woman`, `elder`, `teacher`
+- colours: `shirt`, `pants`, `hair`, `skin`; `facing`: 1 or -1
+- `arm_pose`: `swing`, `wave`, `point`, `think`, `cheer`, `shrug`, `explain`, `clap`, `hands_on_hips`
+- `expression`: `smile`, `happy`, `neutral`, `sad`, `angry`, `surprised`
+- `actions`: `[{"at":2,"arm_pose":"wave","expression":"happy"}]`, poses blend smoothly
+- walking and facing are automatic while `to.x` animates
+- talking: `speaking: [[start,end]]`; or `lip_sync: true` with top-level `audio`; or `phonemes`.
+  With two characters and one narration, give each its own `speaking` intervals.
+
+### Others
+- `text`: `text`, `size`, `color`, `max_width`, `stroke`, `stroke_color`, `weight`,
+  `typewriter` (seconds to reveal word by word)
+- `bubble`: `text`, `x`, `y`, `tail_x`, `tail_y`, `show`, `hide`
+- `prop`: `name` (`tree`, `house`, `cloud`, `sun`, `moon`, `boat`, `bird`, `table`, `book`,
+  `ball`, `flower`), `x`, `y` (base), `size`, `color`
+- `circle`, `rect`, `image` (`src`, `w`, `h`)
+
+## Bangla speech alignment (optional)
 ```bash
 python -m pip install -r requirements-speech.txt
 python speech_alignment.py narration.wav --model small --output speech_alignment.json
 ```
-This requires FFmpeg and eSpeak NG installed separately, with the Bengali voice available. faster-whisper produces Bengali transcription and word timestamps. eSpeak NG/phonemizer converts each word to IPA phones; phone intervals are allocated with generic duration weights (rather than equal splits), and the viseme mapper normalizes common IPA diacritics and affricates.
+Needs FFmpeg and eSpeak NG with the Bengali voice. Copy the `phonemes` list to the speaking
+character, converting times to scene-relative. Timings are estimates from Whisper word
+timestamps, **not forced alignment**; review them and do not promise phoneme-perfect lip-sync.
 
-**Accuracy limitation:** this is not acoustic forced alignment. Word boundaries are model-estimated, and phone boundaries are estimated from word durations and generic phone weights, not detected from the waveform. Bengali pronunciation depends on context, dialect, and colloquial speech. Review/correct the JSON before expecting close lip-sync. Do not describe this pipeline as phoneme-perfect or as a Bengali forced aligner.
-
-## Bengali and dependencies
-Set `font` to a local Bengali Unicode font such as Noto Sans Bengali. Pillow with libraqm is recommended for complex-script shaping. Core requirements are in `requirements.txt`; optional ASR/G2P dependencies are in `requirements-speech.txt`.
-
-
-### Bengali viseme mouth geometry
-The renderer uses separate stylized mouth profiles for bilabial closure (MBP), lip-to-teeth contact (FV), tongue-visible (L), sibilant teeth slit (SS), affricate (CH), wide front vowels (EE/E), rounded back vowels (O/U), and open vowel (AA). These are broad visual targets, not a one-mouth-shape-per-letter rule. Phoneme labels and scene-relative timing should be reviewed against the actual Bengali audio; interpolated phone timestamps are estimates, not forced alignment.
+## Limits
+Flat vector-style characters, front-facing only (`facing` mirrors them). No generated artwork:
+use `image` objects for custom art.

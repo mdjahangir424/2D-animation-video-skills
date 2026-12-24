@@ -1,0 +1,36 @@
+{
+  "width": 1280, "height": 720, "fps": 24,
+  "scenes": [
+    {
+      "duration": 5, "environment": "park", "transition": {"type": "fade", "duration": 0.5},
+      "objects": [
+        {"type": "person", "preset": "girl", "x": -80, "y": 660, "size": 390, "to": {"x": 390}, "end": 2.2,
+         "actions": [{"at": 2.3, "arm_pose": "wave", "expression": "happy"}, {"at": 4, "arm_pose": "swing", "expression": "smile"}],
+         "speaking": [[2.5, 4.3]]},
+        {"type": "person", "preset": "elder", "x": 880, "y": 660, "size": 430, "facing": -1,
+         "actions": [{"at": 3.2, "expression": "happy"}]},
+        {"type": "bubble", "text": "দাদু, একটা গল্প বলো!", "x": 420, "y": 130, "tail_x": 405, "tail_y": 235, "show": 2.4, "hide": 5}
+      ],
+      "captions": [{"start": 0.3, "end": 2.3, "text": "এক বিকেলে মিতু পার্কে এলো"}]
+    },
+    {
+      "duration": 5, "environment": "village", "transition": {"type": "wipe", "duration": 0.6},
+      "camera": {"from": {"zoom": 1.0}, "to": {"zoom": 1.1, "y": 20}},
+      "objects": [
+        {"type": "person", "preset": "elder", "x": 760, "y": 670, "size": 440, "facing": -1, "arm_pose": "explain",
+         "speaking": [[0.5, 4.5]], "actions": [{"at": 3, "arm_pose": "point"}]},
+        {"type": "person", "preset": "girl", "x": 400, "y": 670, "size": 380,
+         "actions": [{"at": 1, "arm_pose": "think"}, {"at": 3.2, "arm_pose": "clap", "expression": "surprised"}]}
+      ],
+      "captions": [{"start": 0.5, "end": 4.6, "text": "অনেক দিন আগে এই গ্রামে এক বুদ্ধিমান মাঝি থাকত"}]
+    },
+    {
+      "duration": 4, "environment": "night", "transition": {"type": "iris", "duration": 0.8},
+      "objects": [
+        {"type": "person", "preset": "girl", "x": 640, "y": 670, "size": 420, "arm_pose": "cheer", "expression": "happy"},
+        {"type": "text", "x": 640, "y": 130, "text": "গল্প এখানেই শেষ।\nধন্যবাদ!", "size": 60, "color": "#FFFFFF",
+         "stroke": 4, "stroke_color": "#10142B", "typewriter": 1.5}
+      ]
+    }
+  ]
+}

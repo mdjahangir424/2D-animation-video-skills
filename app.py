@@ -27,44 +27,31 @@ def allocate_durations(captions: list[str], total_seconds: float) -> list[float]
 def build_scene_config(story: str, audio_path: str, duration: float,
                        aspect: str = "9:16", style: str = "Storybook",
                        shirt_color: str = "#2563EB",
-                       font_path: str | None = None) -> dict[str, Any]:
+                       font_path: str | None = None,
+                       character: str = "boy", environment: str = "park") -> dict[str, Any]:
     captions = split_story(story)
     if not captions:
         raise ValueError("Please enter a Bengali or English story.")
     width, height = (720,1280) if aspect == "9:16" else (1280,720)
-    palettes = {
-        "Storybook": [("#172B4D","#7297B8"),("#173B35","#83B49A"),("#49304F","#C28C9D")],
-        "Cinematic": [("#101B35","#405D83"),("#1D2938","#8B705B"),("#30243F","#8C6682")],
-        "Bright Cartoon": [("#315A86","#F4C77A"),("#2F766B","#B7DDA0"),("#754D82","#F0A6A0")],
-    }
-    palette = palettes.get(style, palettes["Storybook"])
     durations = allocate_durations(captions, duration)
-    size = min(width,height)*(0.39 if aspect == "9:16" else 0.34)
+    portrait = aspect == "9:16"
+    size = min(width,height)*(0.62 if portrait else 0.50)
     scenes = []
     for i,(caption,seconds) in enumerate(zip(captions,durations)):
-        top,bottom = palette[i%len(palette)]
         scenes.append({
             "duration":seconds,
-            "background":{"type":"gradient","top":top,"bottom":bottom,
-                "glow":{"x":width*.5,"y":height*.58,"radius":width*.34,
-                        "color":"#FFF0C2","opacity":.12}},
-            "background_objects":[
-                {"type":"circle","x":width*.82,"y":height*.16,
-                 "r":min(width,height)*.055,"color":"#F8D98A"},
-                {"type":"rect","x":width*.5,"y":height*.96,
-                 "w":width,"h":height*.12,"color":"#263B37"}],
-            "transition":{"type":"fade","duration":.35},
-            "camera":{"from":{"zoom":1.0},"to":{"zoom":1.035},"easing":"smooth"},
+            "environment":environment,
+            "transition":{"type":"fade" if i==0 else "crossfade","duration":min(.4,seconds/3)},
+            "camera":{"from":{"zoom":1.0},"to":{"zoom":1.06},"easing":"smooth"},
             "objects":[
-                {"type":"text","x":width*.5,"y":height*(.22 if aspect=="9:16" else .20),
-                 "text":caption,"size":int(min(width,height)*.043),
-                 "max_width":int(width*.84),"color":"#FFFFFF",
-                 "anchor":"mm","align":"center","spacing":12},
-                {"type":"person","x":width*.5,"y":height*.91,"size":size,
-                 "shirt":shirt_color,"pants":"#253044","hair":"#211D25",
-                 "arm_pose":["swing","wave","hands_on_hips"][i%3],
-                 "walk":i%3==0,"expression":"smile","lip_sync":True,
-                 "blink_period":3.4}]})
+                {"type":"person","preset":character,"x":width*.5,"y":height*(.82 if portrait else .93),
+                 "size":size,"shirt":shirt_color,
+                 "arm_pose":["explain","wave","point","swing"][i%4],
+                 "lip_sync":True,"blink_period":3.4},
+                {"type":"text","x":width*.5,"y":height*(.17 if portrait else .15),
+                 "text":caption,"size":int(min(width,height)*.052),
+                 "max_width":int(width*.84),"color":"#FFFFFF","stroke":4,
+                 "stroke_color":"#1B2340","spacing":12}]})
     cfg={"width":width,"height":height,"fps":24,
          "audio":str(Path(audio_path).resolve()),"scenes":scenes}
     if font_path:
@@ -97,10 +84,11 @@ def run_app() -> None:
     with st.form("generator_form"):
         story=st.text_area("বাংলা গল্প / স্ক্রিপ্ট",height=180,placeholder="এখানে আপনার গল্প লিখুন...")
         audio=st.file_uploader("ভয়েস / narration upload",type=["wav","mp3","m4a","aac","ogg","flac"])
-        c1,c2,c3=st.columns(3)
+        c1,c2,c3,c4=st.columns(4)
         with c1: aspect=st.selectbox("ভিডিও অনুপাত",["9:16","16:9"])
-        with c2: style=st.selectbox("ভিজ্যুয়াল স্টাইল",["Storybook","Cinematic","Bright Cartoon"])
-        with c3: shirt=st.selectbox("চরিত্রের পোশাক",["#2563EB","#D9485F","#15806D","#7C3AED"])
+        with c2: environment=st.selectbox("ব্যাকগ্রাউন্ড",["park","village","river","room","classroom","city","night"])
+        with c3: character=st.selectbox("চরিত্র",["boy","girl","man","woman","elder","teacher"])
+        with c4: shirt=st.selectbox("চরিত্রের পোশাক",["#2563EB","#D9485F","#15806D","#7C3AED"])
         font=st.file_uploader("বাংলা ফন্ট (ঐচ্ছিক .ttf)",type=["ttf","otf"])
         submitted=st.form_submit_button("অ্যানিমেশন তৈরি করুন",type="primary")
     if not submitted: return
@@ -115,7 +103,7 @@ def run_app() -> None:
     try:
         with st.spinner("অডিও বিশ্লেষণ ও দৃশ্য তৈরি হচ্ছে..."):
             seconds=probe_audio_duration(str(audio_path))
-            config=build_scene_config(story,str(audio_path),seconds,aspect,style,shirt,font_path)
+            config=build_scene_config(story,str(audio_path),seconds,aspect,"Storybook",shirt,font_path,character,environment)
         st.write(f"দৃশ্য: {len(config['scenes'])}টি · অডিও: {seconds:.1f} সেকেন্ড")
         with st.spinner("ভিডিও render হচ্ছে..."):
             output=work/"animation.mp4"; render_video(config,str(output))
