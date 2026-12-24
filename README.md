@@ -15,18 +15,19 @@ python render.py examples/advanced_demo.json output.mp4
 ## Features
 - 16:9 and 9:16 video output
 - Animated shapes, text, images and stylized characters
-- Articulated character limbs, walking gait, waving and poses
-- Facial expressions, blinking, timed mouth movement and audio-driven lip-sync
-- Keyframe motion with easing and opacity
-- Animated camera pan/zoom and fade-to-black scene transitions
-- Text wrapping and optional narration/music audio muxing
-- Bengali Unicode font support (font file supplied by user)
+- Articulated character limbs, walking gait, facial expressions and blinking
+- Keyframe motion with easing, opacity, camera pan/zoom and scene transitions
+- Audio-energy and phoneme-timed lip-sync
+- Optional Bangla speech transcription and estimated phoneme timeline generation
+
+## Bangla speech-to-lip-sync workflow
+Install the optional dependencies in `requirements-speech.txt`, FFmpeg, and eSpeak NG with its Bengali voice. Then run:
+
+```bash
+python -m pip install -r requirements-speech.txt
+python speech_alignment.py narration.wav --model small --output speech_alignment.json
+```
+
+The JSON contains Whisper word timestamps and a `phonemes` timeline. Copy that timeline to the speaking character's `phonemes` field in the scene JSON. These phone boundaries are interpolated within Whisper word timestamps using eSpeak NG Bengali G2P; they are estimates, **not acoustic forced alignment**. Review the timings for high-precision work. Bengali orthography and pronunciation are context-sensitive, so this pipeline does not promise phoneme-perfect lip-sync.
 
 See [SKILL.md](SKILL.md) for the complete scene format and workflow.
-
-Audio is optional. To add narration, include an `"audio": "narration.mp3"` field in the JSON and place that file at the referenced path. The default demo runs without an audio asset.
-
-**Limit:** This is a 2D renderer, not a photorealistic AI video generator. Audio-driven lip-sync follows voice energy (works with Bengali and other languages) but does not recognize phonemes or visemes. Voice and music must be supplied as audio files.
-
-
-Phoneme-timed lip-sync is supported through a per-character `phonemes` timeline. Provide scene-relative start/end times and phoneme labels; the renderer maps them to broad viseme mouth poses. Automatic Bengali pronunciation conversion and forced alignment are not yet included.
