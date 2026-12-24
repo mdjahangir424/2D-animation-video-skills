@@ -1,6 +1,8 @@
 name: Build Windows Installer
 
 on:
+  push:
+    branches: [feature/windows-installer]
   pull_request:
     branches: [main]
   workflow_dispatch:
