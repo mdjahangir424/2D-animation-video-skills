@@ -1,0 +1,154 @@
+{
+  "width": 720,
+  "height": 1280,
+  "fps": 24,
+  "scenes": [
+    {
+      "duration": 4,
+      "background": {
+        "type": "gradient",
+        "top": "#15243E",
+        "bottom": "#527A8D",
+        "glow": {
+          "x": 520,
+          "y": 540,
+          "radius": 330,
+          "color": "#F6D59B",
+          "opacity": 0.12
+        }
+      },
+      "background_objects": [
+        {
+          "type": "circle",
+          "x": 570,
+          "y": 230,
+          "r": 88,
+          "color": "#F4D58D",
+          "opacity": 0.85
+        },
+        {
+          "type": "rect",
+          "x": 360,
+          "y": 1050,
+          "w": 720,
+          "h": 300,
+          "color": "#274D46"
+        },
+        {
+          "type": "circle",
+          "x": 80,
+          "y": 760,
+          "r": 140,
+          "color": "#315B57",
+          "opacity": 0.8
+        },
+        {
+          "type": "circle",
+          "x": 650,
+          "y": 820,
+          "r": 190,
+          "color": "#315B57",
+          "opacity": 0.8
+        }
+      ],
+      "objects": [
+        {
+          "type": "text",
+          "x": 360,
+          "y": 145,
+          "text": "একটি নতুন গল্প",
+          "size": 48,
+          "color": "#FFF4D6",
+          "max_width": 620,
+          "to": {
+            "y": 190
+          },
+          "end": 1.2
+        },
+        {
+          "type": "person",
+          "x": 360,
+          "y": 1110,
+          "size": 430,
+          "shirt": "#D97745",
+          "pants": "#243247",
+          "hair": "#17202C",
+          "walk": false,
+          "arm_pose": "wave",
+          "expression": "smile",
+          "blink_period": 3.2,
+          "to": {
+            "x": 385
+          },
+          "end": 3.8
+        }
+      ]
+    },
+    {
+      "duration": 4,
+      "background": {
+        "type": "gradient",
+        "top": "#101C32",
+        "bottom": "#765B63"
+      },
+      "background_objects": [
+        {
+          "type": "circle",
+          "x": 590,
+          "y": 210,
+          "r": 110,
+          "color": "#E8B76C",
+          "opacity": 0.18
+        },
+        {
+          "type": "rect",
+          "x": 360,
+          "y": 1120,
+          "w": 720,
+          "h": 320,
+          "color": "#342F3D"
+        }
+      ],
+      "camera": {
+        "from": {
+          "zoom": 1,
+          "x": 0,
+          "y": 0
+        },
+        "to": {
+          "zoom": 1.12,
+          "x": 0,
+          "y": -20
+        }
+      },
+      "transition": {
+        "type": "fade",
+        "duration": 0.45
+      },
+      "objects": [
+        {
+          "type": "text",
+          "x": 360,
+          "y": 180,
+          "text": "চরিত্র • পরিবেশ • অ্যানিমেশন",
+          "size": 34,
+          "color": "#FFFFFF",
+          "max_width": 650
+        },
+        {
+          "type": "person",
+          "x": 360,
+          "y": 1110,
+          "size": 430,
+          "shirt": "#3E8B9C",
+          "pants": "#263447",
+          "hair": "#171D29",
+          "arm_pose": "hands_on_hips",
+          "expression": "surprised",
+          "look": 5,
+          "blink_period": 4.1
+        }
+      ]
+    }
+  ]
+}
