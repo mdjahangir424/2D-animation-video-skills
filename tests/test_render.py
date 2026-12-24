@@ -77,3 +77,21 @@ def test_missing_audio_fails_before_render(tmp_path):
     with pytest.raises(FileNotFoundError, match="Audio file not found"):
         render.main(str(source), str(output))
     assert not output.exists()
+
+
+def test_person_articulated_wave_and_expression_render():
+    from PIL import Image
+    layer = Image.new("RGBA", (240, 260), (0, 0, 0, 0))
+    render.draw_object(layer, {"type": "person", "x": 120, "y": 245, "size": 180,
+                               "arm_pose": "wave", "walk": True, "speaking": [[0, 1]],
+                               "expression": "surprised"}, 0.2, 1, None)
+    assert layer.getchannel("A").getbbox() is not None
+
+
+def test_person_supports_hands_on_hips_and_blink_timing():
+    from PIL import Image
+    layer = Image.new("RGBA", (240, 260), (0, 0, 0, 0))
+    render.draw_object(layer, {"type": "person", "x": 120, "y": 245, "size": 180,
+                               "arm_pose": "hands_on_hips", "expression": "sad",
+                               "blink_period": 2.0}, 0.12, 1, None)
+    assert layer.getchannel("A").getbbox() is not None
