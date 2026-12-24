@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render animated scenes from JSON to MP4. Requires Pillow and FFmpeg."""
 from __future__ import annotations
-import json, math, os, subprocess, sys
+import array, json, math, os, subprocess, sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -32,6 +32,31 @@ def value_at(obj, t, duration):
         if isinstance(base,(int,float)) and isinstance(val,(int,float)):
             out[key]=base+(val-base)*p
     return out
+
+def load_audio_envelope(path, fps, sample_rate=8000):
+    """Decode narration to a smoothed per-frame RMS envelope (language independent)."""
+    result = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(path), "-f", "s16le", "-ac", "1",
+         "-ar", str(sample_rate), "-"],
+        capture_output=True, check=True
+    )
+    samples = array.array("h")
+    samples.frombytes(result.stdout[:len(result.stdout) - len(result.stdout) % 2])
+    if sys.byteorder != "little":
+        samples.byteswap()
+    window = max(1, sample_rate // fps)
+    levels = []
+    previous = 0.0
+    for start in range(0, len(samples), window):
+        chunk = samples[start:start + window]
+        if not chunk:
+            break
+        rms = math.sqrt(sum(value * value for value in chunk) / len(chunk))
+        raw = max(0.0, min(1.0, (rms - 350.0) / 4200.0))
+        previous = previous * 0.35 + raw * 0.65
+        levels.append(previous)
+    return levels
+
 
 def rgba(color, opacity=1):
     c=Image.new("RGBA",(1,1),color).getpixel((0,0))
@@ -118,9 +143,14 @@ def draw_person(layer, obj, t):
         brow_y=eye_y-head_r*.19
         d.line((ex-head_r*.13,brow_y,ex+head_r*.10,brow_y-head_r*.025),fill=hair,width=max(2,lw//3))
     speaking=any(a<=t<=b for a,b in obj.get("speaking",[]))
+    audio_level=float(obj.get("_audio_level",0.0)) if obj.get("lip_sync") else 0.0
     mouth_y=neck_y-head_r*.28
     expression=obj.get("expression","smile")
-    if speaking and int(t*9)%2==0:
+    if audio_level > 0.06:
+        opening=head_r*(0.035+0.24*min(1.0,audio_level))
+        d.ellipse((x-head_r*.19,mouth_y-opening,x+head_r*.19,mouth_y+opening),
+                  fill="#8F263D",outline=line,width=1)
+    elif speaking and int(t*9)%2==0:
         d.ellipse((x-head_r*.20,mouth_y-head_r*.05,x+head_r*.20,mouth_y+head_r*.24),fill="#8F263D",outline=line,width=1)
     elif expression=="sad":
         d.arc((x-head_r*.20,mouth_y-head_r*.05,x+head_r*.20,mouth_y+head_r*.24),190,350,fill="#7A263A",width=max(2,lw//3))
@@ -230,6 +260,14 @@ def main(src,out):
     audio=cfg.get("audio")
     if audio and not Path(audio).is_file():
         raise FileNotFoundError(f"Audio file not found: {audio}")
+    wants_lip_sync = any(
+        obj.get("type") == "person" and obj.get("lip_sync")
+        for scene in cfg["scenes"] for obj in scene.get("objects", [])
+    )
+    if wants_lip_sync and not audio:
+        raise ValueError("Set top-level 'audio' to use person lip_sync")
+    envelope = load_audio_envelope(audio, fps) if wants_lip_sync else []
+    frame_index = 0
     cmd=["ffmpeg","-y","-loglevel","error","-f","rawvideo","-pix_fmt","rgba",
          "-s",f"{w}x{h}","-r",str(fps),"-i","-","-an","-c:v","libx264",
          "-pix_fmt","yuv420p",out]
@@ -239,10 +277,15 @@ def main(src,out):
             duration=float(sc["duration"]); total=math.ceil(duration*fps)
             for i in range(total):
                 t=i/fps; frame=Image.new("RGBA",(w,h),sc.get("background","#FFFFFF"))
-                for obj in sc.get("objects",[]): draw_object(frame,obj,t,duration,cfg.get("font"))
+                for obj in sc.get("objects",[]):
+                    if obj.get("type") == "person" and obj.get("lip_sync"):
+                        obj = dict(obj)
+                        obj["_audio_level"] = envelope[frame_index] if frame_index < len(envelope) else 0.0
+                    draw_object(frame,obj,t,duration,cfg.get("font"))
                 frame=apply_camera(frame,sc.get("camera"),t,duration)
                 frame=apply_transition(frame,sc.get("transition"),t,duration)
                 proc.stdin.write(frame.tobytes())
+                frame_index += 1
         proc.stdin.close()
         if proc.wait()!=0: raise RuntimeError("FFmpeg failed while encoding the video")
     except Exception:
