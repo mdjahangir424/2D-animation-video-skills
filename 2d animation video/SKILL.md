@@ -21,7 +21,7 @@ Top-level fields: `width`, `height`, `fps`, optional `font`, optional `audio`, a
 - Landscape: 1280x720; vertical: 720x1280.
 - FPS: 24 or 30 recommended; supported range 1-60.
 
-Each scene has `duration`, optional `background`, and an `objects` array.
+Each scene has `duration`, optional `background`, optional `camera` and `transition`, and an `objects` array.
 Supported objects:
 - `circle`: x, y, r, color
 - `rect`: x, y, w, h, color
