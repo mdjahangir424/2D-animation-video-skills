@@ -30,6 +30,11 @@ Supported objects:
 - `person`: x, y (feet position), size; optional skin, shirt, pants, shoes, hair, outline, walk, speaking, walk_speed, arm_pose (`swing`, `wave`, `hands_on_hips`), wave_side, expression (`smile`, `sad`, `surprised`), blink_period, blink_offset, and look
 - `image`: x, y, w, h, src (PNG/JPEG image path)
 
+### Camera and scene transitions
+A scene may define `camera` with `from` and `to` states, each containing optional `x`, `y`, and `zoom` values. `x`/`y` are pixel offsets from the frame center; `zoom` ranges from 0.1 to 4. Optional `start`, `end`, and `easing` control the camera move. Example: `camera: {from: {zoom: 1}, to: {x: 80, y: -20, zoom: 1.2}}`.
+
+Set `transition: {type: "fade", duration: 0.5}` for a fade through black at the scene boundaries, or `transition: "cut"` for an immediate cut. Fade duration is in seconds.
+
 ### Motion
 Any object can use `to` with numeric end values for x, y, r, w, h, or size. Optional `start` and `end` set motion timing within the scene. Easing options: smooth (default), linear, ease_in, ease_out. `opacity` supports simple fades when animated with `to`.
 
