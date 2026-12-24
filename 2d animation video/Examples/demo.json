@@ -1,0 +1,11 @@
+{"width":1280,"height":720,"fps":24,"scenes":[
+ {"duration":4,"background":"#BDE3FF","objects":[
+  {"type":"circle","x":1180,"y":160,"r":60,"color":"#FFC83D","to":{"y":120}},
+  {"type":"rect","x":640,"y":650,"w":1280,"h":140,"color":"#6BBF59"},
+  {"type":"person","x":100,"y":590,"size":220,"color":"#222222","walk":true,"to":{"x":900}},
+  {"type":"text","x":640,"y":130,"text":"Amar Prothom Animation","size":20,"color":"#0B5345","to":{"size":64},"end":1.5}
+ ]},
+ {"duration":3,"background":"#0B5345","objects":[
+  {"type":"text","x":640,"y":360,"text":"Dhonnobad!","size":30,"color":"#FFFFFF","to":{"size":110},"end":1.5}
+ ]}
+]}
