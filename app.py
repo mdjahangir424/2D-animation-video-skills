@@ -83,8 +83,10 @@ def render_video(config: dict[str,Any], output_path: str) -> None:
     if not RENDERER.is_file(): raise FileNotFoundError(f"Renderer not found: {RENDERER}")
     config_path=Path(output_path).with_suffix(".scene.json")
     config_path.write_text(json.dumps(config,ensure_ascii=False,indent=2),encoding="utf-8")
-    subprocess.run([sys.executable,str(RENDERER),str(config_path),output_path],
-                   cwd=ROOT,check=True)
+    command = ([sys.executable, "--render", str(config_path), output_path]
+               if getattr(sys, "frozen", False)
+               else [sys.executable, str(RENDERER), str(config_path), output_path])
+    subprocess.run(command, cwd=ROOT, check=True)
 
 def run_app() -> None:
     import streamlit as st
