@@ -34,3 +34,6 @@ The JSON contains Whisper word timestamps and a `phonemes` timeline. Copy that t
 See [SKILL.md](SKILL.md) for the complete scene format and workflow.
 
 The bundled Noto Sans Bengali font is licensed under the SIL Open Font License (`assets/fonts/OFL.txt`).
+
+## Voice sync in the app
+Install `requirements-speech.txt` to time scenes and captions from the narration (the speech model downloads on first use). eSpeak NG adds Bengali mouth shapes. Without them the app estimates timing from text length. The Windows installer does not include these optional packages yet.
