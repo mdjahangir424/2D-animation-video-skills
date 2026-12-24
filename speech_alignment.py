@@ -1,44 +1,92 @@
 """Bangla speech transcription and estimated phoneme timing.
 
-Word boundaries come from Whisper. Phoneme boundaries are interpolated within
-each word using eSpeak NG's Bengali G2P output; they are estimates, not a
-true acoustic forced alignment. Review the resulting timeline before use.
+Word boundaries come from Whisper. Phoneme boundaries are duration-weighted
+estimates inside each word using eSpeak NG Bengali G2P output; they are not
+acoustic forced alignment. Review the resulting timeline before production.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 from typing import Callable, Iterable
+
+
+# Approximate relative durations for phones when acoustic phone boundaries
+# are unavailable. These weights improve on equal splitting, but are not
+# measurements of the actual speaker's articulation.
+_VOWELS = set("aeiouyɐɑɒæɛɜɪɔɵœʊʌɨɯɤ")
+_STOPS = set("pbtdʈɖcɟkgqɡ")
+_FRICATIVES = set("fvsʃʒxzθðhɸβçxɣ")
+_NASALS = set("mnɲŋɳɴ")
+_APPROXIMANTS = set("wjɹɾrlʋ")
+
+
+def phoneme_duration_weight(phone: str) -> float:
+    """Return a conservative relative duration weight for one IPA phone."""
+    value = str(phone).strip().lower().replace("͡", "")
+    if not value:
+        return 1.0
+    # Affricates contain a stop plus a fricative and usually need more visual
+    # time than a plain stop. Treat common Bengali affricates as one phone.
+    if value in {"tʃ", "dʒ", "tʃʰ", "dʒʱ"} or (
+        len(value) > 1 and value[0] in _STOPS and any(c in _FRICATIVES for c in value[1:])
+    ):
+        return 1.25
+    base = next((c for c in value if c not in "ʰʱːˑ̪̯̤̥̃"), value[0])
+    if base in _VOWELS:
+        return 1.35
+    if base in _FRICATIVES:
+        return 1.12
+    if base in _STOPS:
+        return 0.78
+    if base in _NASALS:
+        return 0.98
+    if base in _APPROXIMANTS:
+        return 1.02
+    return 1.0
 
 
 def build_phoneme_timeline(
     words: Iterable[dict], phonemize: Callable[[str], str]
 ) -> list[dict]:
-    """Interpolate phoneme intervals inside Whisper word timestamps.
+    """Allocate word duration across phones using relative articulation weights.
 
     Each word dict must contain start, end, and word. The phonemizer returns
-    space-separated IPA phones for one Bengali word.
+    space-separated IPA phones for one Bengali word. Gaps between words remain
+    gaps (the renderer displays REST there).
     """
     timeline: list[dict] = []
     previous_end = 0.0
     for item in words:
-        start = max(0.0, float(item["start"]))
-        end = max(start, float(item["end"]))
-        token = str(item["word"]).strip()
+        try:
+            raw_start, raw_end = float(item["start"]), float(item["end"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not math.isfinite(raw_start) or not math.isfinite(raw_end):
+            continue
+        start = max(0.0, raw_start)
+        end = max(start, raw_end)
+        token = str(item.get("word", "")).strip()
         if not token or end <= start:
             continue
         phones = [p for p in phonemize(token).strip().split() if p]
         if not phones:
             continue
+
+        weights = [phoneme_duration_weight(phone) for phone in phones]
+        total_weight = sum(weights)
         duration = end - start
-        step = duration / len(phones)
-        for index, phone in enumerate(phones):
-            phone_start = start + index * step
-            phone_end = end if index == len(phones) - 1 else start + (index + 1) * step
-            # Keep the emitted timeline ordered even if an ASR model overlaps words.
-            phone_start = max(phone_start, previous_end)
+        cursor = start
+        for index, (phone, weight) in enumerate(zip(phones, weights)):
+            phone_start = max(cursor, previous_end)
+            phone_end = (
+                end if index == len(phones) - 1
+                else start + duration * sum(weights[: index + 1]) / total_weight
+            )
             if phone_end <= phone_start:
+                cursor = phone_end
                 continue
             timeline.append({
                 "start": round(phone_start, 4),
@@ -47,6 +95,7 @@ def build_phoneme_timeline(
                 "word": token,
             })
             previous_end = phone_end
+            cursor = phone_end
     return timeline
 
 
@@ -105,11 +154,12 @@ def transcribe_and_align(
         "text": " ".join(item["word"] for item in words).strip(),
         "words": words,
         "phonemes": timeline,
-        "timing_method": "Whisper word timestamps + interpolated eSpeak NG Bengali phonemes",
+        "timing_method": "Whisper word timestamps + duration-weighted interpolated eSpeak NG Bengali phonemes",
         "timing_warning": (
-            "Phoneme boundaries are estimated uniformly inside each word. "
-            "This is not acoustic forced alignment; review and correct timings "
-            "for production-quality lip-sync."
+            "Phoneme boundaries are estimated from word timestamps and generic "
+            "phone-duration weights. This is not acoustic forced alignment; "
+            "speaker-specific timing and Bengali pronunciation may differ. "
+            "Review and correct timings for production-quality lip-sync."
         ),
     }
 
