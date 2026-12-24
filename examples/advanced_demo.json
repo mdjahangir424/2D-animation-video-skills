@@ -3,7 +3,6 @@
   "height": 720,
   "fps": 24,
   "font": "NotoSansBengali-Regular.ttf",
-  "audio": "narration.mp3",
   "scenes": [
     {
       "duration": 5,
