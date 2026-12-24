@@ -129,6 +129,44 @@ def draw_person(layer, obj, t):
     else:
         d.arc((x-head_r*.22,mouth_y-head_r*.10,x+head_r*.22,mouth_y+head_r*.20),5,175,fill="#7A263A",width=max(2,lw//3))
 
+def apply_camera(frame, camera, t, duration):
+    """Apply an animated pan/zoom camera; x/y are pixel offsets from frame center."""
+    if not camera:
+        return frame
+    start=float(camera.get("start",0)); end=float(camera.get("end",duration))
+    p=ease((t-start)/max(end-start,1e-6),camera.get("easing","smooth"))
+    origin=camera.get("from",{})
+    target=camera.get("to",{})
+    cx=frame.width/2 + float(origin.get("x",0)) + (float(target.get("x",origin.get("x",0)))-float(origin.get("x",0)))*p
+    cy=frame.height/2 + float(origin.get("y",0)) + (float(target.get("y",origin.get("y",0)))-float(origin.get("y",0)))*p
+    z0=float(origin.get("zoom",1)); z1=float(target.get("zoom",z0))
+    zoom=z0+(z1-z0)*p
+    if not 0.1 <= zoom <= 4:
+        raise ValueError("Camera zoom must be between 0.1 and 4")
+    cw,ch=frame.width/zoom,frame.height/zoom
+    crop=frame.crop((cx-cw/2,cy-ch/2,cx+cw/2,cy+ch/2))
+    return crop.resize(frame.size,Image.Resampling.LANCZOS)
+
+
+def apply_transition(frame, transition, t, duration):
+    """Fade a scene in and out through black to create a clean scene transition."""
+    if not transition:
+        return frame
+    if isinstance(transition,str):
+        transition={"type":transition}
+    mode=transition.get("type","cut")
+    if mode=="cut":
+        return frame
+    if mode!="fade":
+        raise ValueError(f"Unsupported transition type: {mode}")
+    fade=max(0.0,float(transition.get("duration",0.5)))
+    if fade==0:
+        return frame
+    strength=min(1.0,max(0.0,t/fade),max(0.0,(duration-t)/fade))
+    overlay=Image.new("RGBA",frame.size,(0,0,0,255))
+    return Image.blend(overlay,frame,strength)
+
+
 def draw_object(frame, obj, t, duration, font_path):
     o=value_at(obj,t,duration); kind=o["type"]; x=o.get("x",0); y=o.get("y",0)
     opacity=float(o.get("opacity",1))
@@ -174,6 +212,14 @@ def validate(cfg):
         raise ValueError("Use fps 1-60, width 16-3840 and height 16-2160")
     for i,sc in enumerate(cfg["scenes"]):
         if float(sc.get("duration",0))<=0: raise ValueError(f"Scene {i+1}: duration must be positive")
+        transition=sc.get("transition")
+        if isinstance(transition,dict) and float(transition.get("duration",0.5))<0:
+            raise ValueError(f"Scene {i+1}: transition duration cannot be negative")
+        camera=sc.get("camera")
+        if camera:
+            for state in (camera.get("from",{}),camera.get("to",{})):
+                if not 0.1<=float(state.get("zoom",1))<=4:
+                    raise ValueError(f"Scene {i+1}: camera zoom must be between 0.1 and 4")
         for obj in sc.get("objects",[]):
             if obj.get("type") not in {"circle","rect","text","person","image"}:
                 raise ValueError(f"Scene {i+1}: unsupported object type {obj.get('type')!r}")
@@ -194,6 +240,8 @@ def main(src,out):
             for i in range(total):
                 t=i/fps; frame=Image.new("RGBA",(w,h),sc.get("background","#FFFFFF"))
                 for obj in sc.get("objects",[]): draw_object(frame,obj,t,duration,cfg.get("font"))
+                frame=apply_camera(frame,sc.get("camera"),t,duration)
+                frame=apply_transition(frame,sc.get("transition"),t,duration)
                 proc.stdin.write(frame.tobytes())
         proc.stdin.close()
         if proc.wait()!=0: raise RuntimeError("FFmpeg failed while encoding the video")
