@@ -1,6 +1,7 @@
 import pytest
 
-from speech_alignment import build_phoneme_timeline
+from speech_alignment import build_phoneme_timeline, phoneme_duration_weight
+from lip_sync import phoneme_to_viseme, viseme_at
 
 
 def test_word_is_split_into_ordered_phoneme_intervals():
@@ -10,6 +11,16 @@ def test_word_is_split_into_ordered_phoneme_intervals():
     assert timeline[0]["start"] == pytest.approx(0.2)
     assert timeline[-1]["end"] == pytest.approx(0.8)
     assert all(a["end"] <= b["start"] for a, b in zip(timeline, timeline[1:]))
+
+
+def test_vowels_receive_more_time_than_short_stops():
+    assert phoneme_duration_weight("a") > phoneme_duration_weight("k")
+    timeline = build_phoneme_timeline(
+        [{"start": 0, "end": 1, "word": "কা"}], lambda _: "k a"
+    )
+    assert timeline[1]["end"] - timeline[1]["start"] > (
+        timeline[0]["end"] - timeline[0]["start"]
+    )
 
 
 def test_multiple_words_keep_word_labels_and_timing_order():
@@ -25,17 +36,15 @@ def test_multiple_words_keep_word_labels_and_timing_order():
 
 
 def test_empty_pronunciation_is_skipped():
-    timeline = build_phoneme_timeline(
+    assert build_phoneme_timeline(
         [{"start": 0, "end": 0.5, "word": "…"}], lambda _: ""
-    )
-    assert timeline == []
+    ) == []
 
 
 def test_invalid_zero_duration_word_is_skipped():
-    timeline = build_phoneme_timeline(
+    assert build_phoneme_timeline(
         [{"start": 0.5, "end": 0.5, "word": "কথা"}], lambda _: "k o tʰ a"
-    )
-    assert timeline == []
+    ) == []
 
 
 def test_overlapping_word_boundaries_do_not_make_timeline_go_backwards():
@@ -45,3 +54,16 @@ def test_overlapping_word_boundaries_do_not_make_timeline_go_backwards():
     ]
     timeline = build_phoneme_timeline(words, lambda _: "a b")
     assert all(a["end"] <= b["start"] for a, b in zip(timeline, timeline[1:]))
+
+
+@pytest.mark.parametrize(("phone", "expected"), [
+    ("t̪", "L"), ("d̪", "L"), ("t͡ʃ", "CH"), ("d͡ʒ", "CH"),
+    ("pʰ", "MBP"), ("bʱ", "MBP"), ("ɐ", "AA"), ("ɒ", "O"),
+])
+def test_bengali_ipa_diacritics_and_affricates_map_to_visemes(phone, expected):
+    assert phoneme_to_viseme(phone) == expected
+
+
+def test_viseme_timeline_returns_correct_pose_for_ipa_phone():
+    timeline = [{"start": 0.0, "end": 0.2, "phoneme": "t͡ʃ"}]
+    assert viseme_at(0.1, timeline, blend=0)["viseme"] == "CH"

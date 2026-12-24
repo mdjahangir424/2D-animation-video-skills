@@ -28,6 +28,6 @@ python -m pip install -r requirements-speech.txt
 python speech_alignment.py narration.wav --model small --output speech_alignment.json
 ```
 
-The JSON contains Whisper word timestamps and a `phonemes` timeline. Copy that timeline to the speaking character's `phonemes` field in the scene JSON. These phone boundaries are interpolated within Whisper word timestamps using eSpeak NG Bengali G2P; they are estimates, **not acoustic forced alignment**. Review the timings for high-precision work. Bengali orthography and pronunciation are context-sensitive, so this pipeline does not promise phoneme-perfect lip-sync.
+The JSON contains Whisper word timestamps and a `phonemes` timeline. Copy that timeline to the speaking character's `phonemes` field in the scene JSON. Phone intervals are now duration-weighted (vowels generally receive more time than short stops), and common Bengali IPA diacritics/affricates map more reliably to visemes. These are still estimates based on Whisper word timestamps and generic phone weights, **not acoustic forced alignment**. Review timings; Bengali pronunciation is context-sensitive and this pipeline does not promise phoneme-perfect lip-sync.
 
 See [SKILL.md](SKILL.md) for the complete scene format and workflow.
