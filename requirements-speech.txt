@@ -1,0 +1,4 @@
+# Optional dependencies for Bangla speech transcription and estimated phone timing.
+# Install FFmpeg and eSpeak NG separately; eSpeak NG must include the Bengali (bn) voice.
+faster-whisper>=1.1.0
+phonemizer>=3.3.0
