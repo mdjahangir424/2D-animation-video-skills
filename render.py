@@ -180,6 +180,29 @@ def draw_person(layer, obj, t):
     else:
         d.arc((x-head_r*.22,mouth_y-head_r*.10,x+head_r*.22,mouth_y+head_r*.20),5,175,fill="#7A263A",width=max(2,lw//3))
 
+
+    # Polished facial and costume details: nose, cheek tint, eye highlights and shirt collar.
+    nose_x=x+head_r*.035
+    d.line((nose_x,eye_y+head_r*.10,nose_x-head_r*.035,eye_y+head_r*.25,
+            nose_x+head_r*.045,eye_y+head_r*.27),fill="#B87968",width=max(1,lw//5))
+    cheek_y=eye_y+head_r*.30
+    for side in (-1,1):
+        cx=x+side*head_r*.62
+        d.ellipse((cx-head_r*.12,cheek_y-head_r*.035,cx+head_r*.12,cheek_y+head_r*.035),
+                  fill=(232,125,125,42))
+        if not blink:
+            d.ellipse((x+side*head_r*.39-head_r*.018,eye_y-head_r*.025,
+                       x+side*head_r*.39+head_r*.018,eye_y+head_r*.012),fill="#FFFFFF")
+    # Neckline and collar make the torso read as clothing rather than a flat block.
+    collar_y=shoulder_y+s*.025
+    d.line((x-s*.055,collar_y,x,collar_y+s*.065,x+s*.055,collar_y),
+           fill=line,width=max(2,lw//3))
+    d.line((x-s*.085,hip_y-s*.13,x-s*.065,hip_y-s*.02),
+           fill=rgba("#FFFFFF",0.28),width=max(1,lw//5))
+    # Hair highlight gives the head a softer, more dimensional silhouette.
+    d.arc((x-head_r*.78,neck_y-head_r*.94,x+head_r*.48,neck_y-head_r*.28),
+          195,300,fill=rgba("#FFFFFF",0.22),width=max(1,lw//4))
+
 def apply_camera(frame, camera, t, duration):
     """Apply an animated pan/zoom camera; x/y are pixel offsets from frame center."""
     if not camera:
@@ -217,6 +240,39 @@ def apply_transition(frame, transition, t, duration):
     overlay=Image.new("RGBA",frame.size,(0,0,0,255))
     return Image.blend(overlay,frame,strength)
 
+
+
+def draw_background(frame, background):
+    """Draw a flat colour or a lightweight vertical gradient background."""
+    if isinstance(background, str):
+        frame.paste(Image.new("RGBA", frame.size, background))
+        return
+    if not isinstance(background, dict):
+        raise ValueError("background must be a color string or gradient object")
+    kind=background.get("type","gradient")
+    if kind!="gradient":
+        raise ValueError(f"Unsupported background type: {kind}")
+    top=Image.new("RGBA",(1,1),background.get("top","#16233F")).getpixel((0,0))
+    bottom=Image.new("RGBA",(1,1),background.get("bottom","#6B8FB3")).getpixel((0,0))
+    bands=max(32,min(160,frame.height//8))
+    d=ImageDraw.Draw(frame)
+    for i in range(bands):
+        p=i/max(1,bands-1)
+        c=tuple(int(top[k]+(bottom[k]-top[k])*p) for k in range(3))
+        y0=round(i*frame.height/bands)
+        y1=round((i+1)*frame.height/bands)
+        d.rectangle((0,y0,frame.width,y1),fill=(*c,255))
+    # Atmospheric glow near the horizon.
+    glow=background.get("glow")
+    if glow:
+        gd=ImageDraw.Draw(frame)
+        gx=float(glow.get("x",frame.width*.5)); gy=float(glow.get("y",frame.height*.58))
+        radius=float(glow.get("radius",frame.width*.38))
+        for j in range(10,0,-1):
+            r=radius*j/10
+            alpha=int(float(glow.get("opacity",0.10))*(11-j)/10*255)
+            col=Image.new("RGBA",(1,1),glow.get("color","#FFFFFF")).getpixel((0,0))
+            gd.ellipse((gx-r,gy-r,gx+r,gy+r),fill=(*col[:3],alpha))
 
 def draw_object(frame, obj, t, duration, font_path):
     o=value_at(obj,t,duration); kind=o["type"]; x=o.get("x",0); y=o.get("y",0)
@@ -297,7 +353,10 @@ def main(src,out):
         for sc in cfg["scenes"]:
             duration=float(sc["duration"]); total=math.ceil(duration*fps)
             for i in range(total):
-                t=i/fps; frame=Image.new("RGBA",(w,h),sc.get("background","#FFFFFF"))
+                t=i/fps; frame=Image.new("RGBA",(w,h),(0,0,0,255))
+                draw_background(frame,sc.get("background","#FFFFFF"))
+                for obj in sc.get("background_objects",[]):
+                    draw_object(frame,obj,t,duration,cfg.get("font"))
                 for obj in sc.get("objects",[]):
                     if obj.get("type") == "person" and (obj.get("lip_sync") or obj.get("phonemes")):
                         obj = dict(obj)
