@@ -1,38 +1,38 @@
 ---
 name: 2d-animation-video
-description: Make 2D animation videos (MP4) from a story, script or idea - explainers, cartoon scenes, motion text, social shorts. Use whenever the user asks for a 2D animation, cartoon video, animated explainer or "animation banao", even if they do not mention MP4.
-compatibility: Python 3, Pillow, ffmpeg
+description: Create 2D cartoon and explainer MP4 videos from storyboards and JSON scenes. Use for animated stories, character movement, talking-character mockups, motion text, and social videos.
+compatibility: Python 3.10+, Pillow, FFmpeg
 ---
 
-# 2D Animation Video
+# 2D Animation Video Skill
 
-Turn an idea into an MP4 by writing a scene file (JSON) and rendering it with `scripts/render.py`.
+Generate an MP4 from a JSON storyboard using the included Pillow + FFmpeg renderer.
 
 ## Workflow
-1. Settle subject, length, shape (16:9 `1280x720`, or 9:16 `720x1280`) and on-screen language. Ask only if the subject is missing.
-2. Write a short storyboard: one line per scene (what is seen, what moves, seconds). 3-5 seconds per scene reads well.
-3. Write `scene.json` (format below, sample in `examples/demo.json`).
-4. Render: `python scripts/render.py scene.json out.mp4`
-5. Look at a few frames before delivering, to catch text running off screen or shapes overlapping:
-   `ffmpeg -ss 2 -i out.mp4 -frames:v 1 check.png`
+1. Confirm story/topic, target duration, aspect ratio (16:9 landscape or 9:16 vertical), language, and visual style. Ask only for missing essentials.
+2. Break the story into scenes of roughly 3-8 seconds.
+3. Prepare local image assets (transparent PNG recommended), a Bengali font file, and optional narration/music audio.
+4. Write a UTF-8 scene JSON file. Use relative asset paths.
+5. From this skill directory, render with `python Scripts/render.py scene.json output.mp4`.
+6. Inspect representative frames for Bangla shaping, text clipping, overlap, and pacing.
 
-## Scene format
-Top level: `width`, `height`, `fps`, `font` (optional .ttf path), `scenes`.
-Scene: `duration` (seconds), `background` (hex color), `objects` (drawn in order).
+## Scene JSON
+Top-level fields: `width`, `height`, `fps`, optional `font`, optional `audio`, and `scenes`.
+- Landscape: 1280x720; vertical: 720x1280.
+- FPS: 24 or 30 recommended; supported range 1-60.
 
-| type | fields |
-|---|---|
-| circle | x, y, r, color |
-| rect | x, y, w, h, color (x, y = center) |
-| text | x, y, text, size, color (centered) |
-| person | x, y (feet), size, color, walk (true swings the limbs) |
-| image | x, y, w, h, src (PNG with transparency) |
+Each scene has `duration`, optional `background`, and an `objects` array.
+Supported objects:
+- `circle`: x, y, r, color
+- `rect`: x, y, w, h, color
+- `text`: x, y, text, size, color; optional max_width, anchor, align, spacing
+- `person`: x, y (feet position), size; optional skin, shirt, pants, hair, walk, speaking
+- `image`: x, y, w, h, src
 
-Any object may have `to` (end values for x, y, r, w, h, size), and `start`/`end`
-(seconds within the scene) to time the motion. Motion eases in and out.
+## Motion and speech
+Objects may use `to` with numeric end values and optional `start`, `end`, and `easing` (`smooth`, `linear`, `ease_in`, `ease_out`). Opacity is supported.
+A person can use `speaking: [[0.2, 1.4]]` for timed mouth movement. This is not phoneme-accurate lip-sync. Add narration using the top-level `audio` field; FFmpeg muxes it into the MP4.
 
-## Limits
-- No voice or music is generated. If the user supplies audio, add it with
-  `ffmpeg -i out.mp4 -i audio.mp3 -c:v copy -shortest final.mp4`.
-- Bangla script needs a Bangla font in `font` and Pillow built with raqm,
-  otherwise conjuncts break. Check one frame.
+## Bangla and limitations
+Set `font` to a local Bengali Unicode font such as Noto Sans Bengali. Pillow with libraqm is recommended for complex-script shaping; inspect a rendered frame.
+This renderer creates stylized 2D characters. It does not generate photorealistic humans, AI voices, music, or automatic audio-to-viseme lip-sync. Supply narration/music as a local audio file.
