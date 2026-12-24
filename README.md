@@ -18,6 +18,7 @@ python render.py examples/advanced_demo.json output.mp4
 - Articulated character limbs, walking gait, waving and poses
 - Facial expressions, blinking and timed mouth movement
 - Keyframe motion with easing and opacity
+- Animated camera pan/zoom and fade-to-black scene transitions
 - Text wrapping and optional narration/music audio muxing
 - Bengali Unicode font support (font file supplied by user)
 
