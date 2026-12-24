@@ -265,14 +265,16 @@ def draw_background(frame, background):
     # Atmospheric glow near the horizon.
     glow=background.get("glow")
     if glow:
-        gd=ImageDraw.Draw(frame)
+        glow_layer=Image.new("RGBA",frame.size,(0,0,0,0))
+        gd=ImageDraw.Draw(glow_layer)
         gx=float(glow.get("x",frame.width*.5)); gy=float(glow.get("y",frame.height*.58))
         radius=float(glow.get("radius",frame.width*.38))
+        col=Image.new("RGBA",(1,1),glow.get("color","#FFFFFF")).getpixel((0,0))
         for j in range(10,0,-1):
             r=radius*j/10
             alpha=int(float(glow.get("opacity",0.10))*(11-j)/10*255)
-            col=Image.new("RGBA",(1,1),glow.get("color","#FFFFFF")).getpixel((0,0))
             gd.ellipse((gx-r,gy-r,gx+r,gy+r),fill=(*col[:3],alpha))
+        frame.alpha_composite(glow_layer)
 
 def draw_object(frame, obj, t, duration, font_path):
     o=value_at(obj,t,duration); kind=o["type"]; x=o.get("x",0); y=o.get("y",0)
