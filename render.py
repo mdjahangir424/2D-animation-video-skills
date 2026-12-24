@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render animated scenes from JSON to MP4. Requires Pillow and FFmpeg."""
 from __future__ import annotations
-import array, json, math, os, subprocess, sys
+import array, json, math, subprocess, sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, features
 ROOT = Path(__file__).resolve().parent

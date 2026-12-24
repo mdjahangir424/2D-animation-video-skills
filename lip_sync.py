@@ -21,7 +21,7 @@ VISEME_BY_PHONEME = {
     "t": "L", "d": "L", "n": "L", "l": "L", "ɾ": "L", "r": "L",
     "ʈ": "L", "ɖ": "L", "ɳ": "L", "ɽ": "L", "ɹ": "L",
     "s": "SS", "ʃ": "SS", "z": "SS", "ʒ": "SS", "ɕ": "SS",
-    "tʃ": "CH", "dʒ": "CH", "k": "REST", "g": "REST", "ɡ": "REST",
+    "tʃ": "CH", "dʒ": "CH", "c": "CH", "ɟ": "CH", "k": "REST", "g": "REST", "ɡ": "REST",
     "ŋ": "REST", "h": "REST", "ɲ": "REST", "θ": "FV", "ð": "L",
     " ": "REST", "sil": "REST", "sp": "REST",
 }
