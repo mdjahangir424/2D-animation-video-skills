@@ -26,7 +26,7 @@ def test_build_scene_config_creates_scenes_and_preserves_duration(tmp_path):
     assert abs(sum(s["duration"] for s in cfg["scenes"])-12.0) < 1e-8
     for scene in cfg["scenes"]:
         assert any(o["type"]=="person" and o["lip_sync"] for o in scene["objects"])
-        assert any(o["type"]=="text" for o in scene["objects"])
+        assert scene["captions"]
 
 def test_empty_story_is_rejected(tmp_path):
     try:
