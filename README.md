@@ -15,7 +15,8 @@ python render.py examples/advanced_demo.json output.mp4
 ## Features
 - 16:9 and 9:16 video output
 - Animated shapes, text, images and stylized characters
-- Character walking and timed mouth movement
+- Articulated character limbs, walking gait, waving and poses
+- Facial expressions, blinking and timed mouth movement
 - Keyframe motion with easing and opacity
 - Text wrapping and optional narration/music audio muxing
 - Bengali Unicode font support (font file supplied by user)
