@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Local Streamlit UI for creating animated MP4 videos from stories and narration."""
 from __future__ import annotations
-import json, re, subprocess, sys, tempfile
+import difflib, json, math, re, subprocess, sys, tempfile, unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -24,21 +24,122 @@ def allocate_durations(captions: list[str], total_seconds: float) -> list[float]
     weights = [max(1, len(c)) for c in captions]
     return [total_seconds*w/sum(weights) for w in weights]
 
+def _letters(text: str) -> str:
+    """Letters, vowel signs and digits only, for comparing script with transcript."""
+    return "".join(c for c in unicodedata.normalize("NFC", text).lower()
+                   if unicodedata.category(c)[0] in "LMN")
+
+def align_words(script: list[str], heard: list[dict]) -> list[tuple[float,float]] | None:
+    """Give each script word a (start, end) from the transcript's word times.
+
+    Matching is by character, so small transcription spelling errors are tolerated.
+    Returns None when the voice does not resemble the script.
+    """
+    chars, times = [], []
+    for w in heard:
+        text = _letters(w["word"])
+        step = (w["end"]-w["start"])/max(1,len(text))
+        for i,c in enumerate(text):
+            chars.append(c); times.append((w["start"]+i*step, w["start"]+(i+1)*step))
+    wanted = "".join(_letters(w) for w in script)
+    if not wanted or not chars:
+        return None
+    found: list = [None]*len(wanted)
+    matcher = difflib.SequenceMatcher(None, wanted, "".join(chars), autojunk=False)
+    for a,b,n in matcher.get_matching_blocks():
+        for i in range(n):
+            found[a+i] = times[b+i]
+    if sum(f is not None for f in found) < 0.5*len(wanted):
+        return None
+    i = 0
+    while i < len(found):  # spread unmatched letters over the gap around them
+        if found[i] is None:
+            j = i
+            while j < len(found) and found[j] is None: j += 1
+            left = found[i-1][1] if i else times[0][0]
+            right = max(left, found[j][0] if j < len(found) else times[-1][1])
+            step = (right-left)/(j-i)
+            for k in range(i,j):
+                found[k] = (left+(k-i)*step, left+(k-i+1)*step)
+            i = j
+        i += 1
+    spans, pos, last = [], 0, 0.0
+    for word in script:
+        n = len(_letters(word))
+        start, end = (found[pos][0], found[pos+n-1][1]) if n else (last, last)
+        spans.append((start,end)); pos += n; last = end
+    return spans
+
+def transcribe_words(path: str, model_size: str = "small") -> list[dict]:
+    """Word timestamps from faster-whisper (optional dependency)."""
+    from faster_whisper import WhisperModel
+    model = WhisperModel(model_size, device="auto", compute_type="int8")
+    segments, _ = model.transcribe(path, word_timestamps=True, vad_filter=True)
+    return [{"word":w.word.strip(),"start":float(w.start),"end":float(w.end)}
+            for seg in segments for w in (seg.words or [])]
+
+def bengali_phonemes(words: list[dict]) -> list[dict]:
+    """Estimated mouth-shape timeline; empty if phonemizer or eSpeak NG is missing."""
+    try:
+        from phonemizer import phonemize
+        from phonemizer.separator import Separator
+        from speech_alignment import build_phoneme_timeline
+        sep = Separator(phone=" ", word=" | ")
+        return build_phoneme_timeline(words, lambda word: phonemize(
+            [word], language="bn", backend="espeak", separator=sep, strip=True)[0].replace("|"," "))
+    except (ImportError, RuntimeError):
+        return []
+
 def build_scene_config(story: str, audio_path: str, duration: float,
                        aspect: str = "9:16", style: str = "Storybook",
                        shirt_color: str = "#2563EB",
                        font_path: str | None = None,
-                       character: str = "boy", environment: str = "park") -> dict[str, Any]:
+                       character: str = "boy", environment: str = "park",
+                       words: list[dict] | None = None,
+                       phonemes: bool = False) -> dict[str, Any]:
     captions = split_story(story)
     if not captions:
         raise ValueError("Please enter a Bengali or English story.")
     width, height = (720,1280) if aspect == "9:16" else (1280,720)
-    durations = allocate_durations(captions, duration)
+    fps = 24
+    tokens = [c.split() for c in captions]
+    script = [w for group in tokens for w in group]
+    spans = align_words(script, words) if words else None
+    if spans:
+        firsts = [sum(map(len,tokens[:i])) for i in range(len(tokens))]
+        starts = [0.0] + [spans[i][0] for i in firsts[1:]]
+    else:
+        lengths = allocate_durations(captions, duration)
+        starts = [sum(lengths[:i]) for i in range(len(lengths))]
+        spans = []
+        for group,begin,length in zip(tokens,starts,lengths):
+            total = sum(map(len,group))
+            for w in group:
+                spans.append((begin, begin+length*len(w)/total)); begin = spans[-1][1]
+    # Cut scenes on whole frames so rounding never drifts away from the voice.
+    cuts = [round(t*fps) for t in starts] + [math.ceil(duration*fps)]
+    for i in range(1,len(cuts)):
+        cuts[i] = max(cuts[i], cuts[i-1]+1)
+    mouth = bengali_phonemes([{"word":w,"start":a,"end":b} for w,(a,b) in zip(script,spans)]) if phonemes else []
     portrait = aspect == "9:16"
     size = min(width,height)*(0.62 if portrait else 0.50)
     scenes = []
-    for i,(caption,seconds) in enumerate(zip(captions,durations)):
+    index = 0
+    for i,group in enumerate(tokens):
+        begin = cuts[i]/fps
+        # Just under a whole frame so the renderer's ceil() gives the intended count.
+        seconds = (cuts[i+1]-cuts[i])/fps - 1e-9 if i < len(tokens)-1 else max(1/fps, duration-begin)
+        timed = list(zip(group, spans[index:index+len(group)])); index += len(group)
+        lines = []
+        for k in range(0,len(timed),4):  # short lines keep the highlight close to the voice
+            part = timed[k:k+4]
+            a = max(0.0, part[0][1][0]-begin)
+            b = max(a+0.1, part[-1][1][1]-begin)
+            lines.append({"start":a,"end":b,"text":" ".join(w for w,_ in part)})
+        local = [{"start":max(0.0,p["start"]-begin),"end":p["end"]-begin,"phoneme":p["phoneme"]}
+                 for p in mouth if p["end"]>begin and p["start"]<begin+seconds]
         scenes.append({
+            "captions":lines,
             "duration":seconds,
             "environment":environment,
             "transition":{"type":"fade" if i==0 else "crossfade","duration":min(.4,seconds/3)},
@@ -47,12 +148,9 @@ def build_scene_config(story: str, audio_path: str, duration: float,
                 {"type":"person","preset":character,"x":width*.5,"y":height*(.82 if portrait else .93),
                  "size":size,"shirt":shirt_color,
                  "arm_pose":["explain","wave","point","swing"][i%4],
-                 "lip_sync":True,"blink_period":3.4},
-                {"type":"text","x":width*.5,"y":height*(.17 if portrait else .15),
-                 "text":caption,"size":int(min(width,height)*.052),
-                 "max_width":int(width*.84),"color":"#FFFFFF","stroke":4,
-                 "stroke_color":"#1B2340","spacing":12}]})
-    cfg={"width":width,"height":height,"fps":24,
+                 "lip_sync":True,"blink_period":3.4,
+                 **({"phonemes":local} if local else {})}]})
+    cfg={"width":width,"height":height,"fps":fps,
          "audio":str(Path(audio_path).resolve()),"scenes":scenes}
     if font_path:
         cfg["font"]=str(Path(font_path).resolve())
@@ -80,7 +178,7 @@ def run_app() -> None:
     st.set_page_config(page_title="Bangla Animation Studio",page_icon="🎬",layout="wide")
     st.title("🎬 Bangla Animation Studio")
     st.caption("আপনার গল্প ও ভয়েস থেকে 2D অ্যানিমেশন ভিডিও তৈরি করুন")
-    st.info("প্রথম MVP: গল্পের দৃশ্য, ব্যাকগ্রাউন্ড, চরিত্র ও মুখের নড়াচড়া তৈরি হয়। বর্তমান lip-sync অডিওর শব্দ-শক্তি অনুযায়ী; নিখুঁত বাংলা phoneme alignment নয়।")
+    st.info("ভয়েস-সিঙ্কের জন্য requirements-speech.txt ইনস্টল করুন। সময়গুলো আনুমানিক, ফ্রেম-নিখুঁত নয়।")
     with st.form("generator_form"):
         story=st.text_area("বাংলা গল্প / স্ক্রিপ্ট",height=180,placeholder="এখানে আপনার গল্প লিখুন...")
         audio=st.file_uploader("ভয়েস / narration upload",type=["wav","mp3","m4a","aac","ogg","flac"])
@@ -103,7 +201,15 @@ def run_app() -> None:
     try:
         with st.spinner("অডিও বিশ্লেষণ ও দৃশ্য তৈরি হচ্ছে..."):
             seconds=probe_audio_duration(str(audio_path))
-            config=build_scene_config(story,str(audio_path),seconds,aspect,"Storybook",shirt,font_path,character,environment)
+            words=None
+            try:
+                words=transcribe_words(str(audio_path))
+            except Exception as exc:  # optional feature: fall back to estimated timing
+                st.warning(f"ভয়েস থেকে সময় বের করা যায়নি, আনুমানিক সময় ব্যবহার হবে। ({exc})")
+            if words and not align_words(story.split(),words):
+                st.warning("ভয়েসের সাথে স্ক্রিপ্ট মিলছে না, আনুমানিক সময় ব্যবহার হবে।")
+            config=build_scene_config(story,str(audio_path),seconds,aspect,"Storybook",shirt,font_path,
+                                      character,environment,words,phonemes=True)
         st.write(f"দৃশ্য: {len(config['scenes'])}টি · অডিও: {seconds:.1f} সেকেন্ড")
         with st.spinner("ভিডিও render হচ্ছে..."):
             output=work/"animation.mp4"; render_video(config,str(output))
