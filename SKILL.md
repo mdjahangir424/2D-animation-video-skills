@@ -39,9 +39,9 @@ Optional automatic transcription/timing is available with `speech_alignment.py`:
 python -m pip install -r requirements-speech.txt
 python speech_alignment.py narration.wav --model small --output speech_alignment.json
 ```
-This requires FFmpeg and eSpeak NG installed separately, with the Bengali voice available. faster-whisper produces Bengali transcription and word timestamps. eSpeak NG/phonemizer converts each word to IPA phones; the script interpolates phone intervals uniformly within that word. Add the resulting `phonemes` array to the character in the scene JSON.
+This requires FFmpeg and eSpeak NG installed separately, with the Bengali voice available. faster-whisper produces Bengali transcription and word timestamps. eSpeak NG/phonemizer converts each word to IPA phones; phone intervals are allocated with generic duration weights (rather than equal splits), and the viseme mapper normalizes common IPA diacritics and affricates.
 
-**Accuracy limitation:** this is not acoustic forced alignment. Word boundaries are model-estimated, and phone boundaries are interpolated, not detected from the waveform. Bengali pronunciation depends on context, dialect, and colloquial speech. Review/correct the JSON before expecting close lip-sync. Do not describe this pipeline as phoneme-perfect or as a Bengali forced aligner.
+**Accuracy limitation:** this is not acoustic forced alignment. Word boundaries are model-estimated, and phone boundaries are estimated from word durations and generic phone weights, not detected from the waveform. Bengali pronunciation depends on context, dialect, and colloquial speech. Review/correct the JSON before expecting close lip-sync. Do not describe this pipeline as phoneme-perfect or as a Bengali forced aligner.
 
 ## Bengali and dependencies
 Set `font` to a local Bengali Unicode font such as Noto Sans Bengali. Pillow with libraqm is recommended for complex-script shaping. Core requirements are in `requirements.txt`; optional ASR/G2P dependencies are in `requirements-speech.txt`.
