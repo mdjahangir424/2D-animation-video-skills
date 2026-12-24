@@ -1,25 +1,79 @@
 import importlib.util
+import json
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 spec = importlib.util.spec_from_file_location("render", Path(__file__).parents[1] / "render.py")
 render = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(render)
 
+
 def test_easing_bounds():
     assert render.ease(-1) == 0
     assert render.ease(2) == 1
 
+
 def test_linear_easing():
     assert render.ease(0.25, "linear") == 0.25
+
+
+def test_ease_in_out_alias():
+    assert render.ease(0, "ease_in_out") == 0
+    assert render.ease(0.5, "ease_in_out") == pytest.approx(0.5)
+    assert render.ease(1, "ease_in_out") == 1
+
+
+def test_unknown_easing_rejected():
+    with pytest.raises(ValueError, match="Unsupported easing"):
+        render.ease(0.5, "unknown")
+
 
 def test_scene_validation():
     cfg = {"width": 640, "height": 360, "fps": 24,
            "scenes": [{"duration": 2, "objects": [{"type": "circle", "x": 10, "y": 10, "r": 5}]}]}
     assert render.validate(cfg) == (640, 360, 24)
 
+
 def test_invalid_scene_rejected():
-    try:
+    with pytest.raises(ValueError):
         render.validate({"scenes": []})
-    except ValueError:
-        return
-    raise AssertionError("empty scenes should be rejected")
+
+
+def test_person_opacity_applied():
+    from PIL import Image
+    layer = Image.new("RGBA", (100, 120), (0, 0, 0, 0))
+    render.draw_object(layer, {"type": "person", "x": 50, "y": 110, "size": 90, "opacity": 0.5}, 0, 1, None)
+    alphas = [a for a in layer.getchannel("A").getdata() if a]
+    assert alphas
+    assert max(alphas) in range(126, 129)
+
+
+def test_advanced_demo_has_no_missing_audio_dependency():
+    demo = json.loads((Path(__file__).parents[1] / "examples" / "advanced_demo.json").read_text(encoding="utf-8"))
+    assert "audio" not in demo
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="FFmpeg is not installed")
+def test_mp4_render_integration(tmp_path):
+    scene = {"width": 64, "height": 64, "fps": 2,
+             "scenes": [{"duration": 1, "background": "#FFFFFF",
+                         "objects": [{"type": "circle", "x": 32, "y": 32, "r": 10, "color": "#FF0000"}]}]}
+    source, output = tmp_path / "scene.json", tmp_path / "render.mp4"
+    source.write_text(json.dumps(scene), encoding="utf-8")
+    render.main(str(source), str(output))
+    assert output.is_file() and output.stat().st_size > 0
+    probe = subprocess.run(["ffmpeg", "-v", "error", "-i", str(output), "-f", "null", "-"], capture_output=True, text=True)
+    assert probe.returncode == 0, probe.stderr
+
+
+def test_missing_audio_fails_before_render(tmp_path):
+    scene = {"width": 64, "height": 64, "fps": 2, "audio": str(tmp_path / "absent.mp3"),
+             "scenes": [{"duration": 1, "objects": []}]}
+    source, output = tmp_path / "scene.json", tmp_path / "render.mp4"
+    source.write_text(json.dumps(scene), encoding="utf-8")
+    with pytest.raises(FileNotFoundError, match="Audio file not found"):
+        render.main(str(source), str(output))
+    assert not output.exists()
