@@ -21,17 +21,17 @@ Top-level fields: `width`, `height`, `fps`, optional `font`, optional `audio`, a
 - Landscape: 1280x720; vertical: 720x1280.
 - FPS: 24 or 30 recommended; supported range 1-60.
 
-Each scene has `duration`, optional `background`, and an `objects` array.
+Each scene has `duration`, optional `background`, optional `camera` and `transition`, and an `objects` array.
 Supported objects:
 - `circle`: x, y, r, color
 - `rect`: x, y, w, h, color
 - `text`: x, y, text, size, color; optional max_width, anchor, align, spacing
-- `person`: x, y (feet position), size; optional skin, shirt, pants, hair, walk, speaking
+- `person`: x, y (feet position), size; optional skin, shirt, pants, shoes, hair, outline, walk, speaking, walk_speed, arm_pose (`swing`, `wave`, `hands_on_hips`), wave_side, expression (`smile`, `sad`, `surprised`), blink_period, blink_offset, and look
 - `image`: x, y, w, h, src
 
 ## Motion and speech
 Objects may use `to` with numeric end values and optional `start`, `end`, and `easing` (`smooth`, `linear`, `ease_in`, `ease_out`). Opacity is supported.
-A person can use `speaking: [[0.2, 1.4]]` for timed mouth movement. This is not phoneme-accurate lip-sync. Add narration using the top-level `audio` field; FFmpeg muxes it into the MP4.
+Characters now support articulated limbs, walking gait, hand/foot details, ground shadows, timed blinking, expressions, waving and hands-on-hips poses. A person can use `speaking: [[0.2, 1.4]]` for timed mouth movement. This is not phoneme-accurate lip-sync. Add narration using the top-level `audio` field; FFmpeg muxes it into the MP4.
 
 ## Bangla and limitations
 Set `font` to a local Bengali Unicode font such as Noto Sans Bengali. Pillow with libraqm is recommended for complex-script shaping; inspect a rendered frame.

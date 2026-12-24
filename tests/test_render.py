@@ -77,3 +77,52 @@ def test_missing_audio_fails_before_render(tmp_path):
     with pytest.raises(FileNotFoundError, match="Audio file not found"):
         render.main(str(source), str(output))
     assert not output.exists()
+
+
+def test_person_articulated_wave_and_expression_render():
+    from PIL import Image
+    layer = Image.new("RGBA", (240, 260), (0, 0, 0, 0))
+    render.draw_object(layer, {"type": "person", "x": 120, "y": 245, "size": 180,
+                               "arm_pose": "wave", "walk": True, "speaking": [[0, 1]],
+                               "expression": "surprised"}, 0.2, 1, None)
+    assert layer.getchannel("A").getbbox() is not None
+
+
+def test_person_supports_hands_on_hips_and_blink_timing():
+    from PIL import Image
+    layer = Image.new("RGBA", (240, 260), (0, 0, 0, 0))
+    render.draw_object(layer, {"type": "person", "x": 120, "y": 245, "size": 180,
+                               "arm_pose": "hands_on_hips", "expression": "sad",
+                               "blink_period": 2.0}, 0.12, 1, None)
+    assert layer.getchannel("A").getbbox() is not None
+
+
+
+def test_camera_pan_and_zoom_preserve_frame_size():
+    from PIL import Image
+    frame = Image.new("RGBA", (100, 80), (255, 0, 0, 255))
+    moved = render.apply_camera(frame, {"from": {"x": 0, "y": 0, "zoom": 1},
+                                        "to": {"x": 10, "y": -5, "zoom": 1.5}}, 1, 1)
+    assert moved.size == (100, 80)
+
+
+def test_fade_transition_is_black_at_scene_edges():
+    from PIL import Image
+    frame = Image.new("RGBA", (20, 20), (255, 255, 255, 255))
+    faded = render.apply_transition(frame, {"type": "fade", "duration": 0.5}, 0, 2)
+    assert faded.getpixel((10, 10))[:3] == (0, 0, 0)
+    visible = render.apply_transition(frame, {"type": "fade", "duration": 0.5}, 1, 2)
+    assert visible.getpixel((10, 10))[:3] == (255, 255, 255)
+
+
+def test_unknown_transition_rejected():
+    from PIL import Image
+    frame = Image.new("RGBA", (10, 10), (255, 255, 255, 255))
+    with pytest.raises(ValueError, match="Unsupported transition"):
+        render.apply_transition(frame, "wipe", 0, 1)
+
+
+def test_invalid_camera_zoom_rejected():
+    cfg = {"scenes": [{"duration": 1, "camera": {"from": {"zoom": 5}}, "objects": []}]}
+    with pytest.raises(ValueError, match="camera zoom"):
+        render.validate(cfg)

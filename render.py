@@ -38,31 +38,134 @@ def rgba(color, opacity=1):
     return (*c[:3],max(0,min(255,int(255*opacity))))
 
 def draw_person(layer, obj, t):
-    d=ImageDraw.Draw(layer); x,y=obj["x"],obj["y"]; s=obj.get("size",180)
-    skin=obj.get("skin","#F2C6A0"); shirt=obj.get("shirt",obj.get("color","#2563EB"))
-    pants=obj.get("pants","#263238"); hair=obj.get("hair","#202124")
-    walk=math.sin(t*8) if obj.get("walk") else 0
-    arm=walk*s*.13; leg=walk*s*.16; lw=max(3,int(s*.045))
-    head=s*.19; neck=y-s*.69; hip=y-s*.32
-    # legs, torso, arms
-    d.line((x,hip,x-leg,y),fill=pants,width=lw)
-    d.line((x,hip,x+leg,y),fill=pants,width=lw)
-    d.line((x,neck,x,hip),fill=shirt,width=max(lw,int(s*.12)))
-    d.line((x,neck+s*.06,x-s*.20-arm,hip-s*.02),fill=skin,width=lw)
-    d.line((x,neck+s*.06,x+s*.20+arm,hip-s*.02),fill=skin,width=lw)
-    # head and hair
-    d.ellipse((x-head,neck-2*head,x+head,neck),fill=skin)
-    d.pieslice((x-head,neck-2*head,x+head,neck),180,360,fill=hair)
-    # eyes and mouth; speech can be a list of [start,end] intervals
-    eye_y=neck-head*.82
-    d.ellipse((x-head*.48,eye_y,x-head*.30,eye_y+head*.18),fill="#222222")
-    d.ellipse((x+head*.30,eye_y,x+head*.48,eye_y+head*.18),fill="#222222")
+    """Draw an articulated cartoon character with walk, wave, blink and expression states."""
+    d = ImageDraw.Draw(layer)
+    x, y = float(obj["x"]), float(obj["y"])
+    s = float(obj.get("size", 180))
+    skin = obj.get("skin", "#F2C6A0")
+    shirt = obj.get("shirt", obj.get("color", "#2563EB"))
+    pants = obj.get("pants", "#263238")
+    hair = obj.get("hair", "#202124")
+    shoe = obj.get("shoes", "#292524")
+    line = obj.get("outline", "#263238")
+    lw = max(3, int(s * 0.035))
+    head_r = s * 0.19
+    neck_y = y - s * 0.69
+    shoulder_y = y - s * 0.59
+    hip_y = y - s * 0.31
+    gait = math.sin(t * float(obj.get("walk_speed", 8))) if obj.get("walk") else 0.0
+    stride = gait * s * 0.105
+    arm_swing = -gait * s * 0.11
+    pose = obj.get("arm_pose", "swing")
+    # Ground shadow anchors the character visually.
+    d.ellipse((x-s*.22, y-s*.025, x+s*.22, y+s*.025), fill=(30, 45, 55, 55))
+    # Legs use two segments and visible shoes for a readable walking cycle.
+    left_hip=(x-s*.055, hip_y); right_hip=(x+s*.055, hip_y)
+    left_knee=(x-s*.08-stride*.45, y-s*.16)
+    right_knee=(x+s*.08+stride*.45, y-s*.16)
+    left_foot=(x-stride, y-s*.015); right_foot=(x+stride, y-s*.015)
+    for hip,knee,foot in ((left_hip,left_knee,left_foot),(right_hip,right_knee,right_foot)):
+        d.line((hip,knee,foot), fill=line, width=lw+3, joint="curve")
+        d.line((hip,knee,foot), fill=pants, width=lw, joint="curve")
+        fx,fy=foot
+        d.rounded_rectangle((fx-s*.065,fy-s*.035,fx+s*.035,fy+s*.005),
+                            radius=max(2,int(s*.018)),fill=shoe,outline=line,width=max(1,lw//3))
+        d.ellipse((knee[0]-lw/2,knee[1]-lw/2,knee[0]+lw/2,knee[1]+lw/2),fill=pants)
+    # Torso and neck.
+    d.rounded_rectangle((x-s*.115, shoulder_y, x+s*.115, hip_y+s*.025),
+                        radius=int(s*.045), fill=shirt, outline=line, width=max(1,lw//2))
+    d.rounded_rectangle((x-s*.045, neck_y-s*.02, x+s*.045, neck_y+s*.07),
+                        radius=int(s*.02), fill=skin)
+    # Arms are independently articulated at shoulder and elbow.
+    for side in (-1,1):
+        shoulder=(x+side*s*.105, shoulder_y+s*.035)
+        if pose=="wave" and side==int(obj.get("wave_side",1)):
+            elbow=(x+side*s*.19, shoulder_y-s*.16+math.sin(t*5)*s*.015)
+            hand=(x+side*s*.22, shoulder_y-s*.34)
+        elif pose=="hands_on_hips":
+            elbow=(x+side*s*.22, shoulder_y+s*.19)
+            hand=(x+side*s*.13, hip_y-s*.015)
+        else:
+            elbow=(x+side*s*.18+arm_swing, shoulder_y+s*.19)
+            hand=(x+side*s*.20+arm_swing*1.35, hip_y-s*.02)
+        d.line((shoulder,elbow,hand),fill=line,width=lw+3,joint="curve")
+        d.line((shoulder,elbow,hand),fill=skin,width=lw,joint="curve")
+        d.ellipse((elbow[0]-lw/2,elbow[1]-lw/2,elbow[0]+lw/2,elbow[1]+lw/2),fill=skin)
+        hr=s*.035
+        d.ellipse((hand[0]-hr,hand[1]-hr,hand[0]+hr,hand[1]+hr),fill=skin,outline=line,width=1)
+    # Head, ears, hair and facial features.
+    head_box=(x-head_r,neck_y-2*head_r,x+head_r,neck_y)
+    d.ellipse((x-head_r-s*.025,neck_y-head_r*.9,x-head_r*.55,neck_y-head_r*.35),fill=skin,outline=line,width=1)
+    d.ellipse((x+head_r*.55,neck_y-head_r*.9,x+head_r+s*.025,neck_y-head_r*.35),fill=skin,outline=line,width=1)
+    d.ellipse(head_box,fill=skin,outline=line,width=max(1,lw//3))
+    d.pieslice(head_box,180,360,fill=hair)
+    # Optional fringe gives the silhouette a less geometric look.
+    d.polygon([(x-head_r*.95,neck_y-head_r*.94),(x-head_r*.25,neck_y-head_r*1.12),
+               (x+head_r*.05,neck_y-head_r*.82),(x+head_r*.48,neck_y-head_r*1.03),
+               (x+head_r*.95,neck_y-head_r*.88),(x+head_r*.75,neck_y-head_r*.48),
+               (x-head_r*.8,neck_y-head_r*.5)],fill=hair)
+    eye_y=neck_y-head_r*.78
+    blink_period=float(obj.get("blink_period",3.7))
+    blink=abs((t+float(obj.get("blink_offset",0.4)))%blink_period-0.12)<0.055
+    look=float(obj.get("look",0))
+    for side in (-1,1):
+        ex=x+side*head_r*.39
+        if blink:
+            d.line((ex-head_r*.12,eye_y,ex+head_r*.12,eye_y),fill=line,width=max(2,lw//3))
+        else:
+            d.ellipse((ex-head_r*.12,eye_y-head_r*.10,ex+head_r*.12,eye_y+head_r*.12),fill="#FFFFFF")
+            d.ellipse((ex+look-head_r*.045,eye_y-head_r*.035,ex+look+head_r*.045,eye_y+head_r*.055),fill="#202124")
+        brow_y=eye_y-head_r*.19
+        d.line((ex-head_r*.13,brow_y,ex+head_r*.10,brow_y-head_r*.025),fill=hair,width=max(2,lw//3))
     speaking=any(a<=t<=b for a,b in obj.get("speaking",[]))
-    mouth_y=neck-head*.28
-    if speaking and int(t*10)%2==0:
-        d.ellipse((x-head*.22,mouth_y-head*.04,x+head*.22,mouth_y+head*.22),fill="#7A263A")
+    mouth_y=neck_y-head_r*.28
+    expression=obj.get("expression","smile")
+    if speaking and int(t*9)%2==0:
+        d.ellipse((x-head_r*.20,mouth_y-head_r*.05,x+head_r*.20,mouth_y+head_r*.24),fill="#8F263D",outline=line,width=1)
+    elif expression=="sad":
+        d.arc((x-head_r*.20,mouth_y-head_r*.05,x+head_r*.20,mouth_y+head_r*.24),190,350,fill="#7A263A",width=max(2,lw//3))
+    elif expression=="surprised":
+        d.ellipse((x-head_r*.10,mouth_y-head_r*.08,x+head_r*.10,mouth_y+head_r*.20),outline="#7A263A",width=max(2,lw//3))
     else:
-        d.arc((x-head*.22,mouth_y-head*.08,x+head*.22,mouth_y+head*.18),0,180,fill="#7A263A",width=max(2,lw//3))
+        d.arc((x-head_r*.22,mouth_y-head_r*.10,x+head_r*.22,mouth_y+head_r*.20),5,175,fill="#7A263A",width=max(2,lw//3))
+
+def apply_camera(frame, camera, t, duration):
+    """Apply an animated pan/zoom camera; x/y are pixel offsets from frame center."""
+    if not camera:
+        return frame
+    start=float(camera.get("start",0)); end=float(camera.get("end",duration))
+    p=ease((t-start)/max(end-start,1e-6),camera.get("easing","smooth"))
+    origin=camera.get("from",{})
+    target=camera.get("to",{})
+    cx=frame.width/2 + float(origin.get("x",0)) + (float(target.get("x",origin.get("x",0)))-float(origin.get("x",0)))*p
+    cy=frame.height/2 + float(origin.get("y",0)) + (float(target.get("y",origin.get("y",0)))-float(origin.get("y",0)))*p
+    z0=float(origin.get("zoom",1)); z1=float(target.get("zoom",z0))
+    zoom=z0+(z1-z0)*p
+    if not 0.1 <= zoom <= 4:
+        raise ValueError("Camera zoom must be between 0.1 and 4")
+    cw,ch=frame.width/zoom,frame.height/zoom
+    crop=frame.crop((cx-cw/2,cy-ch/2,cx+cw/2,cy+ch/2))
+    return crop.resize(frame.size,Image.Resampling.LANCZOS)
+
+
+def apply_transition(frame, transition, t, duration):
+    """Fade a scene in and out through black to create a clean scene transition."""
+    if not transition:
+        return frame
+    if isinstance(transition,str):
+        transition={"type":transition}
+    mode=transition.get("type","cut")
+    if mode=="cut":
+        return frame
+    if mode!="fade":
+        raise ValueError(f"Unsupported transition type: {mode}")
+    fade=max(0.0,float(transition.get("duration",0.5)))
+    if fade==0:
+        return frame
+    strength=min(1.0,max(0.0,t/fade),max(0.0,(duration-t)/fade))
+    overlay=Image.new("RGBA",frame.size,(0,0,0,255))
+    return Image.blend(overlay,frame,strength)
+
 
 def draw_object(frame, obj, t, duration, font_path):
     o=value_at(obj,t,duration); kind=o["type"]; x=o.get("x",0); y=o.get("y",0)
@@ -109,6 +212,14 @@ def validate(cfg):
         raise ValueError("Use fps 1-60, width 16-3840 and height 16-2160")
     for i,sc in enumerate(cfg["scenes"]):
         if float(sc.get("duration",0))<=0: raise ValueError(f"Scene {i+1}: duration must be positive")
+        transition=sc.get("transition")
+        if isinstance(transition,dict) and float(transition.get("duration",0.5))<0:
+            raise ValueError(f"Scene {i+1}: transition duration cannot be negative")
+        camera=sc.get("camera")
+        if camera:
+            for state in (camera.get("from",{}),camera.get("to",{})):
+                if not 0.1<=float(state.get("zoom",1))<=4:
+                    raise ValueError(f"Scene {i+1}: camera zoom must be between 0.1 and 4")
         for obj in sc.get("objects",[]):
             if obj.get("type") not in {"circle","rect","text","person","image"}:
                 raise ValueError(f"Scene {i+1}: unsupported object type {obj.get('type')!r}")
@@ -129,6 +240,8 @@ def main(src,out):
             for i in range(total):
                 t=i/fps; frame=Image.new("RGBA",(w,h),sc.get("background","#FFFFFF"))
                 for obj in sc.get("objects",[]): draw_object(frame,obj,t,duration,cfg.get("font"))
+                frame=apply_camera(frame,sc.get("camera"),t,duration)
+                frame=apply_transition(frame,sc.get("transition"),t,duration)
                 proc.stdin.write(frame.tobytes())
         proc.stdin.close()
         if proc.wait()!=0: raise RuntimeError("FFmpeg failed while encoding the video")
