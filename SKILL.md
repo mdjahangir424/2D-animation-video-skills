@@ -27,7 +27,7 @@ Supported objects:
 - `circle`: x, y, r, color
 - `rect`: x, y, w, h, color
 - `text`: x, y, text, size, color; optional max_width, anchor, align, spacing
-- `person`: x, y (feet position), size; optional skin, shirt, pants, shoes, hair, outline, walk, speaking, walk_speed, arm_pose (`swing`, `wave`, `hands_on_hips`), wave_side, expression (`smile`, `sad`, `surprised`), blink_period, blink_offset, and look
+- `person`: x, y (feet position), size; optional skin, shirt, pants, shoes, hair, outline, walk, speaking, walk_speed, arm_pose (`swing`, `wave`, `hands_on_hips`), wave_side, expression (`smile`, `sad`, `surprised`), blink_period, blink_offset, and look; optional `lip_sync: true` for audio-driven mouth opening
 - `image`: x, y, w, h, src (PNG/JPEG image path)
 
 ### Camera and scene transitions
@@ -39,10 +39,10 @@ Set `transition: {type: "fade", duration: 0.5}` for a fade through black at the 
 Any object can use `to` with numeric end values for x, y, r, w, h, or size. Optional `start` and `end` set motion timing within the scene. Easing options: smooth (default), linear, ease_in, ease_out. `opacity` supports simple fades when animated with `to`.
 
 ### Character speech
-A person supports articulated two-segment arms and legs, hand/foot details, a ground shadow, timed blinking, expressions, waving, hands-on-hips, and walking gait. Include `speaking: [[0.2, 1.4], [2.0, 2.8]]` to animate mouth movement during those scene-relative intervals. This remains stylized 2D animation, not phoneme-accurate lip-sync. Add narration through the top-level `audio` field; the audio file is muxed into the final MP4.
+A person supports articulated two-segment arms and legs, hand/foot details, a ground shadow, timed blinking, expressions, waving, hands-on-hips, and walking gait. Include `speaking: [[0.2, 1.4], [2.0, 2.8]]` to animate mouth movement during those scene-relative intervals. This remains stylized 2D animation, not phoneme-accurate lip-sync. Add narration through the top-level `audio` field; the audio file is muxed into the final MP4. Set `lip_sync: true` on a person to drive mouth opening from the narration's audio-energy envelope. This is language-independent amplitude synchronization, not phoneme/viseme recognition. Requires top-level `audio`.
 
 ## Bangla and audio
 Set `font` to a local Bengali Unicode font such as Noto Sans Bengali. Pillow should be built with libraqm for best complex-script shaping. Always inspect a rendered frame for যুক্তাক্ষর and line wrapping. Supply narration/music as a local audio file (MP3, WAV, or AAC supported by FFmpeg).
 
 ## Dependencies and limitations
-Install Pillow and FFmpeg. The renderer creates stylized 2D characters from primitive shapes; it does not generate photorealistic humans, AI voices, original music, or realistic facial acting. For natural speech, record or generate narration separately and provide the audio file. Lip movement is currently timed mouth-flap animation, not automatic audio-to-viseme synchronization.
+Install Pillow and FFmpeg. The renderer creates stylized 2D characters from primitive shapes; it does not generate photorealistic humans, AI voices, original music, or realistic facial acting. For natural speech, record or generate narration separately and provide the audio file. Timed `speaking` mouth flaps remain available. For automatic audio-driven mouth opening, set `lip_sync: true` on a person and provide top-level `audio`; this follows audio energy and is not phoneme-accurate.
