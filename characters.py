@@ -35,6 +35,11 @@ POSES = {
     "clap":          (((0.09, 0.12), (-0.085, 0.09)), ((0.09, 0.12), (-0.085, 0.09))),
 }
 EXPRESSIONS = ("smile", "happy", "neutral", "sad", "angry", "surprised")
+VIEWS = ("front", "side")
+GAITS = ("walk", "run")
+HOLDABLE = ("book", "ball", "flower", "cup", "phone", "bag")
+SIT_DROP = 0.17
+TURN = 0.12  # seconds each half of a turn takes
 
 
 def _smooth(p):
@@ -57,6 +62,31 @@ def state_at(obj, t):
         expression = action.get("expression", expression)
     mix = 1.0 if since is None or blend <= 0 else _smooth((t - since) / blend)
     return previous, pose, mix, expression
+
+
+def acting_at(obj, t):
+    """Body state from the `actions` timeline: view, facing, gait, sit, jump, hold."""
+    act = {"view": obj.get("view", "front"), "facing": int(obj.get("facing", 1)),
+           "gait": obj.get("gait", "walk"), "hold": obj.get("hold"),
+           "sit": 1.0 if obj.get("sit") else 0.0, "jump": 0.0, "turn": 1.0}
+    for action in sorted(obj.get("actions", []), key=lambda a: float(a.get("at", 0))):
+        at = float(action.get("at", 0))
+        if "view" in action or "facing" in action:
+            # Narrow the body around the switch so it reads as a turn.
+            act["turn"] = min(act["turn"], 0.2 + 0.8 * min(1.0, abs(t - at) / TURN))
+        if t < at:
+            continue
+        for key in ("view", "facing", "gait", "hold"):
+            if key in action:
+                act[key] = action[key]
+        if "sit" in action:
+            goal = 1.0 if action["sit"] else 0.0
+            act["sit"] += (goal - act["sit"]) * _smooth((t - at) / float(action.get("blend", 0.4)))
+        if "jump" in action:
+            p = (t - at) / float(action.get("duration", 0.6))
+            if 0 < p < 1:
+                act["jump"] = float(action["jump"]) * 4 * p * (1 - p)
+    return act
 
 
 def _arm_points(pose, side_index, side, t):
@@ -108,21 +138,79 @@ class _Pen:
 def draw_person(layer, obj, t):
     """Composite one character onto `layer`. obj x/y is the feet position."""
     look_cfg = {**PRESETS.get(obj.get("preset", "boy"), PRESETS["boy"]), **obj}
+    act = acting_at(look_cfg, t)
     size = float(obj.get("size", 180))
-    half_w, top, bottom = 0.6, 1.2, 0.08
-    canvas = Image.new("RGBA", (math.ceil(size * half_w * 2 * SS), math.ceil(size * (top + bottom) * SS)), (0, 0, 0, 0))
-    pen = _Pen(ImageDraw.Draw(canvas), size * half_w * SS, size * top * SS, size * SS)
-    _draw(pen, look_cfg, t)
-    if int(obj.get("facing", 1)) < 0:
+    headroom = max([float(a.get("jump", 0)) for a in obj.get("actions", [])] + [0.0])
+    half_w, top, bottom = 0.6, 1.2 + headroom, 0.08
+    ss = SS if size <= 600 else 2  # close-ups are large enough already
+    canvas = Image.new("RGBA", (math.ceil(size * half_w * 2 * ss), math.ceil(size * (top + bottom) * ss)), (0, 0, 0, 0))
+    pen = _Pen(ImageDraw.Draw(canvas), size * half_w * ss, size * top * ss, size * ss)
+    shrink = 1 - min(0.5, act["jump"] * 1.5)
+    pen.ellipse(0, 0, 0.22 * shrink, 0.028 * shrink, fill=(20, 30, 40, 60))
+    if act["sit"] > 0.5 and look_cfg.get("seat", True):
+        _stool(pen, look_cfg)
+    pen.oy -= act["jump"] * pen.k
+    (_draw_side if act["view"] == "side" else _draw)(pen, look_cfg, t, act)
+    if act["facing"] < 0:
         canvas = canvas.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    out_w, out_h = canvas.width // SS, canvas.height // SS
-    canvas = canvas.resize((out_w, out_h), Image.Resampling.LANCZOS)
+    out_w = max(1, round(canvas.width / ss * act["turn"]))
+    canvas = canvas.resize((out_w, canvas.height // ss), Image.Resampling.LANCZOS)
     full = Image.new("RGBA", layer.size, (0, 0, 0, 0))
-    full.paste(canvas, (round(float(obj["x"]) - size * half_w), round(float(obj["y"]) - size * top)))
+    full.paste(canvas, (round(float(obj["x"]) - out_w / 2), round(float(obj["y"]) - size * top)))
     layer.alpha_composite(full)
 
 
-def _draw(pen, o, t):
+def _stool(pen, o):
+    wood = o.get("seat_color", "#9A6A43")
+    seat_y = -0.36 + SIT_DROP + 0.02
+    for x in (-0.15, 0.11):
+        pen.d.rectangle(pen.box(x, seat_y, x + 0.04, 0.0), fill="#6F4A2E")
+    pen.d.rounded_rectangle(pen.box(-0.18, seat_y, 0.18, seat_y + 0.05), radius=pen.w(0.015), fill=wood)
+
+
+def _held(pen, item, x, y, line):
+    """Small object centred on the hand."""
+    edge = pen.w(0.007)
+    if item == "book":
+        pen.d.rounded_rectangle(pen.box(x - 0.07, y - 0.09, x + 0.07, y + 0.03), radius=pen.w(0.01),
+                                fill="#D9485F", outline=line, width=edge)
+        pen.d.rectangle(pen.box(x - 0.045, y - 0.065, x + 0.045, y - 0.045), fill="#F7F1E3")
+    elif item == "ball":
+        pen.ellipse(x, y - 0.05, 0.075, 0.075, fill="#E4572E", outline=line)
+        pen.ellipse(x - 0.025, y - 0.075, 0.018, 0.018, fill="#FFD7C9")
+    elif item == "flower":
+        pen.line([(x, y), (x + 0.02, y - 0.13)], "#3C7A47", 0.014)
+        for k in range(5):
+            a = k * math.tau / 5
+            pen.ellipse(x + 0.02 + 0.028 * math.cos(a), y - 0.15 + 0.028 * math.sin(a), 0.025, 0.025, fill="#F06BA8")
+        pen.ellipse(x + 0.02, y - 0.15, 0.018, 0.018, fill="#FFD35A")
+    elif item == "cup":
+        pen.ellipse(x + 0.05, y - 0.035, 0.025, 0.025, outline=line, width=0.01)
+        pen.d.rounded_rectangle(pen.box(x - 0.045, y - 0.08, x + 0.045, y + 0.015), radius=pen.w(0.015),
+                                fill="#F7F1E3", outline=line, width=edge)
+    elif item == "phone":
+        pen.d.rounded_rectangle(pen.box(x - 0.03, y - 0.1, x + 0.03, y + 0.02), radius=pen.w(0.012),
+                                fill="#1F2430", outline=line, width=edge)
+        pen.d.rectangle(pen.box(x - 0.02, y - 0.085, x + 0.02, y), fill="#7CC6F2")
+    elif item == "bag":
+        pen.d.arc(pen.box(x - 0.04, y - 0.02, x + 0.04, y + 0.08), 180, 360, fill=line, width=pen.w(0.012))
+        pen.d.rounded_rectangle(pen.box(x - 0.075, y + 0.03, x + 0.075, y + 0.15), radius=pen.w(0.025),
+                                fill="#C98A3D", outline=line, width=edge)
+
+
+def _motion(o, t, act):
+    walking = bool(o.get("walk"))
+    running = walking and act["gait"] == "run"
+    phase = t * float(o.get("walk_speed", 12 if running else 8))
+    gait = math.sin(phase) if walking else 0.0
+    if running:
+        bob = -abs(math.cos(phase)) * 0.045
+    else:
+        bob = -abs(math.cos(phase)) * 0.018 if walking else math.sin(t * 2.2) * 0.004
+    return walking, running, phase, gait, bob + SIT_DROP * act["sit"]
+
+
+def _draw(pen, o, t, act):
     line = o.get("outline", "#2A2630")
     skin = o.get("skin", "#F1C29B")
     shirt = o.get("shirt", o.get("color", "#2563EB"))
@@ -132,34 +220,28 @@ def _draw(pen, o, t):
     style = o["hair_style"]
     previous, pose, mix, expression = state_at(o, t)
 
-    walking = bool(o.get("walk"))
-    phase = t * float(o.get("walk_speed", 8))
-    gait = math.sin(phase) if walking else 0.0
-    bob = -abs(math.cos(phase)) * 0.018 if walking else math.sin(t * 2.2) * 0.004
+    walking, running, phase, gait, bob = _motion(o, t, act)
+    stride, step = (0.15, 0.11) if running else (0.11, 0.05)
+    sit = act["sit"]
     hip_y, shoulder_y = -0.36 + bob, -0.62 + bob
     head_cy = -0.66 - hr + bob
 
-    pen.ellipse(0, 0, 0.22, 0.028, fill=(20, 30, 40, 60))
     # Legs: the swinging foot lifts off the ground.
     for side in (-1, 1):
         swing = gait * side
-        lift = max(0.0, math.cos(phase) * side) * 0.05 if walking else 0.0
-        foot = (side * 0.065 + swing * 0.11, -0.035 - lift)
-        knee = (side * 0.062 + swing * 0.055 + (0.02 if walking else 0), -0.19 - lift * 0.5)
+        lift = max(0.0, math.cos(phase) * side) * step if walking else 0.0
+        lift += act["jump"] * 0.35
+        foot = (side * 0.065 + swing * stride, -0.035 - lift)
+        knee = (side * 0.062 + swing * stride / 2 + (0.02 if walking else 0), -0.19 - lift * 0.5)
+        # Seated, seen from the front: knees come forward and apart.
+        foot = (foot[0] + (side * 0.13 - foot[0]) * sit, foot[1])
+        knee = (knee[0] + (side * 0.15 - knee[0]) * sit, knee[1] + (hip_y + 0.015 - knee[1]) * sit)
         pen.limb([(side * 0.055, hip_y), knee, foot], pants, 0.068, line)
         pen.ellipse(foot[0] + 0.022, foot[1] + 0.012, 0.062, 0.03, fill=shoe, outline=line)
 
-    # Hair behind the head.
-    if style == "long":
-        pen.d.rounded_rectangle(pen.box(-hr * 1.12, head_cy - hr * 0.4, hr * 1.12, head_cy + hr * 1.55),
-                                radius=pen.w(hr * 0.7), fill=hair)
-    elif style == "ponytail":
-        sway = math.sin(t * 3 + phase * 0.2) * 0.012
-        pen.ellipse(-hr * 1.15 + sway, head_cy + hr * 0.25, hr * 0.38, hr * 0.72, fill=hair)
-    elif style == "bun":
-        pen.ellipse(0, head_cy - hr * 1.05, hr * 0.45, hr * 0.4, fill=hair, outline=line)
+    _hair_back(pen, style, hair, hr, head_cy, line, t, phase)
 
-    # Torso.
+    # Torso and neck.
     pen.d.rounded_rectangle(pen.box(-0.125, shoulder_y - 0.02, 0.125, hip_y + 0.035),
                             radius=pen.w(0.06), fill=shirt, outline=line, width=pen.w(0.009))
     pen.d.rounded_rectangle(pen.box(-0.038, shoulder_y - 0.075, 0.038, shoulder_y),
@@ -179,15 +261,123 @@ def _draw(pen, o, t):
         b = _arm_points(pose, index, side, t)
         ex, ey, hx, hy = (a[i] + (b[i] - a[i]) * mix for i in range(4))
         if walking and pose == "swing":
-            ex -= gait * side * 0.035
-            hx -= gait * side * 0.08
+            reach = 1.8 if running else 1.0
+            ex -= gait * side * 0.035 * reach
+            hx -= gait * side * 0.08 * reach
+            hy -= 0.1 if running else 0.0
         sx, sy = side * 0.108, shoulder_y + 0.03
         elbow, hand = (sx + ex, sy + ey), (sx + hx, sy + hy)
         pen.limb([(sx, sy), elbow, hand], skin, 0.046, line)
         pen.limb([(sx, sy), ((sx + elbow[0]) / 2, (sy + elbow[1]) / 2)], shirt, 0.058, line)
+        if side == 1 and act["hold"]:
+            _held(pen, act["hold"], hand[0], hand[1], line)
         pen.ellipse(hand[0], hand[1], 0.036, 0.036, fill=skin, outline=line)
-        if pose == "point" and side == 1 and mix > 0.5:
+        if pose == "point" and side == 1 and mix > 0.5 and not act["hold"]:
             pen.limb([hand, (hand[0] + 0.07, hand[1] - 0.008)], skin, 0.02, line)
+
+
+def _hair_back(pen, style, hair, hr, head_cy, line, t, phase):
+    if style == "long":
+        pen.d.rounded_rectangle(pen.box(-hr * 1.12, head_cy - hr * 0.4, hr * 1.12, head_cy + hr * 1.55),
+                                radius=pen.w(hr * 0.7), fill=hair)
+    elif style == "ponytail":
+        sway = math.sin(t * 3 + phase * 0.2) * 0.012
+        pen.ellipse(-hr * 1.15 + sway, head_cy + hr * 0.25, hr * 0.38, hr * 0.72, fill=hair)
+    elif style == "bun":
+        pen.ellipse(0, head_cy - hr * 1.05, hr * 0.45, hr * 0.4, fill=hair, outline=line)
+
+
+def _draw_side(pen, o, t, act):
+    """Profile view looking right; `facing: -1` mirrors it."""
+    line = o.get("outline", "#2A2630")
+    skin = o.get("skin", "#F1C29B")
+    shirt = o.get("shirt", o.get("color", "#2563EB"))
+    pants, hair = o["pants"], o["hair"]
+    shoe = o.get("shoes", "#2B2522")
+    hr = float(o["head"])
+    style = o["hair_style"]
+    previous, pose, mix, expression = state_at(o, t)
+    walking, running, phase, gait, bob = _motion(o, t, act)
+    stride, step = (0.2, 0.13) if running else (0.13, 0.05)
+    lean = 0.06 if running else 0.0
+    sit = act["sit"]
+    hip_y, shoulder_y = -0.36 + bob, -0.62 + bob
+    head_cy = -0.66 - hr + bob
+
+    def leg(way):
+        swing = gait * way
+        lift = (max(0.0, math.cos(phase) * way) * step if walking else 0.0) + act["jump"] * 0.35
+        foot = (swing * stride, -0.035 - lift)
+        knee = (swing * stride * 0.55 + 0.025 + lift * 0.4, -0.19 - lift * 0.5)
+        foot = (foot[0] + (0.17 - foot[0]) * sit, foot[1])
+        knee = (knee[0] + (0.17 - knee[0]) * sit, knee[1] + (hip_y + 0.01 - knee[1]) * sit)
+        pen.limb([(0, hip_y), knee, foot], pants, 0.07, line)
+        pen.ellipse(foot[0] + 0.035, foot[1] + 0.012, 0.07, 0.03, fill=shoe, outline=line)
+
+    def arm(index, way, near):
+        a = _arm_points(previous, index, 1, t)
+        b = _arm_points(pose, index, 1, t)
+        ex, ey, hx, hy = (a[i] + (b[i] - a[i]) * mix for i in range(4))
+        if pose in ("swing", "idle"):
+            swing = -gait * way
+            ex, hx = swing * (0.13 if running else 0.07), swing * (0.2 if running else 0.13)
+            ey, hy = 0.14, 0.27
+            if running:
+                hx, hy = hx + 0.09, 0.13
+        sx, sy = lean, shoulder_y + 0.03
+        elbow, hand = (sx + ex, sy + ey), (sx + hx, sy + hy)
+        pen.limb([(sx, sy), elbow, hand], skin, 0.046, line)
+        pen.limb([(sx, sy), ((sx + elbow[0]) / 2, (sy + elbow[1]) / 2)], shirt, 0.058, line)
+        if near and act["hold"]:
+            _held(pen, act["hold"], hand[0], hand[1], line)
+        pen.ellipse(hand[0], hand[1], 0.036, 0.036, fill=skin, outline=line)
+
+    leg(-1)
+    arm(0, -1, False)
+    leg(1)
+    hx = lean * 1.4
+    if style == "long":
+        pen.d.rounded_rectangle(pen.box(hx - hr * 1.2, head_cy - hr * 0.3, hx, head_cy + hr * 1.55),
+                                radius=pen.w(hr * 0.55), fill=hair)
+    elif style == "ponytail":
+        sway = math.sin(t * 3 + phase * 0.2) * 0.012 - lean * 0.6
+        pen.ellipse(hx - hr * 1.2 + sway, head_cy + hr * 0.2, hr * 0.4, hr * 0.7, fill=hair)
+    elif style == "bun":
+        pen.ellipse(hx - hr * 0.9, head_cy - hr * 0.7, hr * 0.45, hr * 0.42, fill=hair, outline=line)
+    pen.d.polygon([pen.p(-0.075, shoulder_y - 0.02 + 0.03), pen.p(0.075 + lean, shoulder_y - 0.02),
+                   pen.p(0.085, hip_y + 0.035), pen.p(-0.085, hip_y + 0.035)], fill=shirt, outline=line)
+    pen.ellipse(lean / 2, shoulder_y + 0.025, 0.08, 0.05, fill=shirt)
+    pen.d.rectangle(pen.box(hx - 0.035, shoulder_y - 0.075, hx + 0.035, shoulder_y), fill=skin)
+
+    # Head: nose breaks the outline, one eye and brow, ear towards the back.
+    pen.ellipse(hx + hr * 0.98, head_cy + hr * 0.16, hr * 0.19, hr * 0.15, fill=skin, outline=line)
+    pen.ellipse(hx, head_cy, hr, hr, fill=skin, outline=line, width=0.009)
+    pen.ellipse(hx + hr * 0.89, head_cy + hr * 0.16, hr * 0.14, hr * 0.12, fill=skin)
+    back = [(math.cos(math.radians(a)) * 1.05, math.sin(math.radians(a)) * 1.06) for a in range(140, 316, 10)]
+    front = [(0.55, -0.68), (0.1, -0.5), (-0.15, -0.05), (-0.45, 0.45)]
+    pen.d.polygon([pen.p(hx + x * hr, head_cy + y * hr) for x, y in back + front], fill=hair)
+    pen.ellipse(hx - hr * 0.22, head_cy + hr * 0.12, hr * 0.17, hr * 0.22, fill=skin, outline=line)
+    eye_x, eye_y = hx + hr * 0.55, head_cy - hr * 0.04
+    period = float(o.get("blink_period", 3.7))
+    if abs((t + float(o.get("blink_offset", 0.4))) % period - 0.12) < 0.07 or expression == "happy":
+        pen.d.arc(pen.box(eye_x - hr * 0.15, eye_y - hr * 0.1, eye_x + hr * 0.15, eye_y + hr * 0.14),
+                  200, 340, fill=line, width=pen.w(hr * 0.07))
+    else:
+        pen.ellipse(eye_x, eye_y, hr * 0.14, hr * 0.19, fill="#FFFFFF", outline=line, width=0.005)
+        pen.ellipse(eye_x + hr * 0.05, eye_y + hr * 0.03, hr * 0.08, hr * 0.11, fill="#2A1E1C")
+    slant = {"angry": 0.14, "sad": -0.1}.get(expression, 0.0)
+    pen.line([(eye_x - hr * 0.18, eye_y - hr * (0.33 + slant / 2)), (eye_x + hr * 0.17, eye_y - hr * (0.33 - slant / 2))],
+             hair, hr * 0.075)
+    pen.ellipse(hx + hr * 0.45, head_cy + hr * 0.32, hr * 0.13, hr * 0.07, fill=(236, 128, 118, 95))
+    if o.get("beard"):
+        pen.d.chord(pen.box(hx - hr * 0.1, head_cy, hx + hr * 0.95, head_cy + hr * 1.18), 20, 165, fill=o["beard"])
+    mouth_pen = _Pen(pen.d, pen.ox + (hx + hr * 0.62) * pen.k, pen.oy, pen.k)
+    _mouth(mouth_pen, o, t, expression, hr * 0.7, head_cy + hr * 0.55, line)
+    if o.get("glasses"):
+        pen.ellipse(eye_x, eye_y, hr * 0.23, hr * 0.24, outline="#3A3A44", width=hr * 0.05)
+        pen.line([(eye_x - hr * 0.23, eye_y), (hx - hr * 0.15, eye_y)], "#3A3A44", hr * 0.05)
+
+    arm(1, 1, True)
 
 
 def _hair_front(pen, style, hair, hr, cy):

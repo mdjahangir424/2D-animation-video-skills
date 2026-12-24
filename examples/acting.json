@@ -1,0 +1,24 @@
+{
+  "width": 1280, "height": 720, "fps": 24,
+  "scenes": [
+    {
+      "duration": 4, "environment": "park",
+      "objects": [
+        {"type": "person", "name": "rahim", "preset": "boy", "x": 120, "y": 600, "size": 380, "gait": "run",
+         "to": {"x": 640}, "end": 2.2,
+         "actions": [{"at": 2.3, "view": "front"}, {"at": 2.8, "jump": 0.22, "duration": 0.7, "expression": "happy", "arm_pose": "cheer"}]}
+      ],
+      "captions": [{"start": 0.2, "end": 3.8, "text": "রাহিম দৌড়ে পার্কে এলো"}]
+    },
+    {
+      "duration": 6, "environment": "room", "transition": {"type": "crossfade", "duration": 0.4},
+      "shots": [{"at": 0, "shot": "wide"}, {"at": 2, "shot": "closeup", "target": "mitu"}, {"at": 4, "shot": "medium", "target": "dadu"}],
+      "objects": [
+        {"type": "person", "name": "mitu", "preset": "girl", "x": 430, "y": 660, "size": 390, "hold": "flower", "arm_pose": "explain",
+         "speaking": [[1.8, 3.8]], "actions": [{"at": 2, "expression": "happy"}]},
+        {"type": "person", "name": "dadu", "preset": "elder", "x": 830, "y": 660, "size": 430, "view": "side", "facing": -1,
+         "hold": "book", "speaking": [[4.2, 5.8]], "actions": [{"at": 0.8, "sit": true}]}
+      ]
+    }
+  ]
+}
