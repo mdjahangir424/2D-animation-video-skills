@@ -17,9 +17,11 @@ python render.py examples/advanced_demo.json output.mp4
 - Animated shapes, text, images and stylized characters
 - Character walking and timed mouth movement
 - Keyframe motion with easing and opacity
-- Text wrapping and external narration/music audio muxing
+- Text wrapping and optional narration/music audio muxing
 - Bengali Unicode font support (font file supplied by user)
 
 See [SKILL.md](SKILL.md) for the complete scene format and workflow.
+
+Audio is optional. To add narration, include an `"audio": "narration.mp3"` field in the JSON and place that file at the referenced path. The default demo runs without an audio asset.
 
 **Limit:** This is a 2D renderer, not a photorealistic AI video generator. Mouth movement is timed animation, not phoneme-accurate lip-sync. Voice and music must be supplied as audio files.
