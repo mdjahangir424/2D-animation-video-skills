@@ -1,5 +1,7 @@
 import math
 
+import pytest
+
 from app import align_words, build_scene_config
 
 STORY = "আমাদের গ্রামে নদী আছে। রাহিম সেখানে যায়।"
@@ -32,3 +34,35 @@ def test_scene_cut_follows_voice_without_drift():
 def test_works_without_transcript():
     cfg = build_scene_config(STORY, "voice.wav", 6.0)
     assert sum(math.ceil(s["duration"] * cfg["fps"]) for s in cfg["scenes"]) == 144
+
+
+def test_chance_letter_overlap_is_not_a_match():
+    script = "এক বনে একটা চালাক শিয়াল বাস করত। সে সবাইকে ঠকাত।".split()
+    other = "বাংলাদেশের অর্থনীতি নিয়ে আজ আমরা বিস্তারিত আলোচনা করব সবাইকে স্বাগতম".split()
+    heard = [{"word": w, "start": i * 0.4, "end": i * 0.4 + 0.35} for i, w in enumerate(other)]
+    assert align_words(script, heard) is None
+
+
+def test_bengali_ja_and_cha_open_the_mouth():
+    from lip_sync import phoneme_to_viseme
+    assert {phoneme_to_viseme(p) for p in ("ɟ", "ɟʱ", "c", "cʰ")} == {"CH"}
+
+
+def test_english_story_skips_bengali_phonemes(monkeypatch):
+    import app
+    monkeypatch.setattr(app, "bengali_phonemes", lambda words: pytest.fail("must not run"))
+    app.build_scene_config("A boy went home.", "voice.wav", 3.0, phonemes=True)
+
+
+def test_landscape_captions_stay_below_the_feet():
+    import render
+    cfg = build_scene_config(STORY, "voice.wav", 6.0, aspect="16:9")
+    scene = cfg["scenes"][0]
+    bare = {**scene, "captions": []}
+    size = (cfg["width"], cfg["height"])
+    feet = int(next(o for o in scene["objects"] if o["type"] == "person")["y"])
+    a = render.render_frame(cfg, scene, size, 1.0)
+    b = render.render_frame(cfg, bare, size, 1.0)
+    from PIL import ImageChops
+    box = ImageChops.difference(a.convert("RGB"), b.convert("RGB")).getbbox()
+    assert box[1] > feet

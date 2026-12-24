@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Local Streamlit UI for creating animated MP4 videos from stories and narration."""
 from __future__ import annotations
-import difflib, json, math, re, subprocess, sys, tempfile, unicodedata
+import difflib, functools, json, math, re, subprocess, sys, tempfile, unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -49,7 +49,9 @@ def align_words(script: list[str], heard: list[dict]) -> list[tuple[float,float]
     for a,b,n in matcher.get_matching_blocks():
         for i in range(n):
             found[a+i] = times[b+i]
-    if sum(f is not None for f in found) < 0.5*len(wanted):
+    # Single letters match by chance in any two Bangla sentences, so only runs count.
+    solid = sum(n for _,_,n in matcher.get_matching_blocks() if n >= 3)
+    if solid < 0.5*len(wanted):
         return None
     i = 0
     while i < len(found):  # spread unmatched letters over the gap around them
@@ -70,11 +72,19 @@ def align_words(script: list[str], heard: list[dict]) -> list[tuple[float,float]
         spans.append((start,end)); pos += n; last = end
     return spans
 
-def transcribe_words(path: str, model_size: str = "small") -> list[dict]:
-    """Word timestamps from faster-whisper (optional dependency)."""
+def has_bengali(text: str) -> bool:
+    return any("\u0980" <= c <= "\u09ff" for c in text)
+
+@functools.lru_cache(maxsize=1)
+def _whisper(model_size: str):
+    """Loading the model takes seconds, so keep it for later videos."""
     from faster_whisper import WhisperModel
-    model = WhisperModel(model_size, device="auto", compute_type="int8")
-    segments, _ = model.transcribe(path, word_timestamps=True, vad_filter=True)
+    return WhisperModel(model_size, device="auto", compute_type="int8")
+
+def transcribe_words(path: str, model_size: str = "small", language: str | None = None) -> list[dict]:
+    """Word timestamps from faster-whisper (optional dependency)."""
+    segments, _ = _whisper(model_size).transcribe(path, language=language,
+                                                  word_timestamps=True, vad_filter=True)
     return [{"word":w.word.strip(),"start":float(w.start),"end":float(w.end)}
             for seg in segments for w in (seg.words or [])]
 
@@ -120,7 +130,9 @@ def build_scene_config(story: str, audio_path: str, duration: float,
     cuts = [round(t*fps) for t in starts] + [math.ceil(duration*fps)]
     for i in range(1,len(cuts)):
         cuts[i] = max(cuts[i], cuts[i-1]+1)
-    mouth = bengali_phonemes([{"word":w,"start":a,"end":b} for w,(a,b) in zip(script,spans)]) if phonemes else []
+    # English words keep audio-driven lip-sync; the Bengali voice would mangle them.
+    mouth = (bengali_phonemes([{"word":w,"start":a,"end":b} for w,(a,b) in zip(script,spans) if has_bengali(w)])
+             if phonemes and has_bengali(story) else [])
     portrait = aspect == "9:16"
     size = min(width,height)*(0.62 if portrait else 0.50)
     scenes = []
@@ -145,7 +157,7 @@ def build_scene_config(story: str, audio_path: str, duration: float,
             "transition":{"type":"fade" if i==0 else "crossfade","duration":min(.4,seconds/3)},
             "camera":{"from":{"zoom":1.0},"to":{"zoom":1.06},"easing":"smooth"},
             "objects":[
-                {"type":"person","preset":character,"x":width*.5,"y":height*(.82 if portrait else .93),
+                {"type":"person","preset":character,"x":width*.5,"y":height*(.82 if portrait else .83),
                  "size":size,"shirt":shirt_color,
                  "arm_pose":["explain","wave","point","swing"][i%4],
                  "lip_sync":True,"blink_period":3.4,
@@ -203,7 +215,7 @@ def run_app() -> None:
             seconds=probe_audio_duration(str(audio_path))
             words=None
             try:
-                words=transcribe_words(str(audio_path))
+                words=transcribe_words(str(audio_path), language="bn" if has_bengali(story) else "en")
             except Exception as exc:  # optional feature: fall back to estimated timing
                 st.warning(f"ভয়েস থেকে সময় বের করা যায়নি, আনুমানিক সময় ব্যবহার হবে। ({exc})")
             if words and not align_words(story.split(),words):
