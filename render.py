@@ -3,21 +3,45 @@
 from __future__ import annotations
 import array, json, math, os, subprocess, sys
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lip_sync import viseme_at, viseme_geometry
+from PIL import Image, ImageDraw, ImageFont, features
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+from lip_sync import viseme_at
+from characters import draw_person, PRESETS, POSES, EXPRESSIONS
+from environments import draw_environment, draw_prop, NAMES as ENVIRONMENTS, PROPS
 
-def load_font(path, size):
+BUNDLED_FONT = ROOT / "assets" / "fonts" / "NotoSansBengali.ttf"
+OBJECT_TYPES = {"circle", "rect", "text", "person", "image", "prop", "bubble"}
+TWO_SCENE_TRANSITIONS = {"crossfade", "slide", "wipe", "iris"}
+
+def load_font(path, size, weight="Regular"):
     candidates = [path] if path else []
-    candidates += ["NotoSansBengali-Regular.ttf", "NotoSansBengali.ttf",
-                   "DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
+    candidates += [str(BUNDLED_FONT), "NotoSansBengali-Regular.ttf", "Nirmala.ttf", "DejaVuSans.ttf"]
     for candidate in candidates:
-        if candidate:
-            try: return ImageFont.truetype(candidate, size)
-            except OSError: pass
+        try:
+            font = ImageFont.truetype(candidate, size)
+        except OSError:
+            continue
+        try:
+            font.set_variation_by_name(weight)
+        except (OSError, ValueError, AttributeError):
+            pass  # static fonts have a single weight
+        return font
     return ImageFont.load_default()
+
+def wrap_text(draw, text, font, max_width):
+    """Word-wrap, keeping explicit line breaks."""
+    lines = []
+    for paragraph in str(text).split("\n"):
+        line = ""
+        for word in paragraph.split():
+            test = (line + " " + word).strip()
+            if line and draw.textlength(test, font=font) > max_width:
+                lines.append(line); line = word
+            else:
+                line = test
+        lines.append(line)
+    return "\n".join(lines)
 
 def ease(p, mode="smooth"):
     p=max(0.0,min(1.0,p))
@@ -65,154 +89,6 @@ def load_audio_envelope(path, fps, sample_rate=8000):
 def rgba(color, opacity=1):
     c=Image.new("RGBA",(1,1),color).getpixel((0,0))
     return (*c[:3],max(0,min(255,int(255*opacity))))
-
-def draw_person(layer, obj, t):
-    """Draw an articulated cartoon character with walk, wave, blink and expression states."""
-    d = ImageDraw.Draw(layer)
-    x, y = float(obj["x"]), float(obj["y"])
-    s = float(obj.get("size", 180))
-    skin = obj.get("skin", "#F2C6A0")
-    shirt = obj.get("shirt", obj.get("color", "#2563EB"))
-    pants = obj.get("pants", "#263238")
-    hair = obj.get("hair", "#202124")
-    shoe = obj.get("shoes", "#292524")
-    line = obj.get("outline", "#263238")
-    lw = max(3, int(s * 0.035))
-    head_r = s * 0.19
-    neck_y = y - s * 0.69
-    shoulder_y = y - s * 0.59
-    hip_y = y - s * 0.31
-    gait = math.sin(t * float(obj.get("walk_speed", 8))) if obj.get("walk") else 0.0
-    stride = gait * s * 0.105
-    arm_swing = -gait * s * 0.11
-    pose = obj.get("arm_pose", "swing")
-    # Ground shadow anchors the character visually.
-    d.ellipse((x-s*.22, y-s*.025, x+s*.22, y+s*.025), fill=(30, 45, 55, 55))
-    # Legs use two segments and visible shoes for a readable walking cycle.
-    left_hip=(x-s*.055, hip_y); right_hip=(x+s*.055, hip_y)
-    left_knee=(x-s*.08-stride*.45, y-s*.16)
-    right_knee=(x+s*.08+stride*.45, y-s*.16)
-    left_foot=(x-stride, y-s*.015); right_foot=(x+stride, y-s*.015)
-    for hip,knee,foot in ((left_hip,left_knee,left_foot),(right_hip,right_knee,right_foot)):
-        d.line((hip,knee,foot), fill=line, width=lw+3, joint="curve")
-        d.line((hip,knee,foot), fill=pants, width=lw, joint="curve")
-        fx,fy=foot
-        d.rounded_rectangle((fx-s*.065,fy-s*.035,fx+s*.035,fy+s*.005),
-                            radius=max(2,int(s*.018)),fill=shoe,outline=line,width=max(1,lw//3))
-        d.ellipse((knee[0]-lw/2,knee[1]-lw/2,knee[0]+lw/2,knee[1]+lw/2),fill=pants)
-    # Torso and neck.
-    d.rounded_rectangle((x-s*.115, shoulder_y, x+s*.115, hip_y+s*.025),
-                        radius=int(s*.045), fill=shirt, outline=line, width=max(1,lw//2))
-    d.rounded_rectangle((x-s*.045, neck_y-s*.02, x+s*.045, neck_y+s*.07),
-                        radius=int(s*.02), fill=skin)
-    # Arms are independently articulated at shoulder and elbow.
-    for side in (-1,1):
-        shoulder=(x+side*s*.105, shoulder_y+s*.035)
-        if pose=="wave" and side==int(obj.get("wave_side",1)):
-            elbow=(x+side*s*.19, shoulder_y-s*.16+math.sin(t*5)*s*.015)
-            hand=(x+side*s*.22, shoulder_y-s*.34)
-        elif pose=="hands_on_hips":
-            elbow=(x+side*s*.22, shoulder_y+s*.19)
-            hand=(x+side*s*.13, hip_y-s*.015)
-        else:
-            elbow=(x+side*s*.18+arm_swing, shoulder_y+s*.19)
-            hand=(x+side*s*.20+arm_swing*1.35, hip_y-s*.02)
-        d.line((shoulder,elbow,hand),fill=line,width=lw+3,joint="curve")
-        d.line((shoulder,elbow,hand),fill=skin,width=lw,joint="curve")
-        d.ellipse((elbow[0]-lw/2,elbow[1]-lw/2,elbow[0]+lw/2,elbow[1]+lw/2),fill=skin)
-        hr=s*.035
-        d.ellipse((hand[0]-hr,hand[1]-hr,hand[0]+hr,hand[1]+hr),fill=skin,outline=line,width=1)
-    # Head, ears, hair and facial features.
-    head_box=(x-head_r,neck_y-2*head_r,x+head_r,neck_y)
-    d.ellipse((x-head_r-s*.025,neck_y-head_r*.9,x-head_r*.55,neck_y-head_r*.35),fill=skin,outline=line,width=1)
-    d.ellipse((x+head_r*.55,neck_y-head_r*.9,x+head_r+s*.025,neck_y-head_r*.35),fill=skin,outline=line,width=1)
-    d.ellipse(head_box,fill=skin,outline=line,width=max(1,lw//3))
-    d.pieslice(head_box,180,360,fill=hair)
-    # Optional fringe gives the silhouette a less geometric look.
-    d.polygon([(x-head_r*.95,neck_y-head_r*.94),(x-head_r*.25,neck_y-head_r*1.12),
-               (x+head_r*.05,neck_y-head_r*.82),(x+head_r*.48,neck_y-head_r*1.03),
-               (x+head_r*.95,neck_y-head_r*.88),(x+head_r*.75,neck_y-head_r*.48),
-               (x-head_r*.8,neck_y-head_r*.5)],fill=hair)
-    eye_y=neck_y-head_r*.78
-    blink_period=float(obj.get("blink_period",3.7))
-    blink=abs((t+float(obj.get("blink_offset",0.4)))%blink_period-0.12)<0.055
-    look=float(obj.get("look",0))
-    for side in (-1,1):
-        ex=x+side*head_r*.39
-        if blink:
-            d.line((ex-head_r*.12,eye_y,ex+head_r*.12,eye_y),fill=line,width=max(2,lw//3))
-        else:
-            d.ellipse((ex-head_r*.12,eye_y-head_r*.10,ex+head_r*.12,eye_y+head_r*.12),fill="#FFFFFF")
-            d.ellipse((ex+look-head_r*.045,eye_y-head_r*.035,ex+look+head_r*.045,eye_y+head_r*.055),fill="#202124")
-        brow_y=eye_y-head_r*.19
-        d.line((ex-head_r*.13,brow_y,ex+head_r*.10,brow_y-head_r*.025),fill=hair,width=max(2,lw//3))
-    speaking=any(a<=t<=b for a,b in obj.get("speaking",[]))
-    audio_level=float(obj.get("_audio_level",0.0)) if obj.get("lip_sync") else 0.0
-    mouth_y=neck_y-head_r*.28
-    expression=obj.get("expression","smile")
-    viseme_state=obj.get("_viseme_state")
-    if viseme_state:
-        pose=viseme_state.get("viseme","REST")
-        opening=float(viseme_state.get("opening",0.0))
-        geometry=viseme_geometry(pose, opening)
-        half_width=head_r*geometry["width"]
-        height=max(1.0,head_r*geometry["height"])
-        shape=geometry["shape"]
-        if shape in ("closed","line","lip_bite"):
-            y_offset=head_r*.025 if shape=="lip_bite" else 0
-            d.line((x-half_width,mouth_y+y_offset,x+half_width,mouth_y+y_offset),
-                   fill="#7A263A",width=max(2,lw//3))
-        elif shape=="teeth":
-            d.rounded_rectangle((x-half_width,mouth_y-height,x+half_width,mouth_y+height),
-                                radius=max(1,int(height*.35)),fill="#8F263D",outline=line,width=1)
-            d.line((x-half_width*.68,mouth_y,x+half_width*.68,mouth_y),
-                   fill="#F7EBDD",width=max(1,lw//5))
-        elif shape=="tongue":
-            d.ellipse((x-half_width,mouth_y-height,x+half_width,mouth_y+height),
-                      fill="#8F263D",outline=line,width=1)
-            d.arc((x-half_width*.45,mouth_y,x+half_width*.45,mouth_y+height*.75),
-                  5,175,fill="#F3A0A6",width=max(1,lw//5))
-        else:
-            d.ellipse((x-half_width,mouth_y-height,x+half_width,mouth_y+height),
-                      fill="#8F263D",outline=line,width=1)
-            if shape=="wide":
-                d.line((x-half_width*.58,mouth_y-height*.45,x+half_width*.58,mouth_y-height*.45),
-                       fill="#F7EBDD",width=max(1,lw//6))
-    elif audio_level > 0.06:
-        opening=head_r*(0.035+0.24*min(1.0,audio_level))
-        d.ellipse((x-head_r*.19,mouth_y-opening,x+head_r*.19,mouth_y+opening),
-                  fill="#8F263D",outline=line,width=1)
-    elif speaking and int(t*9)%2==0:
-        d.ellipse((x-head_r*.20,mouth_y-head_r*.05,x+head_r*.20,mouth_y+head_r*.24),fill="#8F263D",outline=line,width=1)
-    elif expression=="sad":
-        d.arc((x-head_r*.20,mouth_y-head_r*.05,x+head_r*.20,mouth_y+head_r*.24),190,350,fill="#7A263A",width=max(2,lw//3))
-    elif expression=="surprised":
-        d.ellipse((x-head_r*.10,mouth_y-head_r*.08,x+head_r*.10,mouth_y+head_r*.20),outline="#7A263A",width=max(2,lw//3))
-    else:
-        d.arc((x-head_r*.22,mouth_y-head_r*.10,x+head_r*.22,mouth_y+head_r*.20),5,175,fill="#7A263A",width=max(2,lw//3))
-
-
-    # Polished facial and costume details: nose, cheek tint, eye highlights and shirt collar.
-    nose_x=x+head_r*.035
-    d.line((nose_x,eye_y+head_r*.10,nose_x-head_r*.035,eye_y+head_r*.25,
-            nose_x+head_r*.045,eye_y+head_r*.27),fill="#B87968",width=max(1,lw//5))
-    cheek_y=eye_y+head_r*.30
-    for side in (-1,1):
-        cx=x+side*head_r*.62
-        d.ellipse((cx-head_r*.12,cheek_y-head_r*.035,cx+head_r*.12,cheek_y+head_r*.035),
-                  fill=(232,125,125,42))
-        if not blink:
-            d.ellipse((x+side*head_r*.39-head_r*.018,eye_y-head_r*.025,
-                       x+side*head_r*.39+head_r*.018,eye_y+head_r*.012),fill="#FFFFFF")
-    # Neckline and collar make the torso read as clothing rather than a flat block.
-    collar_y=shoulder_y+s*.025
-    d.line((x-s*.055,collar_y,x,collar_y+s*.065,x+s*.055,collar_y),
-           fill=line,width=max(2,lw//3))
-    d.line((x-s*.085,hip_y-s*.13,x-s*.065,hip_y-s*.02),
-           fill=rgba("#FFFFFF",0.28),width=max(1,lw//5))
-    # Hair highlight gives the head a softer, more dimensional silhouette.
-    d.arc((x-head_r*.78,neck_y-head_r*.94,x+head_r*.48,neck_y-head_r*.28),
-          195,300,fill=rgba("#FFFFFF",0.22),width=max(1,lw//4))
 
 def apply_camera(frame, camera, t, duration):
     """Apply an animated pan/zoom camera; x/y are pixel offsets from frame center."""
@@ -297,19 +173,27 @@ def draw_object(frame, obj, t, duration, font_path):
     elif kind=="rect":
         w,h=o["w"],o["h"]; d.rectangle((x-w/2,y-h/2,x+w/2,y+h/2),fill=color)
     elif kind=="text":
-        f=load_font(font_path,int(o.get("size",40)))
-        text=o["text"]; max_width=o.get("max_width")
-        if max_width:
-            words=text.split(); lines=[]; line=""
-            for word in words:
-                test=(line+" "+word).strip()
-                if d.textbbox((0,0),test,font=f)[2] > max_width and line:
-                    lines.append(line); line=word
-                else: line=test
-            if line: lines.append(line)
-            text="\n".join(lines)
+        f=load_font(o.get("font",font_path),max(1,int(o.get("size",40))),o.get("weight","SemiBold"))
+        text=o["text"]
+        if o.get("max_width"):
+            text=wrap_text(d,text,f,o["max_width"])
+        reveal=float(o.get("typewriter",0))
+        if reveal>0:  # reveal whole words so Bangla conjuncts are never split
+            words=text.split(" ")
+            text=" ".join(words[:max(1,math.ceil(len(words)*min(1.0,t/reveal)))])
+        stroke=int(o.get("stroke",0))
         d.multiline_text((x,y),text,font=f,fill=color,anchor=o.get("anchor","mm"),
-                         align=o.get("align","center"),spacing=o.get("spacing",8))
+                         align=o.get("align","center"),spacing=o.get("spacing",8),
+                         stroke_width=stroke,stroke_fill=rgba(o.get("stroke_color","#000000"),opacity))
+    elif kind=="prop":
+        draw_prop(d,o["name"],float(x),float(y),float(o.get("size",200)),t,o.get("color"))
+        if opacity<1:
+            layer.putalpha(layer.getchannel("A").point(lambda a:int(a*max(0,opacity))))
+    elif kind=="bubble":
+        show,hide=float(o.get("show",0)),float(o.get("hide",duration))
+        if not show<=t<hide:
+            return
+        draw_bubble(d,o,t-show,font_path,frame.size)
     elif kind=="person":
         draw_person(layer,o,t)
         if opacity < 1:
@@ -323,6 +207,76 @@ def draw_object(frame, obj, t, duration, font_path):
         layer.alpha_composite(im,(int(x-o["w"]/2),int(y-o["h"]/2)))
     else: raise ValueError(f"Unknown object type: {kind}")
     frame.alpha_composite(layer)
+
+def draw_bubble(d, o, age, font_path, frame_size):
+    """Speech bubble centred on x/y with a tail pointing to tail_x/tail_y."""
+    w, h = frame_size
+    size = int(o.get("size", min(w, h) * 0.04))
+    font = load_font(o.get("font", font_path), size, "SemiBold")
+    text = wrap_text(d, o["text"], font, o.get("max_width", w * 0.6))
+    box = d.multiline_textbbox((0, 0), text, font=font, spacing=8, align="center")
+    pop = ease(age / 0.22, "ease_out")
+    half_w = ((box[2] - box[0]) / 2 + size * 0.8) * pop
+    half_h = ((box[3] - box[1]) / 2 + size * 0.7) * pop
+    x, y = float(o["x"]), float(o["y"])
+    fill = o.get("color", "#FFFFFF")
+    if "tail_x" in o:
+        tx, ty = float(o["tail_x"]), float(o.get("tail_y", y + half_h * 2))
+        d.polygon([(x - half_w * 0.2, y + half_h * 0.6), (x + half_w * 0.2, y + half_h * 0.6), (tx, ty)], fill=fill)
+    d.rounded_rectangle((x - half_w, y - half_h, x + half_w, y + half_h), radius=min(half_h, size * 1.2), fill=fill)
+    if pop >= 0.99:
+        d.multiline_text((x, y), text, font=font, fill=o.get("text_color", "#1F2430"),
+                         anchor="mm", align="center", spacing=8)
+
+def draw_captions(frame, captions, t, font_path):
+    """Subtitle bar; the word being spoken is highlighted."""
+    cap = next((c for c in captions if float(c["start"]) <= t < float(c["end"])), None)
+    if not cap:
+        return
+    w, h = frame.size
+    size = int(min(w, h) * 0.05)
+    font = load_font(font_path, size, "Bold")
+    layer = Image.new("RGBA", frame.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    lines = [line.split() for line in wrap_text(d, cap["text"], font, w * 0.84).split("\n")]
+    total = sum(len(line) for line in lines)
+    progress = (t - float(cap["start"])) / max(1e-6, float(cap["end"]) - float(cap["start"]))
+    active = min(total - 1, int(progress * total))
+    step = size * 1.5
+    top = h * (0.90 if h < w else 0.86) - step * len(lines) / 2
+    space = d.textlength(" ", font=font)
+    widths = [sum(d.textlength(word, font=font) for word in line) + space * (len(line) - 1) for line in lines]
+    half = max(widths) / 2 + size * 0.6
+    d.rounded_rectangle((w / 2 - half, top - size * 0.3, w / 2 + half, top + step * len(lines) + size * 0.2),
+                        radius=size * 0.5, fill=(10, 14, 28, 170))
+    index = 0
+    for row, (line, width) in enumerate(zip(lines, widths)):
+        x = (w - width) / 2
+        for word in line:
+            d.text((x, top + step * row + step / 2), word, font=font, anchor="lm",
+                   fill="#FFD84D" if index == active else "#FFFFFF")
+            x += d.textlength(word, font=font) + space
+            index += 1
+    frame.alpha_composite(layer)
+
+def compose(previous, current, mode, p):
+    """Blend the last frame of the previous scene into the current one."""
+    w, h = current.size
+    if mode == "crossfade":
+        return Image.blend(previous, current, p)
+    if mode == "slide":
+        out = previous.copy()
+        out.paste(previous, (-round(w * p), 0))
+        out.paste(current, (w - round(w * p), 0))
+        return out
+    mask = Image.new("L", current.size, 0)
+    d = ImageDraw.Draw(mask)
+    if mode == "wipe":
+        d.rectangle((0, 0, round(w * p), h), fill=255)
+    else:  # iris
+        r = p * math.hypot(w, h) / 2
+        d.ellipse((w / 2 - r, h / 2 - r, w / 2 + r, h / 2 + r), fill=255)
+    return Image.composite(current, previous, mask)
 
 def validate(cfg):
     if not isinstance(cfg.get("scenes"),list) or not cfg["scenes"]:
@@ -340,16 +294,119 @@ def validate(cfg):
             for state in (camera.get("from",{}),camera.get("to",{})):
                 if not 0.1<=float(state.get("zoom",1))<=4:
                     raise ValueError(f"Scene {i+1}: camera zoom must be between 0.1 and 4")
-        for obj in sc.get("objects",[]):
-            if obj.get("type") not in {"circle","rect","text","person","image"}:
-                raise ValueError(f"Scene {i+1}: unsupported object type {obj.get('type')!r}")
+        env=sc.get("environment")
+        if env and env not in ENVIRONMENTS:
+            raise ValueError(f"Scene {i+1}: unsupported environment {env!r}; choose from {', '.join(ENVIRONMENTS)}")
+        for obj in sc.get("background_objects",[])+sc.get("objects",[]):
+            kind=obj.get("type")
+            if kind not in OBJECT_TYPES:
+                raise ValueError(f"Scene {i+1}: unsupported object type {kind!r}")
+            if kind=="prop" and obj.get("name") not in PROPS:
+                raise ValueError(f"Scene {i+1}: unknown prop {obj.get('name')!r}")
+            if kind=="person":
+                if obj.get("preset","boy") not in PRESETS:
+                    raise ValueError(f"Scene {i+1}: unknown character preset {obj['preset']!r}")
+                for state in [obj]+obj.get("actions",[]):
+                    if state.get("arm_pose","swing") not in POSES:
+                        raise ValueError(f"Scene {i+1}: unknown arm_pose {state['arm_pose']!r}")
+                    if state.get("expression","smile") not in EXPRESSIONS:
+                        raise ValueError(f"Scene {i+1}: unknown expression {state['expression']!r}")
+        for cap in sc.get("captions",[]):
+            if not float(cap["end"])>float(cap["start"]):
+                raise ValueError(f"Scene {i+1}: caption end must be after start")
     return w,h,fps
 
+def resolve_paths(cfg, base):
+    """Relative asset paths work from the current folder or the JSON's folder."""
+    def fix(value):
+        if value and not Path(value).exists() and (base / value).exists():
+            return str(base / value)
+        return value
+    for key in ("audio","music","font"):
+        if cfg.get(key):
+            cfg[key]=fix(cfg[key])
+    for sc in cfg["scenes"]:
+        for obj in sc.get("objects",[])+sc.get("background_objects",[]):
+            if obj.get("src"):
+                obj["src"]=fix(obj["src"])
+
+def render_frame(cfg, sc, size, t, level=0.0):
+    """Render one finished frame (without transitions) at scene time t."""
+    duration=float(sc["duration"]); font=cfg.get("font")
+    frame=Image.new("RGBA",size,(0,0,0,255))
+    if sc.get("environment"):
+        draw_environment(frame,sc["environment"],t)
+    else:
+        draw_background(frame,sc.get("background","#FFFFFF"))
+    for obj in sc.get("background_objects",[]):
+        draw_object(frame,obj,t,duration,font)
+    for obj in sc.get("objects",[]):
+        if obj.get("type")=="person":
+            obj=dict(obj)
+            # Walk and face the travel direction while x is animating.
+            to_x=obj.get("to",{}).get("x")
+            if to_x is not None and to_x!=obj.get("x"):
+                moving=float(obj.get("start",0))<t<float(obj.get("end",duration))
+                obj["walk"]=moving and obj.get("walk",True)
+                if "facing" not in obj:
+                    obj["facing"]=-1 if moving and to_x<obj["x"] else 1
+            if obj.get("phonemes"):
+                obj["_viseme_state"]=viseme_at(t,obj["phonemes"])
+            elif obj.get("lip_sync"):
+                obj["_audio_level"]=level
+        draw_object(frame,obj,t,duration,font)
+    frame=apply_camera(frame,sc.get("camera"),t,duration)
+    draw_captions(frame,sc.get("captions",[]),t,font)  # captions ignore camera moves
+    return frame
+
+def mux_audio(video, cfg, length, out):
+    """Add narration and optional looping music that ducks under the voice."""
+    voice, music = cfg.get("audio"), cfg.get("music")
+    cmd=["ffmpeg","-y","-loglevel","error","-i",str(video)]
+    if voice:
+        cmd+=["-i",voice]
+    if music:
+        cmd+=["-stream_loop","-1","-i",music]
+        volume=float(cfg.get("music_volume",0.18))
+        fade=f"afade=t=out:st={max(0,length-1.5)}:d=1.5"
+        if voice:
+            graph=("[1:a]apad,asplit=2[v1][v2];"
+                   f"[2:a]volume={volume}[m];[m][v1]sidechaincompress=threshold=0.03:ratio=6:release=350[duck];"
+                   f"[duck][v2]amix=inputs=2:duration=first:normalize=0,{fade}[a]")
+        else:
+            graph=f"[1:a]volume={volume},{fade}[a]"
+    else:
+        graph="[1:a]apad[a]"
+    # Audio is padded and cut to the video length, so scenes are never truncated.
+    cmd+=["-filter_complex",graph,"-map","0:v:0","-map","[a]","-c:v","copy","-c:a","aac",
+          "-b:a","192k","-t",f"{length:.3f}","-movflags","+faststart",str(out)]
+    subprocess.run(cmd,check=True)
+
+def load_config(src):
+    cfg=json.loads(Path(src).read_text(encoding="utf-8")); validate(cfg)
+    resolve_paths(cfg,Path(src).resolve().parent)
+    for key,label in (("audio","Audio"),("music","Music")):
+        if cfg.get(key) and not Path(cfg[key]).is_file():
+            raise FileNotFoundError(f"{label} file not found: {cfg[key]}")
+    if not features.check("raqm"):
+        print("Warning: Pillow has no libraqm; Bangla vowel signs and conjuncts may be misplaced.",file=sys.stderr)
+    return cfg
+
+def preview(src,out,columns=4):
+    """Contact sheet with a frame from the start, middle and end of every scene."""
+    cfg=load_config(src); w,h,_=validate(cfg)
+    tw=320; th=round(tw*h/w)
+    shots=[(sc,float(sc["duration"])*p) for sc in cfg["scenes"] for p in (0.15,0.5,0.85)]
+    columns=3
+    sheet=Image.new("RGB",(tw*columns,th*math.ceil(len(shots)/columns)),"black")
+    for i,(sc,t) in enumerate(shots):
+        thumb=render_frame(cfg,sc,(w,h),t).resize((tw,th),Image.Resampling.LANCZOS)
+        sheet.paste(thumb.convert("RGB"),(tw*(i%columns),th*(i//columns)))
+    sheet.save(out)
+
 def main(src,out):
-    cfg=json.loads(Path(src).read_text(encoding="utf-8")); w,h,fps=validate(cfg)
+    cfg=load_config(src); w,h,fps=validate(cfg)
     audio=cfg.get("audio")
-    if audio and not Path(audio).is_file():
-        raise FileNotFoundError(f"Audio file not found: {audio}")
     wants_lip_sync = any(
         obj.get("type") == "person" and obj.get("lip_sync")
         for scene in cfg["scenes"] for obj in scene.get("objects", [])
@@ -358,43 +415,50 @@ def main(src,out):
         raise ValueError("Set top-level 'audio' to use person lip_sync")
     envelope = load_audio_envelope(audio, fps) if wants_lip_sync else []
     frame_index = 0
+    silent=Path(out).with_name(Path(out).stem+"_video.mp4") if audio or cfg.get("music") else Path(out)
     cmd=["ffmpeg","-y","-loglevel","error","-f","rawvideo","-pix_fmt","rgba",
-         "-s",f"{w}x{h}","-r",str(fps),"-i","-","-an","-c:v","libx264",
-         "-pix_fmt","yuv420p",out]
+         "-s",f"{w}x{h}","-r",str(fps),"-i","-","-an","-c:v","libx264","-crf","18",
+         "-pix_fmt","yuv420p","-movflags","+faststart",str(silent)]
     proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
+    previous=None
     try:
         for sc in cfg["scenes"]:
             duration=float(sc["duration"]); total=math.ceil(duration*fps)
+            transition=sc.get("transition")
+            if isinstance(transition,str):
+                transition={"type":transition}
+            mode=(transition or {}).get("type")
+            length=float((transition or {}).get("duration",0.5))
             for i in range(total):
-                t=i/fps; frame=Image.new("RGBA",(w,h),(0,0,0,255))
-                draw_background(frame,sc.get("background","#FFFFFF"))
-                for obj in sc.get("background_objects",[]):
-                    draw_object(frame,obj,t,duration,cfg.get("font"))
-                for obj in sc.get("objects",[]):
-                    if obj.get("type") == "person" and (obj.get("lip_sync") or obj.get("phonemes")):
-                        obj = dict(obj)
-                        if obj.get("phonemes"):
-                            obj["_viseme_state"] = viseme_at(t, obj["phonemes"])
-                        elif obj.get("lip_sync"):
-                            obj["_audio_level"] = envelope[frame_index] if frame_index < len(envelope) else 0.0
-                    draw_object(frame,obj,t,duration,cfg.get("font"))
-                frame=apply_camera(frame,sc.get("camera"),t,duration)
-                frame=apply_transition(frame,sc.get("transition"),t,duration)
+                t=i/fps
+                level=envelope[frame_index] if frame_index < len(envelope) else 0.0
+                frame=render_frame(cfg,sc,(w,h),t,level)
+                last=frame
+                if mode in TWO_SCENE_TRANSITIONS:
+                    if previous is not None and t<length:
+                        frame=compose(previous,frame,mode,ease(t/length))
+                else:
+                    frame=apply_transition(frame,transition,t,duration)
                 proc.stdin.write(frame.tobytes())
                 frame_index += 1
+            previous=last
         proc.stdin.close()
         if proc.wait()!=0: raise RuntimeError("FFmpeg failed while encoding the video")
     except Exception:
         if proc.stdin and not proc.stdin.closed: proc.stdin.close()
         proc.kill(); raise
-    if audio:
-        temp=str(Path(out).with_name(Path(out).stem+"_audio.mp4"))
-        subprocess.run(["ffmpeg","-y","-loglevel","error","-i",out,"-i",audio,
-                        "-map","0:v:0","-map","1:a:0","-c:v","copy","-c:a","aac",
-                        "-shortest",temp],check=True)
-        os.replace(temp,out)
+    if silent!=Path(out):
+        mux_audio(silent,cfg,frame_index/fps,out)
+        silent.unlink()
 
 if __name__=="__main__":
-    if len(sys.argv)!=3: sys.exit("Usage: python render.py scene.json output.mp4")
-    try: main(sys.argv[1],sys.argv[2])
-    except Exception as exc: sys.exit(f"Render error: {exc}")
+    args=sys.argv[1:]
+    try:
+        if len(args)==3 and args[0]=="--preview":
+            preview(args[1],args[2])
+        elif len(args)==2:
+            main(args[0],args[1])
+        else:
+            sys.exit("Usage: python render.py [--preview] scene.json output.(mp4|png)")
+    except Exception as exc:
+        sys.exit(f"Render error: {exc}")
