@@ -81,3 +81,28 @@ def test_short_narration_does_not_truncate_video(tmp_path):
 def test_all_examples_validate():
     for path in [ROOT / "demo.json", *sorted((ROOT / "examples").glob("*.json"))]:
         render.load_config(path)
+
+@pytest.mark.parametrize("phonemes", [
+    [{"start": 0.2, "end": 0.1, "phoneme": "a"}],
+    [{"start": float("nan"), "end": 0.2, "phoneme": "a"}],
+    [{"start": 0.0, "end": 0.3, "phoneme": "a"},
+     {"start": 0.2, "end": 0.4, "phoneme": "b"}],
+    [{"start": 0.0, "end": 1.1, "phoneme": "a"}],
+    [{"start": 0.0, "end": 0.2, "phoneme": ""}],
+])
+def test_invalid_phoneme_timelines_are_rejected(phonemes):
+    cfg = {"scenes": [{"duration": 1, "objects": [
+        {"type": "person", "x": 100, "y": 100, "phonemes": phonemes}
+    ]}]}
+    with pytest.raises(ValueError):
+        render.validate(cfg)
+
+
+def test_valid_phoneme_timeline_is_accepted():
+    cfg = {"scenes": [{"duration": 1, "objects": [
+        {"type": "person", "x": 100, "y": 100, "phonemes": [
+            {"start": 0.0, "end": 0.2, "phoneme": "b"},
+            {"start": 0.2, "end": 0.6, "phoneme": "a"},
+        ]}
+    ]}]}
+    assert render.validate(cfg) == (1280, 720, 24)

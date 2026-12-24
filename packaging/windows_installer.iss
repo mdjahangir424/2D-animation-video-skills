@@ -1,5 +1,5 @@
 #define MyAppName "Bangla Animation Studio"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion GetEnv("APP_VERSION")
 #define MyAppPublisher "JannaSoft"
 #define MyAppExeName "BanglaAnimationStudio.exe"
 
