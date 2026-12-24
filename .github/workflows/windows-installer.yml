@@ -1,0 +1,66 @@
+name: Build Windows Installer
+
+on:
+  push:
+    branches:
+      - feature/windows-installer
+    tags:
+      - "windows-v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install application and packaging dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-app.txt pyinstaller
+      - name: Download portable FFmpeg tools
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "ffmpeg.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "ffmpeg"
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $extract -Force
+          $bin = Get-ChildItem $extract -Directory | Select-Object -First 1
+          New-Item -ItemType Directory -Force -Path "packaging\\bin" | Out-Null
+          Copy-Item (Join-Path $bin.FullName "bin\\ffmpeg.exe") "packaging\\bin\\ffmpeg.exe"
+          Copy-Item (Join-Path $bin.FullName "bin\\ffprobe.exe") "packaging\\bin\\ffprobe.exe"
+      - name: Build self-contained application folder
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean --onedir --name BanglaAnimationStudio `
+            --collect-all streamlit --collect-all PIL `
+            --hidden-import render --hidden-import lip_sync `
+            --add-data "app.py;." --add-data "render.py;." --add-data "lip_sync.py;." `
+            --add-binary "packaging\\bin\\ffmpeg.exe;." `
+            --add-binary "packaging\\bin\\ffprobe.exe;." `
+            packaging\\windows_launcher.py
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Create Windows installer
+        shell: pwsh
+        run: |
+          & "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe" "packaging\\windows_installer.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BanglaAnimationStudio-Windows-Installer
+          path: installer-output\\*.exe
+          if-no-files-found: error
+          retention-days: 14
