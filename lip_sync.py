@@ -85,7 +85,7 @@ def viseme_at(t: float, timeline: list[dict], blend: float = 0.025) -> dict:
 # teeth/tongue hints are optional overlays and remain deliberately stylized.
 VISEME_GEOMETRY = {
     "REST": {"width": 0.15, "height": 0.012, "shape": "line"},
-    "MBP":  {"width": 0.17, "height": 0.012, "shape": "closed"},
+    "MBP":  {"width": 0.17, "height": 0.0, "shape": "closed"},
     "FV":   {"width": 0.18, "height": 0.018, "shape": "lip_bite"},
     "L":    {"width": 0.14, "height": 0.055, "shape": "tongue"},
     "SS":   {"width": 0.22, "height": 0.028, "shape": "teeth"},
