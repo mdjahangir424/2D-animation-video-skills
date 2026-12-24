@@ -1,38 +1,43 @@
 ---
 name: 2d-animation-video
-description: Make 2D animation videos (MP4) from a story, script or idea - explainers, cartoon scenes, motion text, social shorts. Use whenever the user asks for a 2D animation, cartoon video, animated explainer or "animation banao", even if they do not mention MP4.
-compatibility: Python 3, Pillow, ffmpeg
+description: Create 2D cartoon and explainer MP4 videos from storyboards and JSON scenes. Use for animated stories, character movement, talking-character mockups, motion text, and social videos.
+compatibility: Python 3.10+, Pillow, FFmpeg
 ---
 
-# 2D Animation Video
+# 2D Animation Video Skill
 
-Turn an idea into an MP4 by writing a scene file (JSON) and rendering it with `scripts/render.py`.
+Generate an MP4 from a JSON storyboard using the included Pillow + FFmpeg renderer.
 
 ## Workflow
-1. Settle subject, length, shape (16:9 `1280x720`, or 9:16 `720x1280`) and on-screen language. Ask only if the subject is missing.
-2. Write a short storyboard: one line per scene (what is seen, what moves, seconds). 3-5 seconds per scene reads well.
-3. Write `scene.json` (format below, sample in `examples/demo.json`).
-4. Render: `python scripts/render.py scene.json out.mp4`
-5. Look at a few frames before delivering, to catch text running off screen or shapes overlapping:
-   `ffmpeg -ss 2 -i out.mp4 -frames:v 1 check.png`
+1. Confirm the story/topic, target duration, aspect ratio (16:9 landscape or 9:16 vertical), language, and visual style. Ask only for missing essentials.
+2. Break the story into scenes of roughly 3-8 seconds. Keep each scene visually simple and specify the action.
+3. Prepare local image assets (transparent PNG recommended), a font file, and optional narration/music audio.
+4. Write a UTF-8 scene JSON file. Use relative asset paths so the project is portable.
+5. Render with `python render.py scene.json output.mp4`.
+6. Extract and inspect representative frames with FFmpeg before delivery. Check Bangla conjuncts, text clipping, character overlap, and scene pacing.
 
-## Scene format
-Top level: `width`, `height`, `fps`, `font` (optional .ttf path), `scenes`.
-Scene: `duration` (seconds), `background` (hex color), `objects` (drawn in order).
+## Scene JSON
+Top level fields: `width`, `height`, `fps`, optional `font`, optional `audio`, and `scenes`.
+- Landscape: 1280x720 (16:9)
+- Vertical: 720x1280 (9:16)
+- FPS: 24 or 30 recommended; renderer accepts 1-60.
 
-| type | fields |
-|---|---|
-| circle | x, y, r, color |
-| rect | x, y, w, h, color (x, y = center) |
-| text | x, y, text, size, color (centered) |
-| person | x, y (feet), size, color, walk (true swings the limbs) |
-| image | x, y, w, h, src (PNG with transparency) |
+Each scene has `duration` in seconds, optional `background`, and an `objects` array.
+Supported objects:
+- `circle`: x, y, r, color
+- `rect`: x, y, w, h, color
+- `text`: x, y, text, size, color; optional max_width, anchor, align, spacing
+- `person`: x, y (feet position), size; optional skin, shirt, pants, hair, walk, speaking
+- `image`: x, y, w, h, src (PNG/JPEG image path)
 
-Any object may have `to` (end values for x, y, r, w, h, size), and `start`/`end`
-(seconds within the scene) to time the motion. Motion eases in and out.
+### Motion
+Any object can use `to` with numeric end values for x, y, r, w, h, or size. Optional `start` and `end` set motion timing within the scene. Easing options: smooth (default), linear, ease_in, ease_out. `opacity` supports simple fades when animated with `to`.
 
-## Limits
-- No voice or music is generated. If the user supplies audio, add it with
-  `ffmpeg -i out.mp4 -i audio.mp3 -c:v copy -shortest final.mp4`.
-- Bangla script needs a Bangla font in `font` and Pillow built with raqm,
-  otherwise conjuncts break. Check one frame.
+### Character speech
+A person can include `speaking: [[0.2, 1.4], [2.0, 2.8]]` to animate mouth movement during those scene-relative intervals. This is a visual mouth-flap effect, not phoneme-accurate lip-sync. Add narration through the top-level `audio` field; the audio file is muxed into the final MP4.
+
+## Bangla and audio
+Set `font` to a local Bengali Unicode font such as Noto Sans Bengali. Pillow should be built with libraqm for best complex-script shaping. Always inspect a rendered frame for যুক্তাক্ষর and line wrapping. Supply narration/music as a local audio file (MP3, WAV, or AAC supported by FFmpeg).
+
+## Dependencies and limitations
+Install Pillow and FFmpeg. The renderer creates stylized 2D characters from primitive shapes; it does not generate photorealistic humans, AI voices, original music, or realistic facial acting. For natural speech, record or generate narration separately and provide the audio file. Lip movement is currently timed mouth-flap animation, not automatic audio-to-viseme synchronization.
