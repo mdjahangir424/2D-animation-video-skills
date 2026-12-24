@@ -4,6 +4,7 @@ from __future__ import annotations
 import array, json, math, os, subprocess, sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
+from lip_sync import viseme_at
 
 def load_font(path, size):
     candidates = [path] if path else []
@@ -146,7 +147,24 @@ def draw_person(layer, obj, t):
     audio_level=float(obj.get("_audio_level",0.0)) if obj.get("lip_sync") else 0.0
     mouth_y=neck_y-head_r*.28
     expression=obj.get("expression","smile")
-    if audio_level > 0.06:
+    viseme_state=obj.get("_viseme_state")
+    if viseme_state:
+        pose=viseme_state.get("viseme","REST")
+        opening=float(viseme_state.get("opening",0.0))
+        if pose=="MBP":
+            d.line((x-head_r*.17,mouth_y,x+head_r*.17,mouth_y),fill="#7A263A",width=max(2,lw//3))
+        elif pose=="FV":
+            d.line((x-head_r*.16,mouth_y+head_r*.025,x+head_r*.16,mouth_y+head_r*.025),fill="#7A263A",width=max(2,lw//3))
+        elif opening>0.01:
+            width_factor={"AA":.22,"O":.19,"U":.13,"EE":.18,"E":.20,"CH":.17,"SS":.18,"L":.16}.get(pose,.18)
+            height=head_r*(.025+.22*opening)
+            half_width=head_r*width_factor
+            d.ellipse((x-half_width,mouth_y-height,x+half_width,mouth_y+height),
+                      fill="#8F263D",outline=line,width=1)
+        else:
+            d.arc((x-head_r*.20,mouth_y-head_r*.04,x+head_r*.20,mouth_y+head_r*.17),
+                  5,175,fill="#7A263A",width=max(2,lw//3))
+    elif audio_level > 0.06:
         opening=head_r*(0.035+0.24*min(1.0,audio_level))
         d.ellipse((x-head_r*.19,mouth_y-opening,x+head_r*.19,mouth_y+opening),
                   fill="#8F263D",outline=line,width=1)
@@ -278,9 +296,12 @@ def main(src,out):
             for i in range(total):
                 t=i/fps; frame=Image.new("RGBA",(w,h),sc.get("background","#FFFFFF"))
                 for obj in sc.get("objects",[]):
-                    if obj.get("type") == "person" and obj.get("lip_sync"):
+                    if obj.get("type") == "person" and (obj.get("lip_sync") or obj.get("phonemes")):
                         obj = dict(obj)
-                        obj["_audio_level"] = envelope[frame_index] if frame_index < len(envelope) else 0.0
+                        if obj.get("phonemes"):
+                            obj["_viseme_state"] = viseme_at(t, obj["phonemes"])
+                        elif obj.get("lip_sync"):
+                            obj["_audio_level"] = envelope[frame_index] if frame_index < len(envelope) else 0.0
                     draw_object(frame,obj,t,duration,cfg.get("font"))
                 frame=apply_camera(frame,sc.get("camera"),t,duration)
                 frame=apply_transition(frame,sc.get("transition"),t,duration)
