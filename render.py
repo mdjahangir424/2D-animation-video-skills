@@ -4,6 +4,9 @@ from __future__ import annotations
 import array, json, math, os, subprocess, sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lip_sync import viseme_at
 
 def load_font(path, size):
