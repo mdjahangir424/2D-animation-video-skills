@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lip_sync import viseme_at
+from lip_sync import viseme_at, viseme_geometry
 
 def load_font(path, size):
     candidates = [path] if path else []
@@ -154,19 +154,30 @@ def draw_person(layer, obj, t):
     if viseme_state:
         pose=viseme_state.get("viseme","REST")
         opening=float(viseme_state.get("opening",0.0))
-        if pose=="MBP":
-            d.line((x-head_r*.17,mouth_y,x+head_r*.17,mouth_y),fill="#7A263A",width=max(2,lw//3))
-        elif pose=="FV":
-            d.line((x-head_r*.16,mouth_y+head_r*.025,x+head_r*.16,mouth_y+head_r*.025),fill="#7A263A",width=max(2,lw//3))
-        elif opening>0.01:
-            width_factor={"AA":.22,"O":.19,"U":.13,"EE":.18,"E":.20,"CH":.17,"SS":.18,"L":.16}.get(pose,.18)
-            height=head_r*(.025+.22*opening)
-            half_width=head_r*width_factor
+        geometry=viseme_geometry(pose, opening)
+        half_width=head_r*geometry["width"]
+        height=max(1.0,head_r*geometry["height"])
+        shape=geometry["shape"]
+        if shape in ("closed","line","lip_bite"):
+            y_offset=head_r*.025 if shape=="lip_bite" else 0
+            d.line((x-half_width,mouth_y+y_offset,x+half_width,mouth_y+y_offset),
+                   fill="#7A263A",width=max(2,lw//3))
+        elif shape=="teeth":
+            d.rounded_rectangle((x-half_width,mouth_y-height,x+half_width,mouth_y+height),
+                                radius=max(1,int(height*.35)),fill="#8F263D",outline=line,width=1)
+            d.line((x-half_width*.68,mouth_y,x+half_width*.68,mouth_y),
+                   fill="#F7EBDD",width=max(1,lw//5))
+        elif shape=="tongue":
             d.ellipse((x-half_width,mouth_y-height,x+half_width,mouth_y+height),
                       fill="#8F263D",outline=line,width=1)
+            d.arc((x-half_width*.45,mouth_y,x+half_width*.45,mouth_y+height*.75),
+                  5,175,fill="#F3A0A6",width=max(1,lw//5))
         else:
-            d.arc((x-head_r*.20,mouth_y-head_r*.04,x+head_r*.20,mouth_y+head_r*.17),
-                  5,175,fill="#7A263A",width=max(2,lw//3))
+            d.ellipse((x-half_width,mouth_y-height,x+half_width,mouth_y+height),
+                      fill="#8F263D",outline=line,width=1)
+            if shape=="wide":
+                d.line((x-half_width*.58,mouth_y-height*.45,x+half_width*.58,mouth_y-height*.45),
+                       fill="#F7EBDD",width=max(1,lw//6))
     elif audio_level > 0.06:
         opening=head_r*(0.035+0.24*min(1.0,audio_level))
         d.ellipse((x-head_r*.19,mouth_y-opening,x+head_r*.19,mouth_y+opening),
