@@ -20,7 +20,8 @@ def ease(p, mode="smooth"):
     if mode=="linear": return p
     if mode=="ease_in": return p*p
     if mode=="ease_out": return 1-(1-p)*(1-p)
-    return p*p*(3-2*p)
+    if mode in ("ease_in_out", "smooth", "smoothstep"): return p*p*(3-2*p)
+    raise ValueError(f"Unsupported easing mode: {mode}")
 
 def value_at(obj, t, duration):
     out=dict(obj)
@@ -88,6 +89,9 @@ def draw_object(frame, obj, t, duration, font_path):
                          align=o.get("align","center"),spacing=o.get("spacing",8))
     elif kind=="person":
         draw_person(layer,o,t)
+        if opacity < 1:
+            alpha=layer.getchannel("A").point(lambda a: int(a*max(0,min(1,opacity))))
+            layer.putalpha(alpha)
     elif kind=="image":
         path=Path(o["src"])
         if not path.exists(): raise FileNotFoundError(f"Image asset not found: {path}")
@@ -112,6 +116,9 @@ def validate(cfg):
 
 def main(src,out):
     cfg=json.loads(Path(src).read_text(encoding="utf-8")); w,h,fps=validate(cfg)
+    audio=cfg.get("audio")
+    if audio and not Path(audio).is_file():
+        raise FileNotFoundError(f"Audio file not found: {audio}")
     cmd=["ffmpeg","-y","-loglevel","error","-f","rawvideo","-pix_fmt","rgba",
          "-s",f"{w}x{h}","-r",str(fps),"-i","-","-an","-c:v","libx264",
          "-pix_fmt","yuv420p",out]
@@ -128,9 +135,7 @@ def main(src,out):
     except Exception:
         if proc.stdin and not proc.stdin.closed: proc.stdin.close()
         proc.kill(); raise
-    audio=cfg.get("audio")
     if audio:
-        if not Path(audio).exists(): raise FileNotFoundError(f"Audio file not found: {audio}")
         temp=str(Path(out).with_name(Path(out).stem+"_audio.mp4"))
         subprocess.run(["ffmpeg","-y","-loglevel","error","-i",out,"-i",audio,
                         "-map","0:v:0","-map","1:a:0","-c:v","copy","-c:a","aac",
