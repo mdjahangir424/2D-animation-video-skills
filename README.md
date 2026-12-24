@@ -2,6 +2,10 @@
 
 Create stylized 2D story, cartoon and explainer videos as MP4 from JSON scene files.
 
+## Versioning
+
+The root `VERSION` file is the single source of truth for the Windows installer version. Update it when preparing a release; CI validates the value and applies it to the installer filename and Windows app metadata.
+
 ## Quick start
 Install Python 3.10+ and FFmpeg, then:
 
