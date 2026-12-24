@@ -32,3 +32,5 @@ The JSON contains Whisper word timestamps and a `phonemes` timeline. Copy that t
 
 See [SKILL.md](SKILL.md) for the complete scene format and workflow.
 \n\n## Cinematic visuals\nThe renderer supports flat or vertical-gradient scene backgrounds, optional atmospheric glow, and `background_objects` for layered scenery behind the main action. Character drawings include refined facial highlights, cheek tint, nose and clothing-collar details. See `examples/cinematic_demo.json` for a vertical sample.\n
+
+Bengali lip-sync now renders distinct mouth geometry profiles for closed bilabials, lip-to-teeth consonants, sibilants, affricates, wide vowels and rounded/open vowels. See `lip_sync.py` and `tests/test_bengali_viseme_geometry.py`. Timing still depends on the quality of the supplied phoneme alignment.

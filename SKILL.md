@@ -45,3 +45,7 @@ This requires FFmpeg and eSpeak NG installed separately, with the Bengali voice 
 
 ## Bengali and dependencies
 Set `font` to a local Bengali Unicode font such as Noto Sans Bengali. Pillow with libraqm is recommended for complex-script shaping. Core requirements are in `requirements.txt`; optional ASR/G2P dependencies are in `requirements-speech.txt`.
+
+
+### Bengali viseme mouth geometry
+The renderer uses separate stylized mouth profiles for bilabial closure (MBP), lip-to-teeth contact (FV), tongue-visible (L), sibilant teeth slit (SS), affricate (CH), wide front vowels (EE/E), rounded back vowels (O/U), and open vowel (AA). These are broad visual targets, not a one-mouth-shape-per-letter rule. Phoneme labels and scene-relative timing should be reviewed against the actual Bengali audio; interpolated phone timestamps are estimates, not forced alignment.

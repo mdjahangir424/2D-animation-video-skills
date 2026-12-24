@@ -79,3 +79,34 @@ def viseme_at(t: float, timeline: list[dict], blend: float = 0.025) -> dict:
         ramp_out = min(1.0, max(0.0, (end - t) / blend))
         opening *= min(ramp_in, ramp_out)
     return {"viseme": viseme, "opening": opening}
+
+
+# Geometry profile for the renderer. Width/height are relative to head radius;
+# teeth/tongue hints are optional overlays and remain deliberately stylized.
+VISEME_GEOMETRY = {
+    "REST": {"width": 0.15, "height": 0.012, "shape": "line"},
+    "MBP":  {"width": 0.17, "height": 0.0, "shape": "closed"},
+    "FV":   {"width": 0.18, "height": 0.018, "shape": "lip_bite"},
+    "L":    {"width": 0.14, "height": 0.055, "shape": "tongue"},
+    "SS":   {"width": 0.22, "height": 0.028, "shape": "teeth"},
+    "CH":   {"width": 0.16, "height": 0.075, "shape": "rounded"},
+    "EE":   {"width": 0.22, "height": 0.065, "shape": "wide"},
+    "E":    {"width": 0.20, "height": 0.095, "shape": "wide"},
+    "O":    {"width": 0.15, "height": 0.19, "shape": "round"},
+    "U":    {"width": 0.105, "height": 0.13, "shape": "round"},
+    "AA":   {"width": 0.19, "height": 0.22, "shape": "open"},
+}
+
+
+def viseme_geometry(viseme: str, opening: float = 1.0) -> dict:
+    """Return a safe, scaled mouth geometry profile for a viseme class."""
+    key = str(viseme).upper()
+    profile = VISEME_GEOMETRY.get(key, VISEME_GEOMETRY["REST"])
+    scale = max(0.0, min(1.0, float(opening)))
+    if key in ("MBP", "REST", "FV"):
+        scale = 1.0
+    return {
+        "width": profile["width"],
+        "height": profile["height"] * scale,
+        "shape": profile["shape"],
+    }
