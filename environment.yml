@@ -1,0 +1,9 @@
+name: animation-skill
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pillow>=10
+  - pytest
+  - flake8
+  - pip
