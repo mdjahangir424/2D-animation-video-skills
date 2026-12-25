@@ -98,9 +98,14 @@ Any numeric value can animate: `"to": {"x": 800}, "start": 0, "end": 2, "easing"
 python -m pip install -r requirements-speech.txt
 python speech_alignment.py narration.wav --model small --output speech_alignment.json
 ```
-Needs FFmpeg and eSpeak NG with the Bengali voice. Copy the `phonemes` list to the speaking
+Needs FFmpeg. eSpeak NG comes with `espeakng-loader` when none is installed. Copy the `phonemes` list to the speaking
 character, converting times to scene-relative. Timings are estimates from Whisper word
 timestamps, **not forced alignment**; review them and do not promise phoneme-perfect lip-sync.
+
+## Render speed
+
+Frames are drawn on up to 8 CPU cores. Set `RENDER_WORKERS` to change the number (`1` turns it off).
+A script that calls `render.main` directly needs an `if __name__ == "__main__":` guard.
 
 ## Limits
 Flat vector-style characters in front and profile views only (no three-quarter or back view). No generated artwork:

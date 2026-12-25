@@ -117,6 +117,17 @@ def _length(path):
                                           "-of", "csv=p=0", str(path)], text=True))
 
 
+def weather_sounds(env, weather, duration):
+    """Rain and thunder heard with outdoor bad weather."""
+    if env not in OUTDOOR or weather not in ("rain", "storm"):
+        return []
+    sounds = [{"at": 0, "name": "rain", "duration": duration, "volume": 0.35}]
+    if weather == "storm":
+        sounds += [{"at": at, "name": "thunder", "volume": 0.7}
+                   for at in (x * 3.2 for x in range(int(duration / 3.2) + 1)) if at < duration]
+    return sounds
+
+
 def build(text, portrait=False, base=None, workdir=None):
     """Compile a script to a renderer config. Voice files are read relative to `base`."""
     cast, parsed = parse(text)
@@ -189,12 +200,7 @@ def build(text, portrait=False, base=None, workdir=None):
                 captions.append({"start": start, "end": end, "text": beat["text"]})
             t += seconds + GAP
         duration = math.ceil((t - GAP + TAIL) * FPS) / FPS
-        outdoor = source["env"] in OUTDOOR
-        if source["weather"] in ("rain", "storm") and outdoor:
-            sounds.append({"at": 0, "name": "rain", "duration": duration, "volume": 0.35})
-            if source["weather"] == "storm":
-                sounds += [{"at": at, "name": "thunder", "volume": 0.7}
-                           for at in (x * 3.2 for x in range(int(duration / 3.2) + 1)) if at < duration]
+        sounds += weather_sounds(source["env"], source["weather"], duration)
         scene = {"duration": duration, "environment": source["env"], "time": source["time"],
                  "transition": {"type": "fade" if index == 0 else "crossfade", "duration": 0.4},
                  "objects": objects + bubbles, "captions": captions, "shots": shots, "sounds": sounds}

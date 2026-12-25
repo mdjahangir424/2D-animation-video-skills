@@ -36,7 +36,7 @@ jobs:
       - name: Install application and packaging dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements-app.txt pyinstaller
+          python -m pip install -r requirements-app.txt -r requirements-speech.txt pyinstaller
       - name: Download portable FFmpeg tools
         shell: pwsh
         run: |
@@ -53,12 +53,21 @@ jobs:
         run: |
           pyinstaller --noconfirm --clean --onedir --name BanglaAnimationStudio `
             --collect-all streamlit --collect-all PIL `
-            --hidden-import render --hidden-import lip_sync --hidden-import characters --hidden-import environments --hidden-import animals --hidden-import weather --hidden-import sfx --hidden-import story `
+            --collect-all faster_whisper --collect-all ctranslate2 --collect-all onnxruntime `
+            --collect-all phonemizer --collect-all espeakng_loader `
+            --collect-all segments --collect-all csvw --collect-all language_tags `
+            --hidden-import render --hidden-import lip_sync --hidden-import characters --hidden-import environments --hidden-import animals --hidden-import weather --hidden-import sfx --hidden-import story --hidden-import editor --hidden-import speech_alignment `
             --add-data "app.py;." --add-data "render.py;." --add-data "lip_sync.py;." `
-            --add-data "characters.py;." --add-data "environments.py;." --add-data "animals.py;." --add-data "weather.py;." --add-data "sfx.py;." --add-data "story.py;." --add-data "assets;assets" `
+            --add-data "characters.py;." --add-data "environments.py;." --add-data "animals.py;." --add-data "weather.py;." --add-data "sfx.py;." --add-data "story.py;." --add-data "editor.py;." --add-data "speech_alignment.py;." --add-data "assets;assets" `
             --add-binary "packaging\bin\ffmpeg.exe;." `
             --add-binary "packaging\bin\ffprobe.exe;." `
             packaging\windows_launcher.py
+      - name: Check the packaged application
+        shell: pwsh
+        run: |
+          $env:PYTHONIOENCODING = "utf-8"
+          & "dist\BanglaAnimationStudio\BanglaAnimationStudio.exe" --selfcheck
+          if ($LASTEXITCODE -ne 0) { throw "Self-check failed" }
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Create Windows installer

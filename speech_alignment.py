@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 from pathlib import Path
 from typing import Callable, Iterable
 
@@ -99,6 +100,24 @@ def build_phoneme_timeline(
     return timeline
 
 
+def setup_espeak() -> None:
+    """Use the eSpeak NG from the espeakng-loader package when none is installed."""
+    if os.environ.get("PHONEMIZER_ESPEAK_LIBRARY"):
+        return
+    try:
+        import espeakng_loader
+        from phonemizer.backend.espeak.wrapper import EspeakWrapper
+    except ImportError:
+        return
+    if EspeakWrapper._ESPEAK_LIBRARY:
+        return
+    from phonemizer.backend import EspeakBackend
+    if EspeakBackend.is_available():  # keep a system installation
+        return
+    os.environ.setdefault("ESPEAK_DATA_PATH", espeakng_loader.get_data_path())
+    EspeakWrapper.set_library(espeakng_loader.get_library_path())
+
+
 def transcribe_and_align(
     audio_path: str,
     model_size: str = "small",
@@ -120,6 +139,7 @@ def transcribe_and_align(
             "Install optional speech dependencies: pip install -r requirements-speech.txt"
         ) from exc
 
+    setup_espeak()
     model = WhisperModel(model_size, device=device, compute_type=compute_type)
     segments, info = model.transcribe(
         audio_path, language="bn", word_timestamps=True, vad_filter=True
