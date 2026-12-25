@@ -22,11 +22,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up Conda Python
+        uses: conda-incubator/setup-miniconda@v3
         with:
           python-version: "3.11"
-          cache: "pip"
+          channels: conda-forge
+          activate-environment: animation-build
+          auto-activate-base: false
+      - name: Install Pillow with RAQM support
+        shell: pwsh
+        run: |
+          conda install --yes --name animation-build --channel conda-forge pillow
+          conda run --name animation-build python -c "from PIL import features; print('RAQM:', features.check_feature('raqm')); assert features.check_feature('raqm'), 'Conda Pillow must include libraqm'"
+
       - name: Read application version
         shell: pwsh
         run: |
@@ -35,8 +43,8 @@ jobs:
           "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Install application and packaging dependencies
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements-app.txt -r requirements-speech.txt pyinstaller
+          conda run --name animation-build python -m pip install --upgrade pip
+          conda run --name animation-build python -m pip install -r requirements-app.txt -r requirements-speech.txt pyinstaller
       - name: Download portable FFmpeg tools
         shell: pwsh
         run: |
@@ -51,7 +59,7 @@ jobs:
       - name: Build self-contained application folder
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --clean --onedir --name BanglaAnimationStudio `
+          conda run --name animation-build pyinstaller --noconfirm --clean --onedir --name BanglaAnimationStudio `
             --collect-all streamlit --collect-all PIL `
             --collect-all faster_whisper --collect-all ctranslate2 --collect-all onnxruntime `
             --collect-all phonemizer --collect-all espeakng_loader `
