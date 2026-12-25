@@ -256,6 +256,12 @@ def run_app() -> None:
     st.set_page_config(page_title="Bangla Animation Studio",page_icon="🎬",layout="wide")
     st.title("🎬 Bangla Animation Studio")
     st.caption("আপনার গল্প ও ভয়েস থেকে 2D অ্যানিমেশন ভিডিও তৈরি করুন")
+    import render
+    text_diagnostics = render.text_rendering_diagnostics()
+    if text_diagnostics["warning"]:
+        st.warning(text_diagnostics["warning"])
+    else:
+        st.caption("বাংলা ফন্ট শেপিং: libraqm/HarfBuzz সক্রিয়।")
     if importlib.util.find_spec("faster_whisper") is None:
         st.info("ভয়েস-সিঙ্কের জন্য requirements-speech.txt ইনস্টল করুন।")
     else:
