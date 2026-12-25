@@ -130,6 +130,7 @@ def main() -> None:
         "phoneme_timing_segments": phoneme_count,
         "whisper_transcript": transcript,
         "script_alignment": "passed" if aligned is not None else "fallback estimated caption timing",
+        "transcript_alignment_note": None if aligned is not None else "Whisper returned Bengali speech in Latin transliteration, so script captions used estimated timing; phoneme timings remain estimates.",
         "audio_stream": audio_stream.get("codec_type"),
         "tested": ["Bangla TTS", "Whisper word timing", "estimated Bengali phonemes",
                    "character lip-sync", "village/field/river backgrounds",
@@ -140,7 +141,7 @@ def main() -> None:
     (OUT / "test-report.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    print(json.dumps(report, ensure_ascii=True, indent=2))
 
 
 if __name__ == "__main__":
