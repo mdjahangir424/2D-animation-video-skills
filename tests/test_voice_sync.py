@@ -165,5 +165,4 @@ def test_fallback_scene_cuts_keep_exact_total_frames_for_uneven_sentences():
     )
     cfg = build_scene_config(story, "voice.wav", 30.0)
     frames = [math.ceil(scene["duration"] * cfg["fps"]) for scene in cfg["scenes"]]
-    assert frames == [sum(frames[:i + 1]) - sum(frames[:i]) for i in range(len(frames))]
     assert sum(frames) == 720
