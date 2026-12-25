@@ -5,7 +5,8 @@ import math
 import random
 from PIL import Image, ImageDraw
 
-NAMES = ("park", "village", "river", "room", "classroom", "city", "night")
+NAMES = ("park", "village", "river", "room", "classroom", "city", "night", "field", "forest", "beach", "market")
+OUTDOOR = tuple(n for n in NAMES if n not in ("room", "classroom"))
 PROPS = ("tree", "house", "cloud", "sun", "moon", "boat", "bird", "table", "book", "ball", "flower")
 GROUND = 0.80  # characters stand best with y between GROUND*height and 0.95*height
 
@@ -82,8 +83,8 @@ def draw_prop(d, kind, x, y, s, t=0.0, color=None):
         raise ValueError(f"Unknown prop: {kind}")
 
 
-def draw_environment(frame, name, t):
-    """Paint preset `name` over the whole frame."""
+def draw_environment(frame, name, t, scroll=0.0, dark=0.0):
+    """Paint preset `name`. `scroll` pans with parallax; `dark` 0..1 swaps sun for moon."""
     if name not in NAMES:
         raise ValueError(f"Unsupported environment: {name}. Choose one of {', '.join(NAMES)}")
     w, h = frame.size
@@ -92,47 +93,112 @@ def draw_environment(frame, name, t):
     rng = random.Random(name)  # deterministic so nothing flickers
     skies = {"park": ("#7CC6F2", "#DDF3FF"), "village": ("#F6B977", "#FDECC8"), "river": ("#76B7E5", "#E8F6FA"),
              "room": ("#F2DCC2", "#E8C9A8"), "classroom": ("#DDEBDD", "#C9DCCB"), "city": ("#6FA8D8", "#CFE6F5"),
-             "night": ("#0B1230", "#34416F")}
+             "night": ("#0B1230", "#34416F"), "field": ("#8ACBF0", "#E9F6FF"), "forest": ("#9BD3D0", "#E4F3DC"),
+             "beach": ("#5DB7EA", "#D7F1FA"), "market": ("#F3C98B", "#FDF0D5")}
     # Draw on RGB so translucent shapes blend instead of punching holes in alpha.
     canvas = _gradient(frame.size, *skies[name]).convert("RGB")
     d = ImageDraw.Draw(canvas, "RGBA")
 
-    def hills(color, base, amp, shift):
+    def at(x, depth=1.0, span=1.4):
+        """Screen x of scenery at world x; nearer layers (depth 1) move fastest."""
+        return (x - scroll * depth + w * (span - 1) / 2) % (w * span) - w * (span - 1) / 2
+
+    def hills(color, base, amp, shift, depth=0.25):
+        shift += scroll * depth / w * math.tau * 1.3
         pts = [(i * w / 40, base + math.sin(i / 40 * math.tau * 1.3 + shift) * amp) for i in range(41)]
         d.polygon(pts + [(w, h), (0, h)], fill=color)
 
     def clouds():
         for i in range(3):
-            cx = (rng.random() * w + t * (8 + i * 5)) % (w * 1.4) - w * 0.2
+            cx = (rng.random() * w + t * (8 + i * 5) - scroll * 0.1) % (w * 1.4) - w * 0.2
             draw_prop(d, "cloud", cx, h * (0.10 + 0.09 * i), u * (0.16 + 0.04 * i), t)
 
-    if name in ("park", "village", "river"):
-        draw_prop(d, "sun", w * 0.82, h * 0.13, u * 0.14)
+    def sky_light():
+        draw_prop(d, "moon" if dark > 0.5 else "sun", w * 0.82, h * 0.13, u * 0.14)
+
+    if name in ("park", "village", "river", "field", "market"):
+        sky_light()
         clouds()
-        hills("#9CCB86", g - u * 0.13, u * 0.05, 0.6)
-        hills("#7CB86C", g - u * 0.05, u * 0.03, 2.4)
+        hills("#9CCB86", g - u * 0.13, u * 0.05, 0.6, 0.15)
+        hills("#7CB86C", g - u * 0.05, u * 0.03, 2.4, 0.35)
     if name == "park":
         d.rectangle((0, g, w, h), fill="#69A85B")
-        d.polygon([(w * 0.42, g), (w * 0.58, g), (w * 0.85, h), (w * 0.15, h)], fill="#E3CFA2")
+        px = at(w * 0.5, 1.0, 2.0)
+        d.polygon([(px - w * 0.08, g), (px + w * 0.08, g), (px + w * 0.35, h), (px - w * 0.35, h)], fill="#E3CFA2")
         for x in (0.08, 0.92):
-            draw_prop(d, "tree", w * x, g + u * 0.02, u * 0.36, t)
+            draw_prop(d, "tree", at(w * x), g + u * 0.02, u * 0.36, t)
         for i in range(10):
             fx = rng.choice((rng.uniform(0, 0.18), rng.uniform(0.82, 1)))
-            draw_prop(d, "flower", w * fx, rng.uniform(g + u * 0.07, h), u * 0.07,
+            draw_prop(d, "flower", at(w * fx), rng.uniform(g + u * 0.07, h), u * 0.07,
                       color=rng.choice(("#F06BA8", "#FFFFFF", "#FF8C42")))
     elif name == "village":
         d.rectangle((0, g, w, h), fill="#C89B66")
-        draw_prop(d, "house", w * 0.18, g + u * 0.01, u * 0.34)
-        draw_prop(d, "house", w * 0.86, g, u * 0.26, color="#E9C39B")
-        draw_prop(d, "tree", w * 0.68, g, u * 0.34, t)
+        draw_prop(d, "house", at(w * 0.18), g + u * 0.01, u * 0.34)
+        draw_prop(d, "house", at(w * 0.86), g, u * 0.26, color="#E9C39B")
+        draw_prop(d, "tree", at(w * 0.68), g, u * 0.34, t)
     elif name == "river":
         d.rectangle((0, g - u * 0.07, w, g + u * 0.05), fill="#3F8FC4")
         for i in range(14):
-            x = (rng.random() * w + t * 30) % w
+            x = (rng.random() * w + t * 30 - scroll * 0.6) % w
             y = rng.uniform(g - u * 0.05, g + u * 0.03)
             d.line((x, y, x + u * 0.05, y), fill=(255, 255, 255, 130), width=max(2, int(u * 0.004)))
-        draw_prop(d, "boat", (w * 0.2 + t * 18) % (w * 1.2), g - u * 0.01, u * 0.22, t)
+        draw_prop(d, "boat", (w * 0.2 + t * 18 - scroll * 0.6) % (w * 1.2), g - u * 0.01, u * 0.22, t)
         d.rectangle((0, g + u * 0.05, w, h), fill="#6FA356")
+    elif name == "field":  # paddy field
+        d.rectangle((0, g - u * 0.08, w, h), fill="#C9B85A")
+        draw_prop(d, "house", at(w * 0.12, 0.5), g - u * 0.07, u * 0.16)
+        draw_prop(d, "tree", at(w * 0.88, 0.5), g - u * 0.06, u * 0.26, t)
+        for row in range(7):
+            y = g - u * 0.05 + (h - g + u * 0.05) * (row / 6) ** 1.3
+            tall = u * (0.02 + 0.006 * row)
+            gap = u * (0.028 + 0.004 * row)
+            for i in range(int(w / gap) + 2):
+                x = (i * gap + row * 7 - scroll * (0.5 + row / 12)) % (w + gap) - gap / 2
+                sway = math.sin(t * 2 + i * 0.6 + row) * tall * 0.3
+                for way in (-0.5, 0, 0.5):
+                    d.line((x, y, x + way * tall + sway, y - tall), fill="#6E9B3A" if row % 2 else "#86AE3F",
+                           width=max(1, int(u * 0.004)))
+    elif name == "market":  # village haat
+        d.rectangle((0, g, w, h), fill="#C9A06C")
+        for i, x in enumerate((0.14, 0.5, 0.86)):
+            cx, half = at(w * x, 0.7), u * 0.17
+            for px in (cx - half * 0.85, cx + half * 0.85):
+                d.rectangle((px - u * 0.008, g - u * 0.3, px + u * 0.008, g), fill="#7A5234")
+            for k in range(6):
+                left = cx - half + k * half / 3
+                d.polygon([(left, g - u * 0.3), (left + half / 3, g - u * 0.3),
+                           (cx - half * 0.7 + (k + 1) * half * 0.233, g - u * 0.4),
+                           (cx - half * 0.7 + k * half * 0.233, g - u * 0.4)],
+                          fill=("#D9534F", "#F7F1E3")[(k + i) % 2])
+            d.rectangle((cx - half * 0.9, g - u * 0.1, cx + half * 0.9, g - u * 0.02), fill="#9A6A43")
+            for k in range(9):
+                fx, r = cx - half * 0.75 + k * half * 0.19, u * 0.018
+                d.ellipse((fx - r, g - u * 0.1 - r * 1.6, fx + r, g - u * 0.1 + r * 0.4),
+                          fill=("#E4572E", "#F2B134", "#6FA356")[(k // 3 + i) % 3])
+    elif name == "forest":
+        sky_light()
+        for depth, base, color, size in ((0.2, g - u * 0.12, "#6FA98A", 0.34), (0.45, g - u * 0.04, "#4F8F6B", 0.46)):
+            d.rectangle((0, base, w, h), fill=color)
+            for i in range(11):
+                draw_prop(d, "tree", at(w * i / 8 + rng.uniform(-u, u) * 0.04, depth), base + u * 0.02,
+                          u * size * rng.uniform(0.8, 1.1), t, color=color)
+        d.rectangle((0, g, w, h), fill="#3F6B45")
+        for x in (0.03, 0.97):
+            draw_prop(d, "tree", at(w * x), g + u * 0.05, u * 0.68, t)
+    elif name == "beach":
+        sky_light()
+        clouds()
+        d.rectangle((0, g - u * 0.14, w, g), fill="#2E8FC0")
+        for i in range(18):
+            x = (rng.random() * w + math.sin(t * 1.5 + i) * u * 0.02 - scroll * 0.3) % w
+            y = rng.uniform(g - u * 0.12, g - u * 0.015)
+            d.line((x, y, x + u * 0.04, y), fill=(255, 255, 255, 140), width=max(2, int(u * 0.004)))
+        draw_prop(d, "boat", at(w * 0.72 + t * 8, 0.3), g - u * 0.07, u * 0.14, t)
+        d.rectangle((0, g, w, h), fill="#EBD39B")
+        d.rectangle((0, g, w, g + u * 0.012 + math.sin(t * 1.6) * u * 0.006), fill="#F4FBFD")
+        for _ in range(40):
+            x, y = at(rng.random() * w), rng.uniform(g + u * 0.04, h)
+            d.ellipse((x, y, x + u * 0.007, y + u * 0.004), fill="#C9AC73")
     elif name in ("room", "classroom"):
         d.rectangle((0, g, w, h), fill="#A87B55" if name == "room" else "#8D9F8F")
         d.rectangle((0, g, w, g + u * 0.012), fill=(0, 0, 0, 40))
@@ -158,7 +224,7 @@ def draw_environment(frame, name, t):
             draw_prop(d, "moon", w * 0.8, h * 0.14, u * 0.15)
         else:
             clouds()
-        x = -u * 0.02
+        x = -w - scroll * 0.4  # start off-screen so panning either way stays covered
         while x < w:
             bw, bh = u * rng.uniform(0.12, 0.22), u * rng.uniform(0.2, 0.55)
             d.rectangle((x, g - bh, x + bw, g),

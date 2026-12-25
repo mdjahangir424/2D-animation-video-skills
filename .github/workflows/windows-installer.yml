@@ -53,9 +53,9 @@ jobs:
         run: |
           pyinstaller --noconfirm --clean --onedir --name BanglaAnimationStudio `
             --collect-all streamlit --collect-all PIL `
-            --hidden-import render --hidden-import lip_sync --hidden-import characters --hidden-import environments `
+            --hidden-import render --hidden-import lip_sync --hidden-import characters --hidden-import environments --hidden-import animals --hidden-import weather `
             --add-data "app.py;." --add-data "render.py;." --add-data "lip_sync.py;." `
-            --add-data "characters.py;." --add-data "environments.py;." --add-data "assets;assets" `
+            --add-data "characters.py;." --add-data "environments.py;." --add-data "animals.py;." --add-data "weather.py;." --add-data "assets;assets" `
             --add-binary "packaging\bin\ffmpeg.exe;." `
             --add-binary "packaging\bin\ffprobe.exe;." `
             packaging\windows_launcher.py

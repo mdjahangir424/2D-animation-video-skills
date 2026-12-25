@@ -66,3 +66,15 @@ def test_landscape_captions_stay_below_the_feet():
     from PIL import ImageChops
     box = ImageChops.difference(a.convert("RGB"), b.convert("RGB")).getbbox()
     assert box[1] > feet
+
+
+def test_phonemes_straddling_a_scene_cut_stay_valid(monkeypatch):
+    import app
+    import render
+    # The cut at 4.02 s rounds down to frame 96 (4.0 s), so the last sound crosses it.
+    monkeypatch.setattr(app, "bengali_phonemes", lambda words: [
+        {"start": 3.9, "end": 4.015, "phoneme": "a"}, {"start": 4.02, "end": 6.4, "phoneme": "m"}])
+    heard = [dict(w) for w in HEARD]
+    heard[4]["start"] = 4.01
+    cfg = app.build_scene_config(STORY, "voice.wav", 6.0, words=heard, phonemes=True)
+    render.validate(cfg)

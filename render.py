@@ -8,10 +8,12 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from lip_sync import viseme_at
 from characters import draw_person, acting_at, PRESETS, POSES, EXPRESSIONS, VIEWS, GAITS, HOLDABLE, SIT_DROP
-from environments import draw_environment, draw_prop, NAMES as ENVIRONMENTS, PROPS
+from environments import draw_environment, draw_prop, NAMES as ENVIRONMENTS, PROPS, OUTDOOR
+from animals import draw_animal, NAMES as ANIMALS
+from weather import draw_weather, grade, time_tint, darkness, WEATHER, TIMES
 
 BUNDLED_FONT = ROOT / "assets" / "fonts" / "NotoSansBengali.ttf"
-OBJECT_TYPES = {"circle", "rect", "text", "person", "image", "prop", "bubble"}
+OBJECT_TYPES = {"circle", "rect", "text", "person", "image", "prop", "bubble", "animal"}
 # visible height and head-to-centre offset, both in units of character size
 SHOTS = {"wide": None, "medium": (1.05, 0.62), "closeup": (0.66, 0.80)}
 TWO_SCENE_TRANSITIONS = {"crossfade", "slide", "wipe", "iris"}
@@ -191,6 +193,10 @@ def draw_object(frame, obj, t, duration, font_path):
         draw_prop(d,o["name"],float(x),float(y),float(o.get("size",200)),t,o.get("color"))
         if opacity<1:
             layer.putalpha(layer.getchannel("A").point(lambda a:int(a*max(0,opacity))))
+    elif kind=="animal":
+        draw_animal(layer,o,t)
+        if opacity<1:
+            layer.putalpha(layer.getchannel("A").point(lambda a:int(a*max(0,opacity))))
     elif kind=="bubble":
         show,hide=float(o.get("show",0)),float(o.get("hide",duration))
         if not show<=t<hide:
@@ -303,6 +309,8 @@ def validate(cfg):
             kind=obj.get("type")
             if kind not in OBJECT_TYPES:
                 raise ValueError(f"Scene {i+1}: unsupported object type {kind!r}")
+            if kind=="animal" and obj.get("name") not in ANIMALS:
+                raise ValueError(f"Scene {i+1}: unknown animal {obj.get('name')!r}; choose from {', '.join(ANIMALS)}")
             if kind=="prop" and obj.get("name") not in PROPS:
                 raise ValueError(f"Scene {i+1}: unknown prop {obj.get('name')!r}")
             if kind=="person":
@@ -338,6 +346,12 @@ def validate(cfg):
                         raise ValueError(f"Scene {i+1}: unknown arm_pose {state['arm_pose']!r}")
                     if state.get("expression","smile") not in EXPRESSIONS:
                         raise ValueError(f"Scene {i+1}: unknown expression {state['expression']!r}")
+        if sc.get("weather") not in (None,)+WEATHER:
+            raise ValueError(f"Scene {i+1}: unknown weather {sc['weather']!r}; choose from {', '.join(WEATHER)}")
+        tod=sc.get("time","day")
+        for moment in (tod.values() if isinstance(tod,dict) else [tod]):
+            if moment not in TIMES:
+                raise ValueError(f"Scene {i+1}: unknown time {moment!r}; choose from {', '.join(TIMES)}")
         names={o.get("name") for o in sc.get("objects",[]) if o.get("type")=="person"}
         for shot in sc.get("shots",[]):
             if shot.get("shot","wide") not in SHOTS:
@@ -363,7 +377,7 @@ def resolve_paths(cfg, base):
             if obj.get("src"):
                 obj["src"]=fix(obj["src"])
 
-def shot_view(sc, size, t):
+def shot_view(sc, size, t, scroll=0.0):
     """(left, top, zoom) of the active close-up or medium shot, or None for wide."""
     active=None
     for shot in sorted(sc.get("shots",[]),key=lambda s:float(s.get("at",0))):
@@ -377,10 +391,15 @@ def shot_view(sc, size, t):
     person=value_at(person,t,float(sc["duration"]))
     w,h=size; tall=float(person.get("size",180))
     zoom=max(1.0,min(4.0,h/(tall*framing[0]),w/(tall*0.6)))
-    cx=float(person["x"])
+    cx=float(person["x"])-scroll
     cy=float(person["y"])-tall*(framing[1]-SIT_DROP*acting_at(person,t)["sit"])
     left=min(max(cx-w/zoom/2,0),w-w/zoom)
     top=min(max(cy-h/zoom/2,0),h-h/zoom)
+    push=float(active.get("push",0))
+    if push:  # creep in while the shot is held
+        zoom=min(4.0,zoom*(1+push*ease((t-float(active.get("at",0)))/3.0)))
+        left=min(max(cx-w/zoom/2,0),w-w/zoom)
+        top=min(max(cy-h/zoom/2,0),h-h/zoom)
     return left,top,zoom
 
 def reframe(obj, t, duration, view):
@@ -393,8 +412,8 @@ def reframe(obj, t, duration, view):
         if key in o:
             o[key]=(o[key]-offset)*z
     if o["type"]!="bubble":
-        for key,default in (("size",180 if o["type"]=="person" else 200),("r",None),("w",None),("h",None)):
-            if key in o or (key=="size" and default and o["type"] in ("person","prop")):
+        for key,default in (("size",{"person":180,"animal":160}.get(o["type"],200)),("r",None),("w",None),("h",None)):
+            if key in o or (key=="size" and default and o["type"] in ("person","prop","animal")):
                 o[key]=o.get(key,default)*z
     return o
 
@@ -402,19 +421,29 @@ def render_frame(cfg, sc, size, t, level=0.0):
     """Render one finished frame (without transitions) at scene time t."""
     duration=float(sc["duration"]); font=cfg.get("font")
     frame=Image.new("RGBA",size,(0,0,0,255))
-    if sc.get("environment"):
-        draw_environment(frame,sc["environment"],t)
+    pan=sc.get("pan") or {}
+    start=float(pan.get("start",0)); end=float(pan.get("end",duration))
+    scroll=float(pan.get("from",0))+(float(pan.get("to",0))-float(pan.get("from",0)))*ease((t-start)/max(end-start,1e-6))
+    tint=time_tint(sc.get("time","day"),ease(t/duration))
+    env=sc.get("environment")
+    if env:
+        draw_environment(frame,env,t,scroll,darkness(tint))
     else:
         draw_background(frame,sc.get("background","#FFFFFF"))
     for obj in sc.get("background_objects",[]):
         draw_object(frame,obj,t,duration,font)
-    view=shot_view(sc,size,t)
+    frame=grade(frame,tint)
+    if env in OUTDOOR and env!="night" and darkness(tint)>0.5:  # the moon glows, so redraw it ungraded
+        u=min(size)
+        draw_prop(ImageDraw.Draw(frame,"RGBA"),"moon",size[0]*0.82,size[1]*0.13,u*0.14)
+    view=shot_view(sc,size,t,scroll)
     if view:
         left,top,z=view
         box=(left,top,left+size[0]/z,top+size[1]/z)
         frame=frame.resize(size,Image.Resampling.LANCZOS,box=box)
+    actors=Image.new("RGBA",size,(0,0,0,0)); titles=[]
     for obj in sc.get("objects",[]):
-        if obj.get("type")=="person":
+        if obj.get("type") in ("person","animal"):
             obj=dict(obj)
             # Walk and face the travel direction while x is animating.
             to_x=obj.get("to",{}).get("x")
@@ -425,10 +454,25 @@ def render_frame(cfg, sc, size, t, level=0.0):
                     obj["facing"]=-1 if moving and to_x<obj["x"] else 1
                 if moving and obj.get("gait")=="run" and "view" not in obj:
                     obj["view"]="side"
-            if obj.get("phonemes"):
+            if obj["type"]=="animal":
+                pass
+            elif obj.get("phonemes"):
                 obj["_viseme_state"]=viseme_at(t,obj["phonemes"])
             elif obj.get("lip_sync"):
                 obj["_audio_level"]=level
+        if obj.get("type") in ("text","bubble"):
+            titles.append(obj)  # drawn after grading and weather so they stay readable
+            continue
+        if scroll:  # the world moves under the panning camera
+            obj=value_at(obj,t,duration); obj.pop("to",None)
+            obj["x"]=obj.get("x",0)-scroll
+        if view:
+            obj=reframe(obj,t,duration,view)
+        draw_object(actors,obj,t,duration,font)
+    frame.alpha_composite(grade(actors,tint,0.6))  # lighter than the background so faces read
+    if sc.get("weather"):
+        draw_weather(frame,sc["weather"],t,float(sc.get("weather_amount",1)))
+    for obj in titles:
         if view:
             obj=reframe(obj,t,duration,view)
         draw_object(frame,obj,t,duration,font)

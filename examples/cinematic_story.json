@@ -1,0 +1,42 @@
+{
+  "width": 1280, "height": 720, "fps": 24,
+  "scenes": [
+    {
+      "duration": 5, "environment": "field", "time": "morning",
+      "pan": {"from": 0, "to": 460},
+      "objects": [
+        {"type": "person", "preset": "boy", "x": 300, "y": 610, "size": 330, "view": "side", "to": {"x": 760}},
+        {"type": "animal", "name": "goat", "x": 130, "y": 630, "size": 220, "to": {"x": 590}},
+        {"type": "animal", "name": "butterfly", "x": 900, "y": 420, "size": 90, "to": {"x": 1000, "y": 300}}
+      ],
+      "captions": [{"start": 0.3, "end": 4.6, "text": "সকালে রাহিম ছাগল নিয়ে মাঠে গেল"}]
+    },
+    {
+      "duration": 4, "environment": "market", "time": {"from": "day", "to": "sunset"}, "weather": "leaves",
+      "transition": {"type": "crossfade", "duration": 0.5},
+      "objects": [
+        {"type": "person", "preset": "woman", "x": 470, "y": 660, "size": 380, "hold": "bag", "arm_pose": "explain", "speaking": [[0.5, 3.5]]},
+        {"type": "animal", "name": "dog", "x": 850, "y": 665, "size": 220, "facing": -1}
+      ]
+    },
+    {
+      "duration": 4, "environment": "village", "time": "morning", "weather": "storm",
+      "transition": {"type": "crossfade", "duration": 0.5},
+      "shots": [{"at": 0, "shot": "wide"}, {"at": 2, "shot": "medium", "target": "rahim", "push": 0.1}],
+      "objects": [
+        {"type": "person", "name": "rahim", "preset": "boy", "x": 620, "y": 660, "size": 370, "expression": "surprised", "arm_pose": "shrug"},
+        {"type": "animal", "name": "cow", "x": 960, "y": 660, "size": 300, "facing": -1}
+      ],
+      "captions": [{"start": 0.3, "end": 3.8, "text": "হঠাৎ শুরু হলো ঝড় বৃষ্টি"}]
+    },
+    {
+      "duration": 4, "environment": "beach", "time": {"from": "sunset", "to": "night"},
+      "transition": {"type": "iris", "duration": 0.6},
+      "objects": [
+        {"type": "person", "preset": "girl", "x": 560, "y": 660, "size": 360, "arm_pose": "wave"},
+        {"type": "animal", "name": "duck", "x": 820, "y": 665, "size": 150},
+        {"type": "text", "x": 640, "y": 110, "text": "সমাপ্ত", "size": 70, "color": "#FFFFFF", "stroke": 4}
+      ]
+    }
+  ]
+}
