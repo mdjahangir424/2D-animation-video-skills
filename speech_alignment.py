@@ -59,7 +59,10 @@ def build_phoneme_timeline(
     gaps (the renderer displays REST there).
     """
     timeline: list[dict] = []
-    previous_end = 0.0
+    # Whisper segments are normally chronological, but injected transcripts and
+    # VAD edge cases can arrive out of order. Normalize first so the renderer
+    # always receives a monotonic timeline.
+    normalized = []
     for item in words:
         try:
             raw_start, raw_end = float(item["start"]), float(item["end"])
@@ -70,8 +73,12 @@ def build_phoneme_timeline(
         start = max(0.0, raw_start)
         end = max(start, raw_end)
         token = str(item.get("word", "")).strip()
-        if not token or end <= start:
-            continue
+        if token and end > start:
+            normalized.append((start, end, token))
+    normalized.sort(key=lambda entry: (entry[0], entry[1]))
+
+    previous_end = 0.0
+    for start, end, token in normalized:
         phones = [p for p in phonemize(token).strip().split() if p]
         if not phones:
             continue
@@ -80,14 +87,19 @@ def build_phoneme_timeline(
         total_weight = sum(weights)
         duration = end - start
         cursor = start
+        cumulative_weight = 0.0
         for index, (phone, weight) in enumerate(zip(phones, weights)):
+            cumulative_weight += weight
             phone_start = max(cursor, previous_end)
             phone_end = (
                 end if index == len(phones) - 1
-                else start + duration * sum(weights[: index + 1]) / total_weight
+                else start + duration * cumulative_weight / total_weight
             )
+            # Overlapping word timestamps are clipped to the previous phone;
+            # never emit zero-length, reversed, or overlapping intervals.
+            phone_end = min(end, phone_end)
             if phone_end <= phone_start:
-                cursor = phone_end
+                cursor = max(cursor, phone_end)
                 continue
             timeline.append({
                 "start": round(phone_start, 4),
@@ -168,9 +180,27 @@ def transcribe_and_align(
         return result[0] if result else ""
 
     timeline = build_phoneme_timeline(words, phonemize_word)
+    timed_words = {item["word"] for item in timeline}
+    word_count = len(words)
+    coverage = len(timed_words) / word_count if word_count else 0.0
+    language_probability = getattr(info, "language_probability", None)
+    quality_warnings = []
+    if not words:
+        quality_warnings.append("No word timestamps were returned; check audio clarity and speech detection.")
+    if coverage < 0.7:
+        quality_warnings.append("Fewer than 70% of recognized words received phoneme timings; review the transcript and eSpeak output.")
+    if language_probability is not None and language_probability < 0.6:
+        quality_warnings.append("Bengali language confidence is low; verify the transcript before rendering.")
     return {
         "language": getattr(info, "language", "bn"),
-        "language_probability": getattr(info, "language_probability", None),
+        "language_probability": language_probability,
+        "alignment_quality": {
+            "word_count": word_count,
+            "words_with_phonemes": len(timed_words),
+            "phoneme_count": len(timeline),
+            "word_coverage": round(coverage, 3),
+            "warnings": quality_warnings,
+        },
         "text": " ".join(item["word"] for item in words).strip(),
         "words": words,
         "phonemes": timeline,
