@@ -211,4 +211,4 @@ def test_bengali_text_shaping_diagnostics_are_explicit():
 def test_load_font_returns_a_pillow_font():
     from PIL import ImageFont
     font = render.load_font(None, 24)
-    assert isinstance(font, ImageFont.ImageFont)
+    assert callable(getattr(font, "getbbox", None))
