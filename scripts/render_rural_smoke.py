@@ -48,7 +48,8 @@ def main() -> None:
     if abs(duration - TARGET_SECONDS) > 0.12:
         raise AssertionError(f"Expected 30s narration, got {duration:.3f}s")
 
-    words = app.transcribe_words(str(audio), model_size="small", language="bn")
+    words = app.transcribe_words(str(audio), model_size="small", language="bn",
+                                 initial_prompt=STORY)
     if not words:
         raise AssertionError("Whisper returned no Bengali word timestamps.")
 
@@ -118,7 +119,7 @@ def main() -> None:
         raise AssertionError(f"Rendered video duration is {video_duration:.3f}s, not 30s")
 
     report = {
-        "result": "PASS",
+        "result": "PASS" if aligned is not None else "PASS_WITH_LIMITATION",
         "story": STORY,
         "voice": VOICE,
         "video_duration_seconds": round(video_duration, 3),
@@ -136,6 +137,7 @@ def main() -> None:
                    "character lip-sync", "village/field/river backgrounds",
                    "rain", "cow character", "ambient SFX", "background music",
                    "portrait MP4 render"],
+        "phoneme_timing_quality": "estimated; review required",
         "timing_note": "Phoneme boundaries are estimated from Whisper word timestamps and eSpeak NG; not acoustic forced alignment."
     }
     (OUT / "test-report.json").write_text(
