@@ -21,12 +21,24 @@ OBJECT_TYPES = {"circle", "rect", "text", "person", "image", "prop", "bubble", "
 SHOTS = {"wide": None, "medium": (1.05, 0.62), "closeup": (0.82, 0.74)}
 TWO_SCENE_TRANSITIONS = {"crossfade", "slide", "wipe", "iris"}
 
+def bengali_text_shaping_available():
+    """Whether Pillow was built with libraqm/HarfBuzz support for complex scripts."""
+    try:
+        return bool(features.check_feature("raqm"))
+    except (AttributeError, ValueError):
+        return False
+
+
 def load_font(path, size, weight="Regular"):
     candidates = [path] if path else []
     candidates += [str(BUNDLED_FONT), "NotoSansBengali-Regular.ttf", "Nirmala.ttf", "DejaVuSans.ttf"]
+    # Bengali conjuncts and vowel signs require a shaping engine. Explicitly
+    # select RAQM when available instead of silently using Pillow's BASIC layout.
+    layout = (ImageFont.Layout.RAQM if bengali_text_shaping_available()
+              else ImageFont.Layout.BASIC)
     for candidate in candidates:
         try:
-            font = ImageFont.truetype(candidate, size)
+            font = ImageFont.truetype(candidate, size, layout_engine=layout)
         except OSError:
             continue
         try:
@@ -35,6 +47,18 @@ def load_font(path, size, weight="Regular"):
             pass  # static fonts have a single weight
         return font
     return ImageFont.load_default()
+
+
+def text_rendering_diagnostics():
+    """Return actionable diagnostics for Bengali glyph shaping."""
+    return {
+        "raqm_available": bengali_text_shaping_available(),
+        "engine": "libraqm/HarfBuzz" if bengali_text_shaping_available() else "Pillow BASIC",
+        "warning": None if bengali_text_shaping_available() else (
+            "This Pillow build lacks libraqm/HarfBuzz. Bengali conjuncts and "
+            "vowel signs may render incorrectly; install a Pillow build with RAQM."
+        ),
+    }
 
 def wrap_text(draw, text, font, max_width):
     """Word-wrap, keeping explicit line breaks."""
