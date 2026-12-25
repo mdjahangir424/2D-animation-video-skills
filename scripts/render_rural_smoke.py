@@ -5,14 +5,16 @@ import json
 import math
 import os
 import subprocess
+import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 import edge_tts
 import app
 import render
 import story as story_tools
-
-ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "smoke-output"
 OUT.mkdir(exist_ok=True)
 STORY = (ROOT / "tests" / "fixtures" / "rural_story_30s.txt").read_text(encoding="utf-8").strip()
