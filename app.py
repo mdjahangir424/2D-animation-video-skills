@@ -105,6 +105,7 @@ def build_scene_config(story: str, audio_path: str, duration: float,
                        shirt_color: str = "#2563EB",
                        font_path: str | None = None,
                        character: str = "boy", environment: str = "park",
+                       weather: str | None = None, time_of_day: str = "day",
                        words: list[dict] | None = None,
                        phonemes: bool = False) -> dict[str, Any]:
     captions = split_story(story)
@@ -154,6 +155,8 @@ def build_scene_config(story: str, audio_path: str, duration: float,
             "captions":lines,
             "duration":seconds,
             "environment":environment,
+            "time":time_of_day,
+            **({"weather":weather} if weather else {}),
             "transition":{"type":"fade" if i==0 else "crossfade","duration":min(.4,seconds/3)},
             "camera":{"from":{"zoom":1.0},"to":{"zoom":1.06},"easing":"smooth"},
             "objects":[
@@ -196,9 +199,12 @@ def run_app() -> None:
         audio=st.file_uploader("ভয়েস / narration upload",type=["wav","mp3","m4a","aac","ogg","flac"])
         c1,c2,c3,c4=st.columns(4)
         with c1: aspect=st.selectbox("ভিডিও অনুপাত",["9:16","16:9"])
-        with c2: environment=st.selectbox("ব্যাকগ্রাউন্ড",["park","village","river","room","classroom","city","night"])
+        with c2: environment=st.selectbox("ব্যাকগ্রাউন্ড",["park","village","river","room","classroom","city","night","field","forest","beach","market"])
         with c3: character=st.selectbox("চরিত্র",["boy","girl","man","woman","elder","teacher"])
         with c4: shirt=st.selectbox("চরিত্রের পোশাক",["#2563EB","#D9485F","#15806D","#7C3AED"])
+        c5,c6=st.columns(2)
+        with c5: weather=st.selectbox("আবহাওয়া",["none","rain","storm","snow","leaves","fog"])
+        with c6: time_of_day=st.selectbox("সময়",["day","morning","sunset","night"])
         font=st.file_uploader("বাংলা ফন্ট (ঐচ্ছিক .ttf)",type=["ttf","otf"])
         submitted=st.form_submit_button("অ্যানিমেশন তৈরি করুন",type="primary")
     if not submitted: return
@@ -221,7 +227,8 @@ def run_app() -> None:
             if words and not align_words(story.split(),words):
                 st.warning("ভয়েসের সাথে স্ক্রিপ্ট মিলছে না, আনুমানিক সময় ব্যবহার হবে।")
             config=build_scene_config(story,str(audio_path),seconds,aspect,"Storybook",shirt,font_path,
-                                      character,environment,words,phonemes=True)
+                                      character,environment,words,phonemes=True,
+                                      weather=None if weather=="none" else weather,time_of_day=time_of_day)
         st.write(f"দৃশ্য: {len(config['scenes'])}টি · অডিও: {seconds:.1f} সেকেন্ড")
         with st.spinner("ভিডিও render হচ্ছে..."):
             output=work/"animation.mp4"; render_video(config,str(output))

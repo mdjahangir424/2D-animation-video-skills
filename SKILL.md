@@ -23,13 +23,18 @@ A Bangla font is bundled, so `font` is normally unnecessary.
 
 ## Scene
 - `duration` (seconds)
-- `environment`: `park`, `village`, `river`, `room`, `classroom`, `city`, `night`;
+- `environment`: `park`, `village`, `river`, `room`, `classroom`, `city`, `night`, `field`
+  (paddy), `forest`, `beach`, `market` (haat);
   or `background` (colour or `{"type":"gradient","top":..,"bottom":..,"glow":{..}}`)
 - `background_objects`, `objects` (drawn in order)
 - `camera`: `{"from":{"zoom":1},"to":{"zoom":1.1,"x":0,"y":20}}`
 - `transition`: `{"type":"fade"|"crossfade"|"slide"|"wipe"|"iris","duration":0.5}`
+- `weather`: `rain`, `storm` (lightning), `snow`, `leaves`, `fog`; `weather_amount` (default 1)
+- `time`: `day`, `morning`, `sunset`, `night`, or `{"from":"day","to":"night"}` over the scene
+- `pan`: `{"from":0,"to":500,"start":0,"end":4}` moves the camera sideways in pixels with
+  parallax. Object x positions are world positions, so place later arrivals beyond the frame
 - `shots`: `[{"at":0,"shot":"wide"},{"at":2,"shot":"closeup","target":"mitu"}]` cuts between
-  `wide`, `medium` and `closeup`; `camera` applies only during wide shots
+  `wide`, `medium` and `closeup` (add `"push":0.1` to creep in); `camera` applies only during wide shots
 - `captions`: `[{"start":0.3,"end":2.5,"text":"..."}]`; word highlight is spread evenly over
   the interval, so it is approximate
 
@@ -54,6 +59,10 @@ Any numeric value can animate: `"to": {"x": 800}, "start": 0, "end": 2, "easing"
 - `name`: lets camera shots target this character
 - talking: `speaking: [[start,end]]`; or `lip_sync: true` with top-level `audio`; or `phonemes`.
   With two characters and one narration, give each its own `speaking` intervals.
+
+### animal
+`name`: `cow`, `goat`, `cat`, `dog`, `duck`, `fish`, `butterfly`; `x`, `y` (ground), `size`,
+`facing`, `color`; legs move while `to.x` animates.
 
 ### Others
 - `text`: `text`, `size`, `color`, `max_width`, `stroke`, `stroke_color`, `weight`,
