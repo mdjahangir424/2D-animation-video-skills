@@ -180,9 +180,17 @@ def transcribe_and_align(
         return result[0] if result else ""
 
     timeline = build_phoneme_timeline(words, phonemize_word)
-    timed_words = {item["word"] for item in timeline}
     word_count = len(words)
-    coverage = len(timed_words) / word_count if word_count else 0.0
+    timed_word_count = sum(
+        1 for word in words
+        if any(
+            phone["word"] == str(word.get("word", "")).strip()
+            and phone["start"] < float(word.get("end", 0))
+            and phone["end"] > max(0.0, float(word.get("start", 0)))
+            for phone in timeline
+        )
+    )
+    coverage = timed_word_count / word_count if word_count else 0.0
     language_probability = getattr(info, "language_probability", None)
     quality_warnings = []
     if not words:
@@ -196,7 +204,7 @@ def transcribe_and_align(
         "language_probability": language_probability,
         "alignment_quality": {
             "word_count": word_count,
-            "words_with_phonemes": len(timed_words),
+            "words_with_phonemes": timed_word_count,
             "phoneme_count": len(timeline),
             "word_coverage": round(coverage, 3),
             "warnings": quality_warnings,
