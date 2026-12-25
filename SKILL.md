@@ -27,6 +27,13 @@ add `--portrait`, `--music file`, or output `.json` to fine-tune by hand. Line t
 recording is estimated from word count, and the video then has no speech audio.
 At most 4 speakers per scene.
 
+## Sound
+
+Script videos get the natural sound of each place (birds, water, crickets, rain, wind) and soft
+original music automatically. `~ calm`, `~ happy`, `~ sad` or `~ none` picks a scene's music;
+otherwise it follows the expressions. In scene JSON use `mood` and `sounds`. A top-level `music`
+file replaces the built-in music.
+
 ## Workflow
 1. Confirm topic, duration, aspect ratio (1280x720 or 720x1280), language and narration.
 2. Storyboard scenes of 3-8 seconds: one setting, one or two characters, one idea each.

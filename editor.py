@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 import render
+import sfx
 import story
 from environments import NAMES as ENVIRONMENTS
 from weather import TIMES, WEATHER
@@ -31,11 +32,11 @@ def apply_edits(config: dict, edits: list[dict]) -> dict:
     """Copy of `config` with one dict of changes per scene.
 
     Keys: environment, time, weather ("none" clears it), shot (see SHOTS) and
-    texts {(list name, index): new text}. An emptied line is removed.
+    mood ("none" is silent), texts {(list name, index): new text}. An emptied line is removed.
     """
     result = copy.deepcopy(config)
     for scene, edit in zip(result["scenes"], edits):
-        before = (scene.get("environment"), scene.get("weather") or "none")
+        before = (scene.get("environment"), scene.get("time", "day"), scene.get("weather") or "none")
         for (key, i), text in edit.get("texts", {}).items():
             scene[key][i]["text"] = text.strip()
         for key in ("captions", "objects"):
@@ -50,12 +51,13 @@ def apply_edits(config: dict, edits: list[dict]) -> dict:
                 scene.pop("weather", None)
             else:
                 scene["weather"] = edit["weather"]
-        after = (scene.get("environment"), scene.get("weather") or "none")
-        if after != before and "sounds" in scene:  # script videos carry weather sounds
-            # Generated weather sounds have a volume; "* rain" lines in the script do not.
-            scene["sounds"] = [s for s in scene["sounds"]
-                               if not (s["name"] in ("rain", "thunder") and "volume" in s)]
-            scene["sounds"] += story.weather_sounds(after[0], after[1], scene["duration"])
+        after = (scene.get("environment"), scene.get("time", "day"), scene.get("weather") or "none")
+        if after != before and "sounds" in scene:  # script videos carry natural sound
+            written = [s for s in scene["sounds"] if not s.get("auto")]
+            scene["sounds"] = written + story.scene_sounds(*after, scene["duration"],
+                                                           {s["name"] for s in written})
+        if edit.get("mood", "auto") != "auto":
+            scene["mood"] = edit["mood"]
         shot = edit.get("shot", "auto")
         if shot != "auto":
             scene["shots"] = [] if shot == "wide" else [{"at": 0, "shot": shot}]
@@ -113,6 +115,8 @@ def show(st, render_video) -> None:
                                                key=key + "weather")
                 edit["shot"] = st.selectbox("ক্যামেরা", SHOTS, key=key + "shot",
                                             help="auto মানে স্ক্রিপ্টে যেমন আছে")
+                edit["mood"] = st.selectbox("মিউজিক", ["auto", "none", *sfx.MOODS], key=key + "mood",
+                                            help="auto মানে যেমন আছে")
                 edit["texts"] = {
                     (name, j): st.text_input(f"লাইন {n + 1}", text, key=f"{key}_{name}{j}")
                     for n, (name, j, text) in enumerate(text_items(scene))}

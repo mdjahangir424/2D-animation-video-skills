@@ -109,6 +109,7 @@ def build_scene_config(story: str, audio_path: str, duration: float,
                        weather: str | None = None, time_of_day: str = "day",
                        words: list[dict] | None = None,
                        phonemes: bool = False) -> dict[str, Any]:
+    import story as script_story
     captions = split_story(story)
     if not captions:
         raise ValueError("Please enter a Bengali or English story.")
@@ -155,6 +156,8 @@ def build_scene_config(story: str, audio_path: str, duration: float,
                  for a,b in [(max(0.0,p["start"]-begin), min(seconds,p["end"]-begin))] if b>a]
         scenes.append({
             "captions":lines,
+            "mood":"calm",
+            "sounds":script_story.scene_sounds(environment,time_of_day,weather,seconds),
             "duration":seconds,
             "environment":environment,
             "time":time_of_day,
