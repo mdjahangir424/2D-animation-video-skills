@@ -125,3 +125,30 @@ def test_streamlit_generator_preserves_selected_weather(monkeypatch):
         None, "girl", "river", None, "rain", "day"
     )
     assert captured["weather"] == "rain"
+
+
+
+def test_transcribe_words_passes_story_prompt_to_whisper(monkeypatch):
+    import app
+
+    class Word:
+        word = "বাংলা"
+        start = 0.1
+        end = 0.8
+
+    class Segment:
+        words = [Word()]
+
+    class Model:
+        def transcribe(self, path, **kwargs):
+            assert path == "voice.wav"
+            assert kwargs["language"] == "bn"
+            assert kwargs["initial_prompt"] == "বাংলা গল্প"
+            assert kwargs["word_timestamps"] is True
+            assert kwargs["vad_filter"] is True
+            return [Segment()], None
+
+    monkeypatch.setattr(app, "_whisper", lambda model_size: Model())
+    assert app.transcribe_words(
+        "voice.wav", language="bn", initial_prompt="বাংলা গল্প"
+    ) == [{"word": "বাংলা", "start": 0.1, "end": 0.8}]
