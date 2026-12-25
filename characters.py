@@ -68,7 +68,8 @@ def acting_at(obj, t):
     """Body state from the `actions` timeline: view, facing, gait, sit, jump, hold."""
     act = {"view": obj.get("view", "front"), "facing": int(obj.get("facing", 1)),
            "gait": obj.get("gait", "walk"), "hold": obj.get("hold"),
-           "sit": 1.0 if obj.get("sit") else 0.0, "jump": 0.0, "turn": 1.0}
+           "sit": 1.0 if obj.get("sit") else 0.0, "jump": 0.0, "turn": 1.0,
+           "look": float(obj.get("look", 0.0))}
     for action in sorted(obj.get("actions", []), key=lambda a: float(a.get("at", 0))):
         at = float(action.get("at", 0))
         if "view" in action or "facing" in action:
@@ -82,6 +83,11 @@ def acting_at(obj, t):
         if "sit" in action:
             goal = 1.0 if action["sit"] else 0.0
             act["sit"] += (goal - act["sit"]) * _smooth((t - at) / float(action.get("blend", 0.4)))
+        if "look" in action:
+            blend = max(0.0, float(action.get("blend", 0.25)))
+            progress = 1.0 if blend == 0 else _smooth((t - at) / blend)
+            previous_look = float(action.get("_previous_look", act["look"]))
+            act["look"] = previous_look + (float(action["look"]) - previous_look) * progress
         if "jump" in action:
             p = (t - at) / float(action.get("duration", 0.6))
             if 0 < p < 1:
@@ -139,6 +145,7 @@ def draw_person(layer, obj, t):
     """Composite one character onto `layer`. obj x/y is the feet position."""
     look_cfg = {**PRESETS.get(obj.get("preset", "boy"), PRESETS["boy"]), **obj}
     act = acting_at(look_cfg, t)
+    look_cfg["look"] = act["look"]
     size = float(obj.get("size", 180))
     headroom = max([float(a.get("jump", 0)) for a in obj.get("actions", [])] + [0.0])
     half_w, top, bottom = 0.6, 1.2 + headroom, 0.08
@@ -365,7 +372,8 @@ def _draw_side(pen, o, t, act):
                   200, 340, fill=line, width=pen.w(hr * 0.07))
     else:
         pen.ellipse(eye_x, eye_y, hr * 0.14, hr * 0.19, fill="#FFFFFF", outline=line, width=0.005)
-        pen.ellipse(eye_x + hr * 0.05, eye_y + hr * 0.03, hr * 0.08, hr * 0.11, fill="#2A1E1C")
+        gaze = max(-0.07, min(0.07, float(o.get("look", 0)) / max(1.0, float(o.get("size", 180)) * 0.19)))
+        pen.ellipse(eye_x + hr * (0.05 + gaze), eye_y + hr * 0.03, hr * 0.08, hr * 0.11, fill="#2A1E1C")
     slant = {"angry": 0.14, "sad": -0.1}.get(expression, 0.0)
     pen.line([(eye_x - hr * 0.18, eye_y - hr * (0.33 + slant / 2)), (eye_x + hr * 0.17, eye_y - hr * (0.33 - slant / 2))],
              hair, hr * 0.075)
