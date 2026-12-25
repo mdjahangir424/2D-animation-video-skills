@@ -67,3 +67,36 @@ def test_bengali_ipa_diacritics_and_affricates_map_to_visemes(phone, expected):
 def test_viseme_timeline_returns_correct_pose_for_ipa_phone():
     timeline = [{"start": 0.0, "end": 0.2, "phoneme": "t͡ʃ"}]
     assert viseme_at(0.1, timeline, blend=0)["viseme"] == "CH"
+
+def test_unsorted_words_are_normalized_to_chronological_timeline():
+    words = [
+        {"start": 0.5, "end": 0.8, "word": "দুই"},
+        {"start": 0.0, "end": 0.3, "word": "এক"},
+    ]
+    timeline = build_phoneme_timeline(words, lambda _: "a b")
+    assert timeline[0]["word"] == "এক"
+    assert timeline[-1]["word"] == "দুই"
+    assert all(a["end"] <= b["start"] for a, b in zip(timeline, timeline[1:]))
+
+
+def test_overlapping_words_are_clipped_without_zero_length_phones():
+    words = [
+        {"start": 0.0, "end": 0.6, "word": "প্রথম"},
+        {"start": 0.4, "end": 0.9, "word": "দ্বিতীয়"},
+    ]
+    timeline = build_phoneme_timeline(words, lambda _: "a b c")
+    assert timeline
+    assert all(item["end"] > item["start"] for item in timeline)
+    assert all(a["end"] <= b["start"] for a, b in zip(timeline, timeline[1:]))
+
+
+def test_non_finite_and_malformed_word_timestamps_are_ignored():
+    words = [
+        {"start": float("nan"), "end": 0.5, "word": "ভুল"},
+        {"start": 0.0, "end": float("inf"), "word": "ভুল"},
+        {"start": "bad", "end": 0.5, "word": "ভুল"},
+        {"start": 0.1, "end": 0.4, "word": "ঠিক"},
+    ]
+    timeline = build_phoneme_timeline(words, lambda _: "a")
+    assert len(timeline) == 1
+    assert timeline[0]["word"] == "ঠিক"
