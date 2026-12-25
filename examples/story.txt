@@ -1,0 +1,25 @@
+# রাহিম ও তার ছাগল
+রাহিম = boy
+মা = woman
+দাদু = elder
+
+@ village | morning
+* birds
+এক সকালে রাহিম বাইরে বের হচ্ছিল।
+মা (wave): রাহিম, কোথায় যাচ্ছ?
+রাহিম (happy): ছাগল নিয়ে মাঠে যাচ্ছি, মা!
+
+@ field | day
++ goat
+* goat
+দাদু (think): আকাশে মেঘ জমছে, তাড়াতাড়ি ফিরো।
+রাহিম (shrug): একটু পরেই ফিরব, দাদু।
+
+@ field | day | storm
++ goat
+রাহিম (surprised, closeup): ওরে বাবা! বৃষ্টি এসে গেল!
+
+@ room | night
+মা (hold cup): গরম দুধটা খেয়ে নাও।
+রাহিম (happy, sit): দাদুর কথা শোনাই ভালো ছিল।
+* applause

@@ -189,12 +189,49 @@ def render_video(config: dict[str,Any], output_path: str) -> None:
                else [sys.executable, str(RENDERER), str(config_path), output_path])
     subprocess.run(command, cwd=ROOT, check=True)
 
+SAMPLE_SCRIPT = """রাহিম = boy
+মা = woman
+
+@ village | morning
+* birds
+সকালে রাহিম বাইরে যাচ্ছিল।
+মা (wave): রাহিম, কোথায় যাচ্ছ?
+রাহিম (happy): মাঠে যাচ্ছি, মা!
+
+@ field | day | rain
++ cow
+রাহিম (surprised, closeup): বৃষ্টি এসে গেল!
+"""
+
+def script_page(st) -> None:
+    """Dialogue script in, finished video out."""
+    import story
+    with st.form("script_form"):
+        text=st.text_area("স্ক্রিপ্ট",value=SAMPLE_SCRIPT,height=320)
+        aspect=st.selectbox("ভিডিও অনুপাত",["16:9","9:16"])
+        submitted=st.form_submit_button("ভিডিও তৈরি করুন",type="primary")
+    if not submitted: return
+    work=Path(tempfile.mkdtemp(prefix="bangla_story_"))
+    try:
+        config=story.build(text,portrait=aspect=="9:16")
+        with st.spinner("ভিডিও render হচ্ছে..."):
+            output=work/"story.mp4"; render_video(config,str(output))
+        st.video(str(output))
+        st.download_button("MP4 ডাউনলোড করুন",output.read_bytes(),file_name="bangla_story.mp4",mime="video/mp4")
+    except ValueError as exc:
+        st.error(str(exc))
+    except Exception as exc:
+        st.exception(exc)
+
 def run_app() -> None:
     import streamlit as st
     st.set_page_config(page_title="Bangla Animation Studio",page_icon="🎬",layout="wide")
     st.title("🎬 Bangla Animation Studio")
     st.caption("আপনার গল্প ও ভয়েস থেকে 2D অ্যানিমেশন ভিডিও তৈরি করুন")
     st.info("ভয়েস-সিঙ্কের জন্য requirements-speech.txt ইনস্টল করুন। সময়গুলো আনুমানিক, ফ্রেম-নিখুঁত নয়।")
+    mode=st.radio("পদ্ধতি",["গল্প + ভয়েস","সংলাপ স্ক্রিপ্ট"],horizontal=True)
+    if mode=="সংলাপ স্ক্রিপ্ট":
+        script_page(st); return
     with st.form("generator_form"):
         story=st.text_area("বাংলা গল্প / স্ক্রিপ্ট",height=180,placeholder="এখানে আপনার গল্প লিখুন...")
         audio=st.file_uploader("ভয়েস / narration upload",type=["wav","mp3","m4a","aac","ogg","flac"])

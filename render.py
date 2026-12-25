@@ -10,12 +10,13 @@ from lip_sync import viseme_at
 from characters import draw_person, acting_at, PRESETS, POSES, EXPRESSIONS, VIEWS, GAITS, HOLDABLE, SIT_DROP
 from environments import draw_environment, draw_prop, NAMES as ENVIRONMENTS, PROPS, OUTDOOR
 from animals import draw_animal, NAMES as ANIMALS
+import sfx
 from weather import draw_weather, grade, time_tint, darkness, WEATHER, TIMES
 
 BUNDLED_FONT = ROOT / "assets" / "fonts" / "NotoSansBengali.ttf"
 OBJECT_TYPES = {"circle", "rect", "text", "person", "image", "prop", "bubble", "animal"}
 # visible height and head-to-centre offset, both in units of character size
-SHOTS = {"wide": None, "medium": (1.05, 0.62), "closeup": (0.66, 0.80)}
+SHOTS = {"wide": None, "medium": (1.05, 0.62), "closeup": (0.82, 0.74)}
 TWO_SCENE_TRANSITIONS = {"crossfade", "slide", "wipe", "iris"}
 
 def load_font(path, size, weight="Regular"):
@@ -358,6 +359,11 @@ def validate(cfg):
                 raise ValueError(f"Scene {i+1}: unknown shot {shot['shot']!r}; choose from {', '.join(SHOTS)}")
             if "target" in shot and shot["target"] not in names:
                 raise ValueError(f"Scene {i+1}: shot target {shot['target']!r} is not a named person")
+        for sound in sc.get("sounds",[]):
+            if sound.get("name") not in sfx.NAMES:
+                raise ValueError(f"Scene {i+1}: unknown sound {sound.get('name')!r}; choose from {', '.join(sfx.NAMES)}")
+            if not 0<=float(sound.get("at",0))<float(sc["duration"]):
+                raise ValueError(f"Scene {i+1}: sound must start inside the scene")
         for cap in sc.get("captions",[]):
             if not float(cap["end"])>float(cap["start"]):
                 raise ValueError(f"Scene {i+1}: caption end must be after start")
@@ -432,7 +438,8 @@ def render_frame(cfg, sc, size, t, level=0.0):
         draw_background(frame,sc.get("background","#FFFFFF"))
     for obj in sc.get("background_objects",[]):
         draw_object(frame,obj,t,duration,font)
-    frame=grade(frame,tint)
+    lamp=0.4 if env and env not in OUTDOOR else 1.0  # rooms stay lit at night
+    frame=grade(frame,tint,lamp)
     if env in OUTDOOR and env!="night" and darkness(tint)>0.5:  # the moon glows, so redraw it ungraded
         u=min(size)
         draw_prop(ImageDraw.Draw(frame,"RGBA"),"moon",size[0]*0.82,size[1]*0.13,u*0.14)
@@ -469,7 +476,7 @@ def render_frame(cfg, sc, size, t, level=0.0):
         if view:
             obj=reframe(obj,t,duration,view)
         draw_object(actors,obj,t,duration,font)
-    frame.alpha_composite(grade(actors,tint,0.6))  # lighter than the background so faces read
+    frame.alpha_composite(grade(actors,tint,0.6*lamp))  # lighter than the background so faces read
     if sc.get("weather"):
         draw_weather(frame,sc["weather"],t,float(sc.get("weather_amount",1)))
     for obj in titles:
@@ -481,7 +488,20 @@ def render_frame(cfg, sc, size, t, level=0.0):
     draw_captions(frame,sc.get("captions",[]),t,font)  # captions ignore camera moves
     return frame
 
-def mux_audio(video, cfg, length, out):
+def sound_events(cfg):
+    """Scene-relative sounds placed on the video's timeline."""
+    events, offset, fps = [], 0.0, int(cfg.get("fps",24))
+    for sc in cfg["scenes"]:
+        duration=float(sc["duration"])
+        for sound in sc.get("sounds",[]):
+            event=dict(sound, at=offset+float(sound.get("at",0)))
+            if sound["name"] in sfx.AMBIENT:  # ambience stops with its scene
+                event["duration"]=min(float(sound.get("duration",duration)), duration-float(sound.get("at",0)))
+            events.append(event)
+        offset+=math.ceil(duration*fps)/fps
+    return events
+
+def mux_audio(video, cfg, length, out, effects=None):
     """Add narration and optional looping music that ducks under the voice."""
     voice, music = cfg.get("audio"), cfg.get("music")
     cmd=["ffmpeg","-y","-loglevel","error","-i",str(video)]
@@ -499,6 +519,13 @@ def mux_audio(video, cfg, length, out):
             graph=f"[1:a]volume={volume},{fade}[a]"
     else:
         graph="[1:a]apad[a]"
+    if effects:
+        index=cmd.count("-i")
+        cmd+=["-i",str(effects)]
+        head,_,tail=graph.rpartition("[a]")
+        graph=(f"{head}[base]{tail};[{index}:a]apad[fx];" if voice or music else f"[{index}:a]apad[a]")
+        if voice or music:
+            graph+="[base][fx]amix=inputs=2:duration=first:normalize=0[a]"
     # Audio is padded and cut to the video length, so scenes are never truncated.
     cmd+=["-filter_complex",graph,"-map","0:v:0","-map","[a]","-c:v","copy","-c:a","aac",
           "-b:a","192k","-t",f"{length:.3f}","-movflags","+faststart",str(out)]
@@ -537,7 +564,9 @@ def main(src,out):
         raise ValueError("Set top-level 'audio' to use person lip_sync")
     envelope = load_audio_envelope(audio, fps) if wants_lip_sync else []
     frame_index = 0
-    silent=Path(out).with_name(Path(out).stem+"_video.mp4") if audio or cfg.get("music") else Path(out)
+    events=sound_events(cfg)
+    has_audio=bool(audio or cfg.get("music") or events)
+    silent=Path(out).with_name(Path(out).stem+"_video.mp4") if has_audio else Path(out)
     cmd=["ffmpeg","-y","-loglevel","error","-f","rawvideo","-pix_fmt","rgba",
          "-s",f"{w}x{h}","-r",str(fps),"-i","-","-an","-c:v","libx264","-crf","18",
          "-pix_fmt","yuv420p","-movflags","+faststart",str(silent)]
@@ -570,8 +599,14 @@ def main(src,out):
         if proc.stdin and not proc.stdin.closed: proc.stdin.close()
         proc.kill(); raise
     if silent!=Path(out):
-        mux_audio(silent,cfg,frame_index/fps,out)
+        effects=None
+        if events:
+            effects=Path(out).with_name(Path(out).stem+"_sfx.wav")
+            sfx.write_track(effects,events,frame_index/fps)
+        mux_audio(silent,cfg,frame_index/fps,out,effects)
         silent.unlink()
+        if effects:
+            effects.unlink()
 
 if __name__=="__main__":
     args=sys.argv[1:]
