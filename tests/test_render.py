@@ -196,3 +196,19 @@ def test_person_phoneme_viseme_changes_mouth_pixels():
     render.draw_person(closed, {**obj, "_viseme_state": {"viseme": "MBP", "opening": 0.02}}, 0.2)
     render.draw_person(open_mouth, {**obj, "_viseme_state": {"viseme": "AA", "opening": 1.0}}, 0.2)
     assert closed.tobytes() != open_mouth.tobytes()
+
+
+def test_bengali_text_shaping_diagnostics_are_explicit():
+    diagnostics = render.text_rendering_diagnostics()
+    assert diagnostics["raqm_available"] == render.bengali_text_shaping_available()
+    assert diagnostics["engine"] in {"libraqm/HarfBuzz", "Pillow BASIC"}
+    if diagnostics["raqm_available"]:
+        assert diagnostics["warning"] is None
+    else:
+        assert "libraqm/HarfBuzz" in diagnostics["warning"]
+
+
+def test_load_font_returns_a_pillow_font():
+    from PIL import ImageFont
+    font = render.load_font(None, 24)
+    assert isinstance(font, ImageFont.ImageFont)
