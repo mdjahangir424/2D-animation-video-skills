@@ -35,3 +35,29 @@ def test_empty_story_is_rejected(tmp_path):
         assert "story" in str(exc).lower()
     else:
         raise AssertionError("Empty story should be rejected")
+
+def test_transcribe_words_uses_selected_model_and_bengali_context(monkeypatch):
+    from types import SimpleNamespace
+
+    calls = {}
+
+    class FakeModel:
+        def transcribe(self, path, **options):
+            calls["path"] = path
+            calls["options"] = options
+            word = SimpleNamespace(word="আমি", start=0.1, end=0.5)
+            return ([SimpleNamespace(words=[word])], SimpleNamespace())
+
+    monkeypatch.setattr(app, "_whisper", lambda model_size: (
+        calls.update(model_size=model_size) or FakeModel()
+    ))
+    words = app.transcribe_words(
+        "voice.wav", model_size="medium", language="bn",
+        initial_prompt="আমি ভালো আছি",
+    )
+
+    assert calls["model_size"] == "medium"
+    assert calls["options"]["language"] == "bn"
+    assert calls["options"]["initial_prompt"] == "আমি ভালো আছি"
+    assert words == [{"word": "আমি", "start": 0.1, "end": 0.5}]
+

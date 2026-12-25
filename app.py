@@ -285,6 +285,16 @@ def run_app() -> None:
         c5,c6=st.columns(2)
         with c5: weather=st.selectbox("আবহাওয়া",["none","rain","storm","snow","leaves","fog"])
         with c6: time_of_day=st.selectbox("সময়",["day","morning","sunset","night"])
+        speech_model=st.selectbox(
+            "বাংলা ভয়েস শনাক্তকরণ মডেল",
+            ["small","medium"],
+            index=0,
+            format_func=lambda value: (
+                "Small — দ্রুত, কম RAM" if value == "small"
+                else "Medium — সম্ভাব্য ভালো শনাক্তকরণ, বেশি RAM ও সময়"
+            ),
+            help="৮ GB RAM-এর কম্পিউটারে Small বেছে নিন। Medium ঐচ্ছিক; ধীরগতির হতে পারে।",
+        )
         font=st.file_uploader("বাংলা ফন্ট (ঐচ্ছিক .ttf)",type=["ttf","otf"])
         submitted=st.form_submit_button("প্রিভিউ দেখুন")
     if not submitted:
@@ -303,12 +313,20 @@ def run_app() -> None:
             seconds=probe_audio_duration(str(audio_path))
             words=None
             try:
-                words=transcribe_words(str(audio_path), language="bn" if has_bengali(story) else "en",
-                                       initial_prompt=story if has_bengali(story) else None)
+                words=transcribe_words(
+                    str(audio_path),
+                    model_size=speech_model,
+                    language="bn" if has_bengali(story) else "en",
+                    initial_prompt=story if has_bengali(story) else None,
+                )
             except Exception as exc:  # optional feature: fall back to estimated timing
                 st.warning(f"ভয়েস থেকে সময় বের করা যায়নি, আনুমানিক সময় ব্যবহার হবে। ({exc})")
             if words and not align_words(story.split(),words):
-                st.warning("ভয়েসের সাথে স্ক্রিপ্ট মিলছে না, আনুমানিক সময় ব্যবহার হবে।")
+                st.warning(
+                    "ভয়েসের সাথে স্ক্রিপ্টের শব্দ মেলেনি। "
+                    "ভয়েস পরিষ্কার করে দিন বা Medium মডেল বেছে আবার চেষ্টা করুন; "
+                    "এখন আনুমানিক সময় ব্যবহার হবে।"
+                )
             config=build_generator_config(
                 story, str(audio_path), seconds, aspect, shirt, font_path,
                 character, environment, words, weather, time_of_day
