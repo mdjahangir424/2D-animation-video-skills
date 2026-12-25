@@ -149,8 +149,9 @@ def build_scene_config(story: str, audio_path: str, duration: float,
             a = max(0.0, part[0][1][0]-begin)
             b = max(a+0.1, part[-1][1][1]-begin)
             lines.append({"start":a,"end":b,"text":" ".join(w for w,_ in part)})
-        local = [{"start":max(0.0,p["start"]-begin),"end":p["end"]-begin,"phoneme":p["phoneme"]}
-                 for p in mouth if p["end"]>begin and p["start"]<begin+seconds]
+        # A word can straddle a scene cut; keep only the part inside this scene.
+        local = [{"start":a,"end":b,"phoneme":p["phoneme"]} for p in mouth
+                 for a,b in [(max(0.0,p["start"]-begin), min(seconds,p["end"]-begin))] if b>a]
         scenes.append({
             "captions":lines,
             "duration":seconds,

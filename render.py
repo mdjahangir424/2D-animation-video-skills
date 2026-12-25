@@ -316,6 +316,26 @@ def validate(cfg):
             if kind=="person":
                 if obj.get("preset","boy") not in PRESETS:
                     raise ValueError(f"Scene {i+1}: unknown character preset {obj['preset']!r}")
+                phonemes = obj.get("phonemes", [])
+                if not isinstance(phonemes, list):
+                    raise ValueError(f"Scene {i+1}: person phonemes must be an array")
+                previous_start, previous_end = -1.0, 0.0
+                for phone in phonemes:
+                    if not isinstance(phone, dict) or not str(phone.get("phoneme", "")).strip():
+                        raise ValueError(f"Scene {i+1}: each phoneme needs a non-empty phoneme label")
+                    try:
+                        phone_start, phone_end = float(phone["start"]), float(phone["end"])
+                    except (KeyError, TypeError, ValueError):
+                        raise ValueError(f"Scene {i+1}: each phoneme needs numeric start and end") from None
+                    if not math.isfinite(phone_start) or not math.isfinite(phone_end):
+                        raise ValueError(f"Scene {i+1}: phoneme times must be finite numbers")
+                    if phone_start < 0 or phone_end <= phone_start:
+                        raise ValueError(f"Scene {i+1}: phoneme end must be after its non-negative start")
+                    if phone_start < previous_start or phone_start < previous_end - 1e-6:
+                        raise ValueError(f"Scene {i+1}: phoneme intervals must be sorted and non-overlapping")
+                    if phone_end > float(sc["duration"]) + 1e-6:
+                        raise ValueError(f"Scene {i+1}: phoneme timing exceeds scene duration")
+                    previous_start, previous_end = phone_start, phone_end
                 for state in [obj]+obj.get("actions",[]):
                     for key,allowed in (("view",VIEWS),("gait",GAITS),("hold",(None,)+HOLDABLE)):
                         if key in state and state[key] not in allowed:

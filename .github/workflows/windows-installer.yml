@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/windows-installer
+      - feature/phase-3-professional-animation
     tags:
       - "windows-v*"
   pull_request:
@@ -26,6 +27,12 @@ jobs:
         with:
           python-version: "3.11"
           cache: "pip"
+      - name: Read application version
+        shell: pwsh
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$') { throw "Invalid VERSION: $version" }
+          "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Install application and packaging dependencies
         run: |
           python -m pip install --upgrade pip
@@ -38,9 +45,9 @@ jobs:
           Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $zip
           Expand-Archive -Path $zip -DestinationPath $extract -Force
           $bin = Get-ChildItem $extract -Directory | Select-Object -First 1
-          New-Item -ItemType Directory -Force -Path "packaging\\bin" | Out-Null
-          Copy-Item (Join-Path $bin.FullName "bin\\ffmpeg.exe") "packaging\\bin\\ffmpeg.exe"
-          Copy-Item (Join-Path $bin.FullName "bin\\ffprobe.exe") "packaging\\bin\\ffprobe.exe"
+          New-Item -ItemType Directory -Force -Path "packaging\bin" | Out-Null
+          Copy-Item (Join-Path $bin.FullName "bin\ffmpeg.exe") "packaging\bin\ffmpeg.exe"
+          Copy-Item (Join-Path $bin.FullName "bin\ffprobe.exe") "packaging\bin\ffprobe.exe"
       - name: Build self-contained application folder
         shell: pwsh
         run: |
@@ -49,20 +56,20 @@ jobs:
             --hidden-import render --hidden-import lip_sync --hidden-import characters --hidden-import environments --hidden-import animals --hidden-import weather `
             --add-data "app.py;." --add-data "render.py;." --add-data "lip_sync.py;." `
             --add-data "characters.py;." --add-data "environments.py;." --add-data "animals.py;." --add-data "weather.py;." --add-data "assets;assets" `
-            --add-binary "packaging\\bin\\ffmpeg.exe;." `
-            --add-binary "packaging\\bin\\ffprobe.exe;." `
-            packaging\\windows_launcher.py
+            --add-binary "packaging\bin\ffmpeg.exe;." `
+            --add-binary "packaging\bin\ffprobe.exe;." `
+            packaging\windows_launcher.py
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Create Windows installer
         shell: pwsh
         run: |
-          & "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe" "packaging\\windows_installer.iss"
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "packaging\windows_installer.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: BanglaAnimationStudio-Windows-Installer
-          path: installer-output\\*.exe
+          path: installer-output\*.exe
           if-no-files-found: error
           retention-days: 14
