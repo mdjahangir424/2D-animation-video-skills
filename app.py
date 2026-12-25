@@ -150,7 +150,10 @@ def build_scene_config(story: str, audio_path: str, duration: float,
     for i,group in enumerate(tokens):
         begin = cuts[i]/fps
         # Just under a whole frame so the renderer's ceil() gives the intended count.
-        seconds = (cuts[i+1]-cuts[i])/fps - 1e-9 if i < len(tokens)-1 else max(1/fps, duration-begin)
+        # Derive every scene duration from its exact frame interval. Applying
+        # the same epsilon to the final scene prevents ceil() from adding an
+        # extra frame when the last boundary follows rounded sentence starts.
+        seconds = max(1/fps, (cuts[i+1]-cuts[i])/fps - 1e-9)
         timed = list(zip(group, spans[index:index+len(group)])); index += len(group)
         lines = []
         for k in range(0,len(timed),4):  # short lines keep the highlight close to the voice
