@@ -55,7 +55,7 @@ def main() -> None:
     script_words = [word for sentence in app.split_story(STORY) for word in sentence.split()]
     aligned = app.align_words(script_words, words)
     transcript = " ".join(item["word"] for item in words)
-    print("Whisper transcript:", transcript)
+    print("Whisper transcript:", transcript.encode("unicode_escape").decode("ascii"))
     if aligned is None:
         print("WARNING: transcript-to-script matching failed; app will use estimated caption timing.")
 
