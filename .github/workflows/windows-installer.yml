@@ -29,11 +29,17 @@ jobs:
           channels: conda-forge
           activate-environment: animation-build
           auto-activate-base: false
-      - name: Install Pillow with RAQM support
+      - name: Install Pillow and FriBiDi runtime for RAQM
         shell: pwsh
         run: |
-          conda install --yes --name animation-build --channel conda-forge pillow
-          conda run --name animation-build python -c "from PIL import features; print('RAQM:', features.check_feature('raqm')); assert features.check_feature('raqm'), 'Conda Pillow must include libraqm'"
+          conda install --yes --name animation-build --channel conda-forge fribidi
+          conda run --name animation-build python -m pip install --upgrade --force-reinstall --no-deps Pillow
+          $envPath = Join-Path $env:CONDA "envs\animation-build\Library\bin"
+          $env:PATH = "$envPath;$env:PATH"
+          $fribidi = Get-ChildItem $envPath -Filter "*fribidi*.dll"
+          if (-not $fribidi) { throw "FriBiDi runtime DLL was not installed" }
+          $fribidi | ForEach-Object { Write-Host "Found FriBiDi: $($_.Name)" }
+          conda run --name animation-build python -c "from PIL import features; print('RAQM:', features.check_feature('raqm')); assert features.check_feature('raqm'), 'Pillow RAQM did not load FriBiDi'"
 
       - name: Read application version
         shell: pwsh
@@ -70,6 +76,15 @@ jobs:
             --add-binary "packaging\bin\ffmpeg.exe;." `
             --add-binary "packaging\bin\ffprobe.exe;." `
             packaging\windows_launcher.py
+      - name: Bundle FriBiDi runtime DLL
+        shell: pwsh
+        run: |
+          $envPath = Join-Path $env:CONDA "envs\animation-build\Library\bin"
+          $fribidi = Get-ChildItem $envPath -Filter "*fribidi*.dll"
+          if (-not $fribidi) { throw "FriBiDi runtime DLL missing before packaging" }
+          foreach ($dll in $fribidi) {
+            Copy-Item $dll.FullName "dist\BanglaAnimationStudio\$($dll.Name)" -Force
+          }
       - name: Check the packaged application
         shell: pwsh
         run: |
