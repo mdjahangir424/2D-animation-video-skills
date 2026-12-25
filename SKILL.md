@@ -8,6 +8,25 @@ compatibility: Python 3.10+, Pillow (with libraqm for Bangla), FFmpeg
 
 Run all commands from this skill's folder (or use full paths to `render.py`).
 
+## Quickest path: a dialogue script
+For dialogue stories write a script instead of JSON (see `examples/story.txt`):
+
+```
+রাহিম = boy                  cast: name = preset
+@ field | morning | rain     scene: environment | time | weather
++ goat                       animal
+* cow                        sound effect at this point
+সকালে রাহিম মাঠে গেল।          narration, shown as a caption
+রাহিম (happy, wave): মা!       speech bubble; directions: expression, arm pose,
+                             closeup, medium, jump, sit, stand, hold book
+মা: এসো। {voice/ma.wav}        optional recording for the line
+```
+
+`python story.py script.txt sheet.png` previews, `python story.py script.txt video.mp4` renders;
+add `--portrait`, `--music file`, or output `.json` to fine-tune by hand. Line timing without a
+recording is estimated from word count, and the video then has no speech audio.
+At most 4 speakers per scene.
+
 ## Workflow
 1. Confirm topic, duration, aspect ratio (1280x720 or 720x1280), language and narration.
 2. Storyboard scenes of 3-8 seconds: one setting, one or two characters, one idea each.
@@ -33,6 +52,8 @@ A Bangla font is bundled, so `font` is normally unnecessary.
 - `time`: `day`, `morning`, `sunset`, `night`, or `{"from":"day","to":"night"}` over the scene
 - `pan`: `{"from":0,"to":500,"start":0,"end":4}` moves the camera sideways in pixels with
   parallax. Object x positions are world positions, so place later arrivals beyond the frame
+- `sounds`: `[{"at":1.5,"name":"thunder","volume":0.7}]`; synthesised: `rain`, `thunder`, `wind`,
+  `birds`, `footsteps`, `pop`, `whoosh`, `applause`, `water`, `cow`, `dog`, `cat`, `goat`, `duck`
 - `shots`: `[{"at":0,"shot":"wide"},{"at":2,"shot":"closeup","target":"mitu"}]` cuts between
   `wide`, `medium` and `closeup` (add `"push":0.1` to creep in); `camera` applies only during wide shots
 - `captions`: `[{"start":0.3,"end":2.5,"text":"..."}]`; word highlight is spread evenly over

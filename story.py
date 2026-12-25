@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Turn a plain dialogue script into a scene file and video.
+
+    রাহিম = boy                      cast (before or inside scenes)
+    @ field | morning | rain         new scene: place, time, weather
+    + goat                           animal in this scene
+    * cow                            sound effect here
+    সকালে রাহিম মাঠে গেল।              narration (caption)
+    রাহিম (happy, wave): মা, আসছি!      dialogue (speech bubble)
+    মা: এসো। {voice/ma1.wav}           optional recorded voice for a line
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import render
+import sfx
+from animals import NAMES as ANIMALS
+from characters import EXPRESSIONS, HOLDABLE, POSES, PRESETS
+from environments import NAMES as ENVIRONMENTS, OUTDOOR
+from weather import TIMES, WEATHER
+
+FPS = 24
+NARRATORS = ("বর্ণনা", "narrator")
+LEAD, GAP, TAIL = 0.6, 0.25, 0.6
+
+
+class ScriptError(ValueError):
+    pass
+
+
+def parse(text):
+    """Return (cast, scenes); every problem is reported with its line number."""
+    cast, scenes = {}, []
+
+    def fail(number, message):
+        raise ScriptError(f"Line {number}: {message}")
+
+    def scene():
+        if not scenes:
+            scenes.append({"env": "park", "time": "day", "weather": None, "animals": [], "beats": []})
+        return scenes[-1]
+
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("@"):
+            new = {"env": "park", "time": "day", "weather": None, "animals": [], "beats": []}
+            words = [w.strip().lower() for w in line[1:].split("|") if w.strip()]
+            # "night" is both a place and a time: it is a time when another place is named.
+            has_place = any(w in ENVIRONMENTS and w != "night" for w in words)
+            for word in words:
+                if word == "night" and has_place:
+                    new["time"] = word
+                elif word in ENVIRONMENTS:
+                    new["env"] = word
+                elif word in TIMES:
+                    new["time"] = word
+                elif word in WEATHER:
+                    new["weather"] = word
+                else:
+                    fail(number, f"unknown place, time or weather '{word}'")
+            scenes.append(new)
+        elif line.startswith("+"):
+            name = line[1:].strip().lower()
+            if name not in ANIMALS:
+                fail(number, f"unknown animal '{name}'; choose from {', '.join(ANIMALS)}")
+            scene()["animals"].append(name)
+        elif line.startswith("*"):
+            name = line[1:].strip().lower()
+            if name not in sfx.NAMES:
+                fail(number, f"unknown sound '{name}'; choose from {', '.join(sfx.NAMES)}")
+            scene()["beats"].append({"sound": name})
+        elif re.fullmatch(r"[^:=]+=\s*\w+", line):
+            name, preset = (part.strip() for part in line.split("=", 1))
+            if preset not in PRESETS:
+                fail(number, f"unknown character type '{preset}'; choose from {', '.join(PRESETS)}")
+            cast[name] = preset
+        else:
+            voice = None
+            match = re.search(r"\{([^{}]+)\}\s*$", line)
+            if match:
+                voice, line = match.group(1).strip(), line[:match.start()].strip()
+            speaker, mods = None, []
+            match = re.match(r"^([^:()]{1,30}?)\s*(?:\(([^)]*)\))?\s*:\s*(.+)$", line)
+            if match and (match.group(1) in cast or match.group(1) in NARRATORS):
+                speaker, words = match.group(1), match.group(3)
+                mods = [m.strip().lower() for m in (match.group(2) or "").split(",") if m.strip()]
+                if speaker in NARRATORS:
+                    speaker = None
+            elif match and len(match.group(1).split()) <= 2:
+                fail(number, f"'{match.group(1)}' is not in the cast; add a line like '{match.group(1)} = boy'")
+            else:
+                words = line
+            for mod in mods:
+                if not (mod in EXPRESSIONS or mod in POSES or mod in ("closeup", "medium", "jump", "sit", "stand")
+                        or (mod.startswith("hold ") and mod[5:] in HOLDABLE)):
+                    fail(number, f"unknown direction '{mod}'")
+            scene()["beats"].append({"speaker": speaker, "text": words, "mods": mods, "voice": voice, "line": number})
+
+    scenes = [s for s in scenes if s["beats"]]
+    if not scenes:
+        raise ScriptError("The script has no dialogue or narration.")
+    return cast, scenes
+
+
+def _length(path):
+    return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                                          "-of", "csv=p=0", str(path)], text=True))
+
+
+def build(text, portrait=False, base=None, workdir=None):
+    """Compile a script to a renderer config. Voice files are read relative to `base`."""
+    cast, parsed = parse(text)
+    width, height = (720, 1280) if portrait else (1280, 720)
+    voices, scenes, offset = [], [], 0.0
+    # Recorded lip-sync only works for a character whose every line has a recording.
+    unvoiced = {b["speaker"] for s in parsed for b in s["beats"] if b.get("speaker") and not b.get("voice")}
+    for index, source in enumerate(parsed):
+        people = list(dict.fromkeys(b["speaker"] for b in source["beats"] if b.get("speaker")))
+        if len(people) > 4:
+            raise ScriptError(f"Scene {index + 1} has {len(people)} speakers; use at most 4.")
+        size = min(height * (0.46 if portrait else 0.55), width / ((len(people) + 1) * 0.5))  # leave a gap between neighbours
+        floor = height * (0.80 if portrait else 0.84)
+        actors = {}
+        for i, name in enumerate(people):
+            x = width * (i + 1) / (len(people) + 1)
+            actors[name] = {"type": "person", "name": name, "preset": cast[name], "x": x, "y": floor, "size": size,
+                            "facing": 1 if x <= width / 2 else -1, "speaking": [], "actions": []}
+        objects = list(actors.values())
+        for i, animal in enumerate(source["animals"]):
+            side = 0.09 + 0.14 * (i // 2)
+            x = width * (side if i % 2 == 0 else 1 - side)
+            objects.append({"type": "animal", "name": animal, "x": x, "y": height * 0.93,
+                            "size": min(width, height) * 0.24, "facing": 1 if x < width / 2 else -1})
+        captions, bubbles, shots, sounds = [], [], [], []
+        t = LEAD
+        for beat in source["beats"]:
+            if "sound" in beat:
+                sounds.append({"at": t, "name": beat["sound"]})
+                continue
+            seconds = max(1.8, 0.42 * len(beat["text"].split()) + 0.9)
+            if beat["voice"]:
+                if base is None:
+                    raise ScriptError(f"Line {beat['line']}: voice files are not available here.")
+                path = Path(base) / beat["voice"]
+                if not path.is_file():
+                    raise ScriptError(f"Line {beat['line']}: voice file not found: {path}")
+                seconds = _length(path)
+                voices.append((offset + t, path))
+            start, end = round(t, 3), round(t + seconds, 3)
+            speaker, mods = beat["speaker"], beat["mods"]
+            shot = next((m for m in mods if m in ("closeup", "medium")), None)
+            if shot and speaker:
+                shots += [{"at": start, "shot": shot, "target": speaker}, {"at": end, "shot": "wide"}]
+            if speaker:
+                actor = actors[speaker]
+                actor["speaking"].append([start, end])
+                action = {"at": start, "arm_pose": "explain", "expression": "smile"}
+                for mod in mods:
+                    if mod in EXPRESSIONS:
+                        action["expression"] = mod
+                    elif mod in POSES:
+                        action["arm_pose"] = mod
+                    elif mod in ("sit", "stand"):
+                        action["sit"] = mod == "sit"
+                    elif mod == "jump":
+                        action["jump"] = 0.2
+                    elif mod.startswith("hold "):
+                        action["hold"] = mod[5:]
+                actor["actions"] += [action, {"at": end, "arm_pose": "swing"}]
+                if speaker not in unvoiced:
+                    actor["lip_sync"] = True
+            if speaker and not shot:
+                bubbles.append({"type": "bubble", "text": beat["text"], "show": start, "hide": end,
+                                "x": min(max(actors[speaker]["x"], width * 0.27), width * 0.73),
+                                "y": floor - size * 1.25, "tail_x": actors[speaker]["x"],
+                                "tail_y": floor - size * 1.08, "max_width": width * 0.45,
+                                "size": int(min(width, height) * 0.042)})
+            else:  # narration, and close shots where a bubble would leave the frame
+                captions.append({"start": start, "end": end, "text": beat["text"]})
+            t += seconds + GAP
+        duration = math.ceil((t - GAP + TAIL) * FPS) / FPS
+        outdoor = source["env"] in OUTDOOR
+        if source["weather"] in ("rain", "storm") and outdoor:
+            sounds.append({"at": 0, "name": "rain", "duration": duration, "volume": 0.35})
+            if source["weather"] == "storm":
+                sounds += [{"at": at, "name": "thunder", "volume": 0.7}
+                           for at in (x * 3.2 for x in range(int(duration / 3.2) + 1)) if at < duration]
+        scene = {"duration": duration, "environment": source["env"], "time": source["time"],
+                 "transition": {"type": "fade" if index == 0 else "crossfade", "duration": 0.4},
+                 "objects": objects + bubbles, "captions": captions, "shots": shots, "sounds": sounds}
+        if source["weather"]:
+            scene["weather"] = source["weather"]
+        scenes.append(scene)
+        offset += duration
+
+    cfg = {"width": width, "height": height, "fps": FPS, "scenes": scenes}
+    if voices:
+        track = Path(workdir or tempfile.mkdtemp(prefix="story_")) / "voices.wav"
+        cmd = ["ffmpeg", "-y", "-loglevel", "error"]
+        for _, path in voices:
+            cmd += ["-i", str(path)]
+        delayed = "".join(f"[{i}:a]adelay={round(at * 1000)}:all=1[v{i}];" for i, (at, _) in enumerate(voices))
+        inputs = "".join(f"[v{i}]" for i in range(len(voices)))
+        subprocess.run(cmd + ["-filter_complex", f"{delayed}{inputs}amix=inputs={len(voices)}:normalize=0[a]",
+                              "-map", "[a]", str(track.resolve())], check=True)
+        cfg["audio"] = str(track.resolve())
+    render.validate(cfg)
+    return cfg
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Make a video from a dialogue script.")
+    parser.add_argument("script")
+    parser.add_argument("output", help="video.mp4, scene.json, or sheet.png for a preview")
+    parser.add_argument("--portrait", action="store_true", help="9:16 instead of 16:9")
+    parser.add_argument("--music", help="background music file")
+    args = parser.parse_args(argv)
+    script, output = Path(args.script), Path(args.output)
+    with tempfile.TemporaryDirectory(prefix="story_") as work:
+        work = Path(work)
+        keep = output.suffix == ".json"
+        cfg = build(script.read_text(encoding="utf-8-sig"), args.portrait, script.resolve().parent,
+                    output.resolve().parent if keep else work)
+        if args.music:
+            cfg["music"] = str(Path(args.music).resolve())
+        config = output if keep else work / "scene.json"
+        config.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+        if output.suffix == ".png":
+            render.preview(str(config), str(output))
+        elif not keep:
+            render.main(str(config), str(output))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        sys.exit(f"Story error: {exc}")

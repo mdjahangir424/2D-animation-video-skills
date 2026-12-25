@@ -15,6 +15,11 @@ python render.py --preview examples/dialogue_story.json preview.png
 python render.py examples/dialogue_story.json output.mp4
 ```
 
+## From a script
+```bash
+python story.py examples/story.txt story.mp4
+```
+
 ## Features
 - 16:9 and 9:16 MP4 output, anti-aliased characters
 - 6 character presets, 10 arm poses, 6 expressions, timed actions, walking and blinking
