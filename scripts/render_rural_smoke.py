@@ -131,7 +131,7 @@ def main() -> None:
         "phoneme_timing_segments": phoneme_count,
         "whisper_transcript": transcript,
         "script_alignment": "passed" if aligned is not None else "fallback estimated caption timing",
-        "transcript_alignment_note": None if aligned is not None else "Whisper returned Bengali speech in Latin transliteration, so script captions used estimated timing; phoneme timings remain estimates.",
+        "transcript_alignment_note": None if aligned is not None else "Whisper output did not align sufficiently with the submitted Bengali script, so captions used estimated timing; phoneme timings remain approximate.",
         "audio_stream": audio_stream.get("codec_type"),
         "tested": ["Bangla TTS", "Whisper word timing", "estimated Bengali phonemes",
                    "character lip-sync", "village/field/river backgrounds",
