@@ -5,6 +5,7 @@
     @ field | morning | rain         new scene: place, time, weather
     + goat                           animal in this scene
     * cow                            sound effect here
+    ~ sad                            music: calm, happy, sad or none
     সকালে রাহিম মাঠে গেল।              narration (caption)
     রাহিম (happy, wave): মা, আসছি!      dialogue (speech bubble)
     মা: এসো। {voice/ma1.wav}           optional recorded voice for a line
@@ -69,6 +70,11 @@ def parse(text):
                 else:
                     fail(number, f"unknown place, time or weather '{word}'")
             scenes.append(new)
+        elif line.startswith("~"):
+            mood = line[1:].strip().lower()
+            if mood != "none" and mood not in sfx.MOODS:
+                fail(number, f"unknown music '{mood}'; choose from {', '.join(sfx.MOODS)}, none")
+            scene()["mood"] = mood
         elif line.startswith("+"):
             name = line[1:].strip().lower()
             if name not in ANIMALS:
@@ -117,13 +123,25 @@ def _length(path):
                                           "-of", "csv=p=0", str(path)], text=True))
 
 
-def weather_sounds(env, weather, duration):
-    """Rain and thunder heard with outdoor bad weather."""
-    if env not in OUTDOOR or weather not in ("rain", "storm"):
-        return []
-    sounds = [{"at": 0, "name": "rain", "duration": duration, "volume": 0.35}]
-    if weather == "storm":
-        sounds += [{"at": at, "name": "thunder", "volume": 0.7}
+def scene_sounds(env, time, weather, duration, written=()):
+    """Natural sound of a place, added unless the script already names it."""
+    wet = weather in ("rain", "storm")
+    outdoor = env in OUTDOOR
+    wanted = []
+    if outdoor and wet:
+        wanted.append(("rain", 0.45))
+    if outdoor and (env == "night" or time == "night"):
+        wanted.append(("crickets", 0.35))
+    elif outdoor and not wet and env in ("park", "village", "field", "forest", "river"):
+        wanted.append(("birds", 0.5))
+    if env in ("river", "beach"):
+        wanted.append(("water", 0.8))
+    if outdoor and (env in ("field", "forest", "beach", "city", "market") or weather in ("storm", "leaves", "snow")):
+        wanted.append(("wind", 0.3))
+    sounds = [{"at": 0, "name": name, "duration": duration, "volume": volume, "auto": True}
+              for name, volume in wanted if name not in written]
+    if outdoor and weather == "storm":
+        sounds += [{"at": at, "name": "thunder", "volume": 0.7, "auto": True}
                    for at in (x * 3.2 for x in range(int(duration / 3.2) + 1)) if at < duration]
     return sounds
 
@@ -200,8 +218,13 @@ def build(text, portrait=False, base=None, workdir=None):
                 captions.append({"start": start, "end": end, "text": beat["text"]})
             t += seconds + GAP
         duration = math.ceil((t - GAP + TAIL) * FPS) / FPS
-        sounds += weather_sounds(source["env"], source["weather"], duration)
-        scene = {"duration": duration, "environment": source["env"], "time": source["time"],
+        sounds += scene_sounds(source["env"], source["time"], source["weather"], duration,
+                               {sound["name"] for sound in sounds})
+        mood = source.get("mood")
+        if not mood:
+            felt = {mod for beat in source["beats"] for mod in beat.get("mods", ())}
+            mood = "sad" if "sad" in felt else "happy" if "happy" in felt else "calm"
+        scene = {"duration": duration, "mood": mood, "environment": source["env"], "time": source["time"],
                  "transition": {"type": "fade" if index == 0 else "crossfade", "duration": 0.4},
                  "objects": objects + bubbles, "captions": captions, "shots": shots, "sounds": sounds}
         if source["weather"]:

@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT))
 
 import editor  # noqa: E402
 import render  # noqa: E402
+import sfx  # noqa: E402
 import story  # noqa: E402
 
 SCRIPT = "রাহিম = boy\n@ village | day\nরাহিম: মা, আমি আসছি!\nবিকেল হয়ে গেল।\n"
@@ -142,3 +143,37 @@ def test_app_voice_mode_builds_a_preview():
     app.button[0].click().run()
     assert not app.exception and not app.error
     assert len(app.session_state["project"]["config"]["scenes"]) == 2
+
+
+def test_script_video_always_has_natural_sound_and_music():
+    cfg = story.build("@ village\nএক।\n@ river | night\n~ sad\nদুই।\n@ room\n~ none\nতিন।\n")
+    first, second, third = cfg["scenes"]
+    assert (first["mood"], second["mood"], third["mood"]) == ("calm", "sad", "none")
+    assert [s["name"] for s in first["sounds"]] == ["birds"]
+    assert {s["name"] for s in second["sounds"]} == {"crickets", "water"}
+    assert not third["sounds"]
+    events = render.sound_events(cfg)
+    assert [e["mood"] for e in events if e["name"] == "music"] == ["calm", "sad"]
+    cfg["music"] = "own.mp3"
+    assert not [e for e in render.sound_events(cfg) if e["name"] == "music"]
+
+
+def test_editor_changes_sound_and_music_with_the_place():
+    cfg = story.build("@ village\n* cow\nএক।\n")
+    scene = editor.apply_edits(cfg, [{"environment": "beach", "mood": "happy"}])["scenes"][0]
+    assert scene["mood"] == "happy"
+    assert {s["name"] for s in scene["sounds"]} == {"cow", "water", "wind"}
+
+
+@pytest.mark.parametrize("name", sfx.NAMES)
+def test_every_sound_is_audible_and_in_range(name):
+    samples = sfx.synth(name)
+    assert 0.02 < max(map(abs, samples)) <= 1.5
+
+
+@pytest.mark.parametrize("mood", sfx.MOODS)
+def test_music_has_no_silent_gaps(mood):
+    samples = sfx.music(mood, 6)
+    assert len(samples) == 6 * sfx.RATE
+    for second in range(1, 5):
+        assert max(map(abs, samples[second * sfx.RATE:(second + 1) * sfx.RATE])) > 0.02

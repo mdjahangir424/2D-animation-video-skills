@@ -361,6 +361,8 @@ def validate(cfg):
                 raise ValueError(f"Scene {i+1}: unknown shot {shot['shot']!r}; choose from {', '.join(SHOTS)}")
             if "target" in shot and shot["target"] not in names:
                 raise ValueError(f"Scene {i+1}: shot target {shot['target']!r} is not a named person")
+        if sc.get("mood","none") not in ("none",*sfx.MOODS):
+            raise ValueError(f"Scene {i+1}: unknown mood {sc['mood']!r}")
         for sound in sc.get("sounds",[]):
             if sound.get("name") not in sfx.NAMES:
                 raise ValueError(f"Scene {i+1}: unknown sound {sound.get('name')!r}; choose from {', '.join(sfx.NAMES)}")
@@ -501,6 +503,20 @@ def sound_events(cfg):
                 event["duration"]=min(float(sound.get("duration",duration)), duration-float(sound.get("at",0)))
             events.append(event)
         offset+=math.ceil(duration*fps)/fps
+    if not cfg.get("music"):  # a music file replaces the built-in mood music
+        offset=0.0; spans=[]
+        for sc in cfg["scenes"]:
+            length=math.ceil(float(sc["duration"])*fps)/fps
+            mood=sc.get("mood")
+            if mood and mood!="none":
+                if spans and spans[-1][0]==mood and abs(spans[-1][2]-offset)<1e-6:
+                    spans[-1][2]=offset+length  # keep playing across scenes
+                else:
+                    spans.append([mood,offset,offset+length])
+            offset+=length
+        events=[{"name":"music","mood":mood,"at":start,"volume":1.0,
+                 "duration":min(end+0.6,offset)-start}  # a short overlap crossfades the moods
+                for mood,start,end in spans]+events
     return events
 
 def mux_audio(video, cfg, length, out, effects=None):
@@ -521,7 +537,12 @@ def mux_audio(video, cfg, length, out, effects=None):
             graph=f"[1:a]volume={volume},{fade}[a]"
     else:
         graph="[1:a]apad[a]"
-    if effects:
+    if effects and voice and not music:  # music and ambience step back while someone speaks
+        cmd+=["-i",str(effects)]
+        graph=("[1:a]apad,asplit=2[v1][v2];"
+               "[2:a]apad[fx];[fx][v1]sidechaincompress=threshold=0.03:ratio=5:release=400[duck];"
+               "[duck][v2]amix=inputs=2:duration=first:normalize=0[a]")
+    elif effects:
         index=cmd.count("-i")
         cmd+=["-i",str(effects)]
         head,_,tail=graph.rpartition("[a]")
