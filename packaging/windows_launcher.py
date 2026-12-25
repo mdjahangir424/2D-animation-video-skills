@@ -20,6 +20,20 @@ def selfcheck() -> None:
     import app
     import editor  # noqa: F401
     import story
+    import render
+    from PIL import Image, ImageDraw
+
+    diagnostics = render.text_rendering_diagnostics()
+    if not diagnostics["raqm_available"]:
+        raise SystemExit(
+            "selfcheck failed: Windows package must include Pillow libraqm/HarfBuzz "
+            "for Bengali conjunct and vowel-sign shaping"
+        )
+    font = render.load_font(None, 36)
+    sample = Image.new("RGBA", (520, 90), (255, 255, 255, 255))
+    bounds = ImageDraw.Draw(sample).textbbox((4, 4), "বাংলা যুক্তাক্ষর ক্ষ্ম শ্র", font=font)
+    if bounds[2] <= bounds[0] or bounds[3] <= bounds[1]:
+        raise SystemExit("selfcheck failed: Bengali sample text did not render")
 
     get_speech_timestamps(numpy.zeros(16000, dtype=numpy.float32))  # bundled VAD model
     mouth = app.bengali_phonemes([{"word": "আমি", "start": 0.0, "end": 0.5}])
@@ -31,7 +45,6 @@ def selfcheck() -> None:
     with tempfile.TemporaryDirectory() as work:
         scene, video = Path(work) / "scene.json", Path(work) / "video.mp4"
         scene.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
-        import render
         render.main(str(scene), str(video))
         subprocess.run(["ffprobe", "-v", "error", str(video)], check=True)
     print("selfcheck ok")
