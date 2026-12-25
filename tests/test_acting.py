@@ -63,3 +63,27 @@ def test_bad_acting_values_are_rejected(bad):
 def test_unknown_shot_target_is_rejected():
     with pytest.raises(ValueError, match="not a named person"):
         render.validate({"scenes": [{"duration": 1, "objects": [], "shots": [{"shot": "closeup", "target": "x"}]}]})
+
+
+
+def test_gaze_action_blends_smoothly_between_targets():
+    obj = {"look": -20, "actions": [{"at": 1.0, "look": 20, "blend": 1.0}]}
+    before = characters.acting_at(obj, 0.9)["look"]
+    halfway = characters.acting_at(obj, 1.5)["look"]
+    settled = characters.acting_at(obj, 2.0)["look"]
+    assert before == -20
+    assert halfway == pytest.approx(0)
+    assert settled == 20
+
+
+def test_gaze_action_can_snap_when_blend_is_zero():
+    obj = {"look": -10, "actions": [{"at": 1.0, "look": 15, "blend": 0}]}
+    assert characters.acting_at(obj, 0.99)["look"] == -10
+    assert characters.acting_at(obj, 1.0)["look"] == 15
+
+
+def test_gaze_out_of_range_is_rejected():
+    with pytest.raises(ValueError, match="look must be between"):
+        render.validate({"scenes": [{"duration": 1, "objects": [
+            {"type": "person", "look": 50}
+        ]}]})
