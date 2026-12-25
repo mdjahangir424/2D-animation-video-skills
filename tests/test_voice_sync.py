@@ -78,3 +78,50 @@ def test_phonemes_straddling_a_scene_cut_stay_valid(monkeypatch):
     heard[4]["start"] = 4.01
     cfg = app.build_scene_config(STORY, "voice.wav", 6.0, words=heard, phonemes=True)
     render.validate(cfg)
+
+
+
+def test_streamlit_generator_passes_options_without_duplicate_arguments(monkeypatch):
+    import app
+
+    captured = {}
+
+    def fake_build_scene_config(story, audio_path, duration, **kwargs):
+        captured.update(kwargs)
+        return {"story": story, "audio": audio_path, "duration": duration, "options": kwargs}
+
+    monkeypatch.setattr(app, "build_scene_config", fake_build_scene_config)
+    result = app.build_generator_config(
+        "একটি বাংলা গল্প।", "/tmp/voice.wav", 12.5, "9:16", "#2563EB",
+        "/tmp/font.ttf", "boy", "village", [{"word": "গল্প", "start": 0, "end": 1}],
+        "none", "morning"
+    )
+
+    assert result["duration"] == 12.5
+    assert captured == {
+        "aspect": "9:16",
+        "style": "Storybook",
+        "shirt_color": "#2563EB",
+        "font_path": "/tmp/font.ttf",
+        "character": "boy",
+        "environment": "village",
+        "weather": None,
+        "time_of_day": "morning",
+        "words": [{"word": "গল্প", "start": 0, "end": 1}],
+        "phonemes": True,
+    }
+
+
+def test_streamlit_generator_preserves_selected_weather(monkeypatch):
+    import app
+
+    captured = {}
+    monkeypatch.setattr(
+        app, "build_scene_config",
+        lambda story, audio_path, duration, **kwargs: captured.update(kwargs) or {}
+    )
+    app.build_generator_config(
+        "বৃষ্টি হচ্ছে।", "/tmp/voice.wav", 4, "16:9", "#2563EB",
+        None, "girl", "river", None, "rain", "day"
+    )
+    assert captured["weather"] == "rain"

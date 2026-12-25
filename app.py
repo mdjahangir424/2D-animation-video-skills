@@ -218,6 +218,26 @@ def script_page(st) -> None:
             st.session_state.pop("project",None); st.error(str(exc))
     editor.show(st,render_video)
 
+def build_generator_config(story: str, audio_path: str, seconds: float, aspect: str,
+                          shirt: str, font_path: str | None, character: str,
+                          environment: str, words: list[dict] | None,
+                          weather: str, time_of_day: str) -> dict[str, Any]:
+    """Build the Streamlit generator config using explicit, unambiguous options."""
+    return build_scene_config(
+        story, audio_path, seconds,
+        aspect=aspect,
+        style="Storybook",
+        shirt_color=shirt,
+        font_path=font_path,
+        character=character,
+        environment=environment,
+        weather=None if weather == "none" else weather,
+        time_of_day=time_of_day,
+        words=words,
+        phonemes=True,
+    )
+
+
 def run_app() -> None:
     import streamlit as st
     st.set_page_config(page_title="Bangla Animation Studio",page_icon="🎬",layout="wide")
@@ -269,9 +289,10 @@ def run_app() -> None:
                 st.warning(f"ভয়েস থেকে সময় বের করা যায়নি, আনুমানিক সময় ব্যবহার হবে। ({exc})")
             if words and not align_words(story.split(),words):
                 st.warning("ভয়েসের সাথে স্ক্রিপ্ট মিলছে না, আনুমানিক সময় ব্যবহার হবে।")
-            config=build_scene_config(story,str(audio_path),seconds,aspect,"Storybook",shirt,font_path,
-                                      character,environment,words=words,phonemes=True,
-                                      weather=None if weather=="none" else weather,time_of_day=time_of_day)
+            config=build_generator_config(
+                story, str(audio_path), seconds, aspect, shirt, font_path,
+                character, environment, words, weather, time_of_day
+            )
         st.write(f"দৃশ্য: {len(config['scenes'])}টি · অডিও: {seconds:.1f} সেকেন্ড")
         editor.new_project(st,config,"bangla_animation.mp4")
     except FileNotFoundError as exc:
