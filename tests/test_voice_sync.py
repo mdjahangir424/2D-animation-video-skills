@@ -125,3 +125,44 @@ def test_streamlit_generator_preserves_selected_weather(monkeypatch):
         None, "girl", "river", None, "rain", "day"
     )
     assert captured["weather"] == "rain"
+
+
+
+def test_transcribe_words_passes_story_prompt_to_whisper(monkeypatch):
+    import app
+
+    class Word:
+        word = "বাংলা"
+        start = 0.1
+        end = 0.8
+
+    class Segment:
+        words = [Word()]
+
+    class Model:
+        def transcribe(self, path, **kwargs):
+            assert path == "voice.wav"
+            assert kwargs["language"] == "bn"
+            assert kwargs["initial_prompt"] == "বাংলা গল্প"
+            assert kwargs["word_timestamps"] is True
+            assert kwargs["vad_filter"] is True
+            return [Segment()], None
+
+    monkeypatch.setattr(app, "_whisper", lambda model_size: Model())
+    assert app.transcribe_words(
+        "voice.wav", language="bn", initial_prompt="বাংলা গল্প"
+    ) == [{"word": "বাংলা", "start": 0.1, "end": 0.8}]
+
+
+
+def test_fallback_scene_cuts_keep_exact_total_frames_for_uneven_sentences():
+    story = (
+        "আমাদের গ্রামের নাম শালবন। "
+        "ভোর হতেই রহিম চাচা গরু নিয়ে মাঠে গেলেন। "
+        "পথে ছোট্ট ময়না দৌড়ে এসে বলল, চাচা, আপনার বাছুরটা নদীর পাড়ে কাদায় আটকে গেছে! "
+        "রহিম চাচা ময়নাকে সঙ্গে নিয়ে বাছুরটাকে টেনে তুললেন। "
+        "বাড়ি ফিরে চাচা হেসে বললেন, বিপদে যে পাশে দাঁড়ায়, সেই আসল আপনজন।"
+    )
+    cfg = build_scene_config(story, "voice.wav", 30.0)
+    frames = [math.ceil(scene["duration"] * cfg["fps"]) for scene in cfg["scenes"]]
+    assert sum(frames) == 720

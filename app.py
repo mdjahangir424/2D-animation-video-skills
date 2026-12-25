@@ -81,10 +81,17 @@ def _whisper(model_size: str):
     from faster_whisper import WhisperModel
     return WhisperModel(model_size, device="auto", compute_type="int8")
 
-def transcribe_words(path: str, model_size: str = "small", language: str | None = None) -> list[dict]:
-    """Word timestamps from faster-whisper (optional dependency)."""
-    segments, _ = _whisper(model_size).transcribe(path, language=language,
-                                                  word_timestamps=True, vad_filter=True)
+def transcribe_words(path: str, model_size: str = "small", language: str | None = None,
+                     initial_prompt: str | None = None) -> list[dict]:
+    """Word timestamps from faster-whisper (optional dependency).
+
+    A supplied story prompt helps Whisper preserve Bengali script and story-specific
+    words instead of returning a Latin transliteration.
+    """
+    options = {"language": language, "word_timestamps": True, "vad_filter": True}
+    if initial_prompt:
+        options["initial_prompt"] = initial_prompt
+    segments, _ = _whisper(model_size).transcribe(path, **options)
     return [{"word":w.word.strip(),"start":float(w.start),"end":float(w.end)}
             for seg in segments for w in (seg.words or [])]
 
@@ -143,7 +150,10 @@ def build_scene_config(story: str, audio_path: str, duration: float,
     for i,group in enumerate(tokens):
         begin = cuts[i]/fps
         # Just under a whole frame so the renderer's ceil() gives the intended count.
-        seconds = (cuts[i+1]-cuts[i])/fps - 1e-9 if i < len(tokens)-1 else max(1/fps, duration-begin)
+        # Derive every scene duration from its exact frame interval. Applying
+        # the same epsilon to the final scene prevents ceil() from adding an
+        # extra frame when the last boundary follows rounded sentence starts.
+        seconds = max(1/fps, (cuts[i+1]-cuts[i])/fps - 1e-9)
         timed = list(zip(group, spans[index:index+len(group)])); index += len(group)
         lines = []
         for k in range(0,len(timed),4):  # short lines keep the highlight close to the voice
@@ -287,7 +297,8 @@ def run_app() -> None:
             seconds=probe_audio_duration(str(audio_path))
             words=None
             try:
-                words=transcribe_words(str(audio_path), language="bn" if has_bengali(story) else "en")
+                words=transcribe_words(str(audio_path), language="bn" if has_bengali(story) else "en",
+                                       initial_prompt=story if has_bengali(story) else None)
             except Exception as exc:  # optional feature: fall back to estimated timing
                 st.warning(f"ভয়েস থেকে সময় বের করা যায়নি, আনুমানিক সময় ব্যবহার হবে। ({exc})")
             if words and not align_words(story.split(),words):
