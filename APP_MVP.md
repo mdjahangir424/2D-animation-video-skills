@@ -18,13 +18,13 @@ A local Windows-friendly Streamlit interface around the existing Pillow/FFmpeg r
 The launcher creates a local virtual environment, installs requirements-app.txt, and starts the app.
 
 ## MVP workflow
-Enter a Bengali or English story, upload narration, choose portrait or landscape, a background, character and shirt colour, optionally upload a Bengali font, then generate, preview and download the MP4.
+Enter a Bengali or English story, upload narration, choose portrait or landscape, a background, character and shirt colour, optionally upload a Bengali font, then preview every scene, edit background, time, weather, camera or text, and generate and download the MP4.
 
 The app splits the story into up to eight caption scenes and allocates scene duration by caption length across the narration duration. It creates a presenter, animated backgrounds, transitions, camera movement and audio-energy mouth movement.
 
 ## Known limitations
 - Local MVP only; not yet a hosted website or multi-user service.
 - Scene creation is template-driven; it does not semantically understand the story or generate custom AI characters/background artwork.
-- Lip-sync is audio-energy-driven in this first UI. Optional phoneme timelines are estimates, not acoustic forced alignment or phoneme-perfect.
+- Lip-sync follows audio energy unless the speech packages are installed. Optional phoneme timelines are estimates, not acoustic forced alignment or phoneme-perfect.
 - Six preset characters are available, one presenter per video. Rich character choices, body acting, emotion detection and generated assets are future milestones.
 - A Bangla font is bundled; Pillow complex-script shaping support is recommended.

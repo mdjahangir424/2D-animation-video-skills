@@ -154,7 +154,8 @@ def draw_person(layer, obj, t):
     if act["facing"] < 0:
         canvas = canvas.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     out_w = max(1, round(canvas.width / ss * act["turn"]))
-    canvas = canvas.resize((out_w, canvas.height // ss), Image.Resampling.LANCZOS)
+    # BOX averages the supersampled pixels: same smooth edges as LANCZOS, much faster.
+    canvas = canvas.resize((out_w, canvas.height // ss), Image.Resampling.BOX)
     full = Image.new("RGBA", layer.size, (0, 0, 0, 0))
     full.paste(canvas, (round(float(obj["x"]) - out_w / 2), round(float(obj["y"]) - size * top)))
     layer.alpha_composite(full)

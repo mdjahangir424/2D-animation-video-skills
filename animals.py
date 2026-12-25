@@ -118,7 +118,7 @@ def draw_animal(layer, obj, t):
     if int(obj.get("facing", 1)) < 0:
         canvas = canvas.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     out = side // SS
-    canvas = canvas.resize((out, out), Image.Resampling.LANCZOS)
+    canvas = canvas.resize((out, out), Image.Resampling.BOX)
     full = Image.new("RGBA", layer.size, (0, 0, 0, 0))
     full.paste(canvas, (round(float(obj["x"]) - out / 2), round(float(obj["y"]) - out * 0.8)))
     layer.alpha_composite(full)

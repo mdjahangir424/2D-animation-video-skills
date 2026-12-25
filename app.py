@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Local Streamlit UI for creating animated MP4 videos from stories and narration."""
 from __future__ import annotations
-import difflib, functools, json, math, re, subprocess, sys, tempfile, unicodedata
+import difflib, functools, importlib.util, json, math, re, subprocess, sys, tempfile, unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -93,7 +93,8 @@ def bengali_phonemes(words: list[dict]) -> list[dict]:
     try:
         from phonemizer import phonemize
         from phonemizer.separator import Separator
-        from speech_alignment import build_phoneme_timeline
+        from speech_alignment import build_phoneme_timeline, setup_espeak
+        setup_espeak()
         sep = Separator(phone=" ", word=" | ")
         return build_phoneme_timeline(words, lambda word: phonemize(
             [word], language="bn", backend="espeak", separator=sep, strip=True)[0].replace("|"," "))
@@ -204,24 +205,18 @@ SAMPLE_SCRIPT = """রাহিম = boy
 """
 
 def script_page(st) -> None:
-    """Dialogue script in, finished video out."""
-    import story
+    """Dialogue script in; preview, edit, then render."""
+    import editor, story
     with st.form("script_form"):
         text=st.text_area("স্ক্রিপ্ট",value=SAMPLE_SCRIPT,height=320)
         aspect=st.selectbox("ভিডিও অনুপাত",["16:9","9:16"])
-        submitted=st.form_submit_button("ভিডিও তৈরি করুন",type="primary")
-    if not submitted: return
-    work=Path(tempfile.mkdtemp(prefix="bangla_story_"))
-    try:
-        config=story.build(text,portrait=aspect=="9:16")
-        with st.spinner("ভিডিও render হচ্ছে..."):
-            output=work/"story.mp4"; render_video(config,str(output))
-        st.video(str(output))
-        st.download_button("MP4 ডাউনলোড করুন",output.read_bytes(),file_name="bangla_story.mp4",mime="video/mp4")
-    except ValueError as exc:
-        st.error(str(exc))
-    except Exception as exc:
-        st.exception(exc)
+        submitted=st.form_submit_button("প্রিভিউ দেখুন")
+    if submitted:
+        try:
+            editor.new_project(st,story.build(text,portrait=aspect=="9:16"),"bangla_story.mp4")
+        except ValueError as exc:
+            st.session_state.pop("project",None); st.error(str(exc))
+    editor.show(st,render_video)
 
 def build_generator_config(story: str, audio_path: str, seconds: float, aspect: str,
                           shirt: str, font_path: str | None, character: str,
@@ -248,10 +243,18 @@ def run_app() -> None:
     st.set_page_config(page_title="Bangla Animation Studio",page_icon="🎬",layout="wide")
     st.title("🎬 Bangla Animation Studio")
     st.caption("আপনার গল্প ও ভয়েস থেকে 2D অ্যানিমেশন ভিডিও তৈরি করুন")
-    st.info("ভয়েস-সিঙ্কের জন্য requirements-speech.txt ইনস্টল করুন। সময়গুলো আনুমানিক, ফ্রেম-নিখুঁত নয়।")
+    if importlib.util.find_spec("faster_whisper") is None:
+        st.info("ভয়েস-সিঙ্কের জন্য requirements-speech.txt ইনস্টল করুন।")
+    else:
+        st.caption("ভয়েস-সিঙ্ক চালু। প্রথমবার স্পিচ মডেল (প্রায় ৫০০ MB) ডাউনলোড হবে, তখন ইন্টারনেট লাগবে। সময়গুলো আনুমানিক।")
     mode=st.radio("পদ্ধতি",["গল্প + ভয়েস","সংলাপ স্ক্রিপ্ট"],horizontal=True)
     if mode=="সংলাপ স্ক্রিপ্ট":
+        if st.session_state.get("mode")!=mode: st.session_state.pop("project",None)
+        st.session_state["mode"]=mode
         script_page(st); return
+    import editor
+    if st.session_state.get("mode")!=mode: st.session_state.pop("project",None)
+    st.session_state["mode"]=mode
     with st.form("generator_form"):
         story=st.text_area("বাংলা গল্প / স্ক্রিপ্ট",height=180,placeholder="এখানে আপনার গল্প লিখুন...")
         audio=st.file_uploader("ভয়েস / narration upload",type=["wav","mp3","m4a","aac","ogg","flac"])
@@ -264,8 +267,10 @@ def run_app() -> None:
         with c5: weather=st.selectbox("আবহাওয়া",["none","rain","storm","snow","leaves","fog"])
         with c6: time_of_day=st.selectbox("সময়",["day","morning","sunset","night"])
         font=st.file_uploader("বাংলা ফন্ট (ঐচ্ছিক .ttf)",type=["ttf","otf"])
-        submitted=st.form_submit_button("অ্যানিমেশন তৈরি করুন",type="primary")
-    if not submitted: return
+        submitted=st.form_submit_button("প্রিভিউ দেখুন")
+    if not submitted:
+        editor.show(st,render_video); return
+    st.session_state.pop("project",None)
     if not story.strip() or audio is None:
         st.error("গল্প লিখুন এবং ভয়েস ফাইল আপলোড করুন।"); return
     work=Path(tempfile.mkdtemp(prefix="bangla_animation_"))
@@ -289,20 +294,12 @@ def run_app() -> None:
                 character, environment, words, weather, time_of_day
             )
         st.write(f"দৃশ্য: {len(config['scenes'])}টি · অডিও: {seconds:.1f} সেকেন্ড")
-        with st.spinner("ভিডিও render হচ্ছে..."):
-            output=work/"animation.mp4"; render_video(config,str(output))
-        st.success("ভিডিও তৈরি হয়েছে!")
-        st.video(str(output))
-        st.download_button("MP4 ডাউনলোড করুন",output.read_bytes(),
-                           file_name="bangla_animation.mp4",mime="video/mp4")
-        with st.expander("তৈরি হওয়া scene JSON দেখুন"):
-            st.code(json.dumps(config,ensure_ascii=False,indent=2),language="json")
+        editor.new_project(st,config,"bangla_animation.mp4")
     except FileNotFoundError as exc:
         st.error(f"{exc}\nFFmpeg ও FFprobe ইনস্টল করে PATH-এ যোগ করুন।")
-    except subprocess.CalledProcessError as exc:
-        st.error(f"Render ব্যর্থ হয়েছে: {exc}")
     except Exception as exc:
         st.exception(exc)
+    editor.show(st,render_video)
 
 if __name__=="__main__":
     run_app()

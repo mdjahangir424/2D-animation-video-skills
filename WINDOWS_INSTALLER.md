@@ -13,12 +13,14 @@ A versioned build can also be triggered by pushing a tag such as windows-v1.0.0.
 
 ## Install and run
 
-Run BanglaAnimationStudio-Setup-1.0.0.exe, complete setup, then launch Bangla Animation Studio from the Start menu or desktop shortcut. The installer bundles the application runtime and FFmpeg/FFprobe; users do not need to install Python or FFmpeg separately.
+Run BanglaAnimationStudio-Setup-1.0.0.exe, complete setup, then launch Bangla Animation Studio from the Start menu or desktop shortcut. The installer bundles the application runtime and FFmpeg/FFprobe; users do not need to install Python or FFmpeg separately. Voice-sync packages and eSpeak NG are bundled too. The speech model (about 500 MB) downloads on the first use of voice-sync, so that run needs internet.
+
+CI runs `BanglaAnimationStudio.exe --selfcheck` on the packaged app (Bengali phonemes, speech libraries, parallel render).
 
 The application opens its local Streamlit interface in a browser at http://localhost:8501. It runs on the user's Windows PC; it is not a hosted website.
 
 ## Current MVP limitations
 
 - Scene creation is template-driven from the supplied story; it does not yet generate original AI artwork or fully staged scenes.
-- Current mouth movement is audio-energy based, not guaranteed phoneme-perfect Bengali lip-sync.
+- Mouth timing is estimated from speech recognition, not phoneme-perfect lip-sync.
 - The packaging workflow must pass on GitHub Actions and the installed app still needs a real Windows end-to-end render test before calling the installer production-ready.

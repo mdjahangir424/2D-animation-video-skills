@@ -31,7 +31,7 @@ python story.py examples/story.txt story.mp4
 - Contact-sheet preview before rendering
 
 ## Bangla speech-to-lip-sync workflow
-Install the optional dependencies in `requirements-speech.txt`, FFmpeg, and eSpeak NG with its Bengali voice. Then run:
+Install the optional dependencies in `requirements-speech.txt`, FFmpeg, (eSpeak NG comes with `espeakng-loader`). Then run:
 
 ```bash
 python -m pip install -r requirements-speech.txt
@@ -45,4 +45,7 @@ See [SKILL.md](SKILL.md) for the complete scene format and workflow.
 The bundled Noto Sans Bengali font is licensed under the SIL Open Font License (`assets/fonts/OFL.txt`).
 
 ## Voice sync in the app
-Install `requirements-speech.txt` to time scenes and captions from the narration (the speech model downloads on first use). eSpeak NG adds Bengali mouth shapes. Without them the app estimates timing from text length. The Windows installer does not include these optional packages yet.
+Install `requirements-speech.txt` to time scenes and captions from the narration and add Bengali mouth shapes (the speech model, about 500 MB, downloads on first use). Without it the app estimates timing from text length. The Windows installer includes these packages.
+
+## Preview, editor and speed
+The app first shows a still of every scene. Change background, time, weather, camera or the text, then render. Frames are drawn on several CPU cores; set `RENDER_WORKERS=1` to turn that off.

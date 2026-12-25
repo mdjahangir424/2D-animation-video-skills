@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Render animated scenes from JSON to MP4. Requires Pillow and FFmpeg."""
 from __future__ import annotations
-import array, json, math, subprocess, sys
+import array, json, math, multiprocessing, os, subprocess, sys
+from collections import deque
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, features
 ROOT = Path(__file__).resolve().parent
@@ -111,7 +113,7 @@ def apply_camera(frame, camera, t, duration):
         raise ValueError("Camera zoom must be between 0.1 and 4")
     cw,ch=frame.width/zoom,frame.height/zoom
     crop=frame.crop((cx-cw/2,cy-ch/2,cx+cw/2,cy+ch/2))
-    return crop.resize(frame.size,Image.Resampling.LANCZOS)
+    return crop.resize(frame.size,Image.Resampling.BICUBIC)
 
 
 def apply_transition(frame, transition, t, duration):
@@ -553,6 +555,47 @@ def preview(src,out,columns=4):
         sheet.paste(thumb.convert("RGB"),(tw*(i%columns),th*(i//columns)))
     sheet.save(out)
 
+def worker_count(total_frames):
+    """Processes used to draw frames; RENDER_WORKERS overrides (1 turns it off)."""
+    wanted=os.environ.get("RENDER_WORKERS","").strip()
+    if wanted:
+        if not wanted.isdigit() or int(wanted)<1:
+            raise ValueError("RENDER_WORKERS must be a positive whole number")
+        return min(int(wanted),32)
+    if total_frames<48:  # starting processes would cost more than it saves
+        return 1
+    return max(1,min(os.cpu_count() or 1,8))
+
+_WORKER_JOB=None
+
+def _init_worker(cfg,size):
+    global _WORKER_JOB
+    _WORKER_JOB=(cfg,size)
+
+def _render_job(index,t,level):
+    cfg,size=_WORKER_JOB
+    return render_frame(cfg,cfg["scenes"][index],size,t,level).tobytes()
+
+def rendered_frames(cfg,size,jobs,workers):
+    """Yield the frame of every (scene index, time, audio level) job, in order."""
+    if workers<=1:
+        for index,t,level in jobs:
+            yield render_frame(cfg,cfg["scenes"][index],size,t,level)
+        return
+    # spawn everywhere (as on Windows): forked workers would keep FFmpeg's input pipe open
+    pool=ProcessPoolExecutor(max_workers=workers,mp_context=multiprocessing.get_context("spawn"),
+                             initializer=_init_worker,initargs=(cfg,size))
+    try:
+        pending=deque()
+        for job in jobs:
+            pending.append(pool.submit(_render_job,*job))
+            if len(pending)>=workers*3:  # bounded so long videos do not fill memory
+                yield Image.frombytes("RGBA",size,pending.popleft().result())
+        while pending:
+            yield Image.frombytes("RGBA",size,pending.popleft().result())
+    finally:
+        pool.shutdown(wait=True,cancel_futures=True)
+
 def main(src,out):
     cfg=load_config(src); w,h,fps=validate(cfg)
     audio=cfg.get("audio")
@@ -572,9 +615,13 @@ def main(src,out):
          "-pix_fmt","yuv420p","-movflags","+faststart",str(silent)]
     proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
     previous=None
+    counts=[math.ceil(float(sc["duration"])*fps) for sc in cfg["scenes"]]
+    levels=(envelope[i] if i < len(envelope) else 0.0 for i in range(sum(counts)))
+    jobs=((n,i/fps,next(levels)) for n,total in enumerate(counts) for i in range(total))
+    frames=rendered_frames(cfg,(w,h),jobs,worker_count(sum(counts)))
     try:
-        for sc in cfg["scenes"]:
-            duration=float(sc["duration"]); total=math.ceil(duration*fps)
+        for sc,total in zip(cfg["scenes"],counts):
+            duration=float(sc["duration"])
             transition=sc.get("transition")
             if isinstance(transition,str):
                 transition={"type":transition}
@@ -582,8 +629,7 @@ def main(src,out):
             length=float((transition or {}).get("duration",0.5))
             for i in range(total):
                 t=i/fps
-                level=envelope[frame_index] if frame_index < len(envelope) else 0.0
-                frame=render_frame(cfg,sc,(w,h),t,level)
+                frame=next(frames)
                 last=frame
                 if mode in TWO_SCENE_TRANSITIONS:
                     if previous is not None and t<length:
@@ -593,11 +639,14 @@ def main(src,out):
                 proc.stdin.write(frame.tobytes())
                 frame_index += 1
             previous=last
+        frames.close()  # stop the workers before waiting for FFmpeg
         proc.stdin.close()
         if proc.wait()!=0: raise RuntimeError("FFmpeg failed while encoding the video")
     except Exception:
         if proc.stdin and not proc.stdin.closed: proc.stdin.close()
         proc.kill(); raise
+    finally:
+        frames.close()
     if silent!=Path(out):
         effects=None
         if events:
