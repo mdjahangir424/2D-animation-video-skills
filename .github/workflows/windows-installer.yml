@@ -1,16 +1,6 @@
 name: Build Windows Installer
 
 on:
-  push:
-    branches:
-      - main
-      - feature/windows-installer
-      - feature/phase-3-professional-animation
-    tags:
-      - "windows-v*"
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
