@@ -28,13 +28,13 @@ def test_dialogue_becomes_bubbles_captions_and_shots():
 
 def test_story_driven_shots_follow_narration_dialogue_and_emotion():
     script = (
-        "রাহিম = boy\\nমা = woman\\n@ village | morning\\n"
-        "বর্ণনা: গ্রামের সকাল হলো।\\n"
-        "রাহিম: মা, আমি মাঠে যাচ্ছি।\\n"
-        "রাহিম: গরুগুলো দেখে আসি।\\n"
-        "মা (sad): সাবধানে যাস বাবা।\\n"
-        "মা: সন্ধ্যার আগে ফিরিস।\\n"
-        "বর্ণনা: রাহিম মাঠের পথে হাঁটল।\\n"
+        "রাহিম = boy\nমা = woman\n@ village | morning\n"
+        "বর্ণনা: গ্রামের সকাল হলো।\n"
+        "রাহিম: মা, আমি মাঠে যাচ্ছি।\n"
+        "রাহিম: গরুগুলো দেখে আসি।\n"
+        "মা (sad): সাবধানে যাস বাবা।\n"
+        "মা: সন্ধ্যার আগে ফিরিস।\n"
+        "বর্ণনা: রাহিম মাঠের পথে হাঁটল।\n"
     )
     shots = story.build(script)["scenes"][0]["shots"]
     assert [(shot["shot"], shot.get("target")) for shot in shots] == [
@@ -49,7 +49,7 @@ def test_story_driven_shots_follow_narration_dialogue_and_emotion():
 
 
 def test_story_shots_avoid_redundant_cuts_for_same_speaker():
-    script = "ক = boy\\nক: এক।\\nক: দুই।\\nক: তিন।\\n"
+    script = "ক = boy\nক: এক।\nক: দুই।\nক: তিন।\n"
     shots = story.build(script)["scenes"][0]["shots"]
     assert len(shots) == 1
     assert shots[0]["shot"] == "medium"
