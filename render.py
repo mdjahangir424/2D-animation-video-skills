@@ -373,6 +373,8 @@ def validate(cfg):
                         raise ValueError(f"Scene {i+1}: unknown arm_pose {state['arm_pose']!r}")
                     if state.get("expression","smile") not in EXPRESSIONS:
                         raise ValueError(f"Scene {i+1}: unknown expression {state['expression']!r}")
+                    if "look" in state and (not math.isfinite(float(state["look"])) or not -40 <= float(state["look"]) <= 40):
+                        raise ValueError(f"Scene {i+1}: look must be between -40 and 40 pixels")
         if sc.get("weather") not in (None,)+WEATHER:
             raise ValueError(f"Scene {i+1}: unknown weather {sc['weather']!r}; choose from {', '.join(WEATHER)}")
         tod=sc.get("time","day")
