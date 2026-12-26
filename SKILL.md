@@ -135,3 +135,13 @@ A script that calls `render.main` directly needs an `if __name__ == "__main__":`
 ## Limits
 Flat vector-style characters in front and profile views only (no three-quarter or back view). No generated artwork:
 use `image` objects for custom art.
+
+## Automated rendered-media QA
+
+After rendering, audit the MP4 before delivery:
+
+```bash
+python media_qa.py output.mp4 --require-audio
+```
+
+The report verifies stream presence and dimensions, checks the audio/video start-time offset (default maximum 0.25 seconds), reports duration mismatch, and decodes the complete file through FFmpeg to detect corrupt frames or packets. Omit `--require-audio` for intentionally silent output. Automated checks cannot judge story quality, character appearance, visual continuity, or whether lip movements look correct; watch the output as a separate review step.
