@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render animated scenes from JSON to MP4. Requires Pillow and FFmpeg."""
 from __future__ import annotations
-import array, json, math, multiprocessing, os, subprocess, sys
+import array, json, math, multiprocessing, os, re, subprocess, sys, tempfile
 from collections import deque
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -564,6 +564,19 @@ def sound_events(cfg):
                 for mood,start,end in spans]+events
     return events
 
+TARGET_LUFS = -14.0   # the usual level for online video
+MAX_GAIN_DB = 12.0    # a video with only soft ambience must not be blown up
+PEAK_LIMIT = 0.79     # about -2 dBFS, leaving headroom for AAC encoding
+
+def loudness_gain(path):
+    """dB needed to bring `path` to TARGET_LUFS; 0 when it is silent or too short to measure."""
+    report = subprocess.run(["ffmpeg","-hide_banner","-nostats","-i",str(path),"-af","ebur128=framelog=quiet",
+                             "-f","null","-"],capture_output=True,encoding="utf-8",errors="replace",check=True).stderr
+    found = re.search(r"I:\s+(-?\d+(?:\.\d+)?) LUFS", report)
+    if not found or float(found.group(1)) <= -60:
+        return 0.0
+    return min(MAX_GAIN_DB, TARGET_LUFS - float(found.group(1)))
+
 def mux_audio(video, cfg, length, out, effects=None):
     """Add narration and optional looping music that ducks under the voice."""
     voice, music = cfg.get("audio"), cfg.get("music")
@@ -595,9 +608,15 @@ def mux_audio(video, cfg, length, out, effects=None):
         if voice or music:
             graph+="[base][fx]amix=inputs=2:duration=first:normalize=0[a]"
     # Audio is padded and cut to the video length, so scenes are never truncated.
-    cmd+=["-filter_complex",graph,"-map","0:v:0","-map","[a]","-c:v","copy","-c:a","aac",
-          "-b:a","192k","-t",f"{length:.3f}","-movflags","+faststart",str(out)]
-    subprocess.run(cmd,check=True)
+    # Mix first, then set the loudness of the finished mix; the balance inside it is unchanged.
+    with tempfile.TemporaryDirectory(prefix="mix_") as work:
+        mix=Path(work)/"mix.wav"
+        subprocess.run(cmd+["-filter_complex",graph,"-map","[a]","-c:a","pcm_f32le",
+                            "-t",f"{length:.3f}",str(mix)],check=True)
+        level=f"volume={loudness_gain(mix):.2f}dB,alimiter=limit={PEAK_LIMIT}:level=disabled,aresample=48000"
+        subprocess.run(["ffmpeg","-y","-loglevel","error","-i",str(video),"-i",str(mix),
+                        "-map","0:v:0","-map","1:a","-c:v","copy","-af",level,"-c:a","aac","-b:a","192k",
+                        "-t",f"{length:.3f}","-movflags","+faststart",str(out)],check=True)
 
 def load_config(src):
     cfg=json.loads(Path(src).read_text(encoding="utf-8")); validate(cfg)
