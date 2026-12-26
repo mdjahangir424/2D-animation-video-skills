@@ -423,14 +423,11 @@ def _hair_front(pen, style, hair, hr, cy):
 
 def _face(pen, o, t, expression, hr, cy, line, hair):
     period = float(o.get("blink_period", 3.7))
-    blink = abs((t + float(o.get("blink_offset", 0.4))) % period - 0.12) < 0.07
+    blink = max(float(o.get("_blink", 0.0)),
+                 1.0 if abs((t + float(o.get("blink_offset", 0.4))) % period - 0.12) < 0.07 else 0.0)
     size = float(o.get("size", 180))
     look = max(-0.07, min(0.07, float(o.get("look", 0)) / max(1.0, size * 0.19)))
     eye_y = cy - hr * 0.02
-    for side in (-1, 1):
-        ex = side * hr * 0.4
-        blink = max(float(o.get("_blink", 0.0)),
-                 1.0 if abs((t + float(o.get("blink_offset", 0.4))) % period - 0.12) < 0.07 else 0.0)
     for side in (-1, 1):
         ex = side * hr * 0.4
         if blink > 0.82 or expression == "happy":
