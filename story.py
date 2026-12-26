@@ -184,6 +184,12 @@ def build(text, portrait=False, base=None, workdir=None):
     voices, scenes, offset = [], [], 0.0
     # Recorded lip-sync only works for a character whose every line has a recording.
     unvoiced = {b["speaker"] for s in parsed for b in s["beats"] if b.get("speaker") and not b.get("voice")}
+    # Preserve the original stage order (first speaking appearance) across the
+    # whole story. Cast declarations may be in a different order from dialogue.
+    stage_order = list(dict.fromkeys(
+        b["speaker"] for source in parsed for b in source["beats"] if b.get("speaker")
+    ))
+    stage_order.extend(name for name in cast if name not in stage_order)
     for index, source in enumerate(parsed):
         people = list(dict.fromkeys(b["speaker"] for b in source["beats"] if b.get("speaker")))
         if len(people) > 4:
@@ -191,14 +197,13 @@ def build(text, portrait=False, base=None, workdir=None):
         # Stage slots are based on the complete cast, not only this scene's speakers.
         # A recurring character therefore keeps the same screen position and scale
         # when the story moves to a new scene or another character joins the dialogue.
-        cast_order = list(cast)
         size = min(height * (0.46 if portrait else 0.55),
-                   width / ((len(cast_order) + 1) * 0.5))
+                   width / ((len(stage_order) + 1) * 0.5))
         floor = height * (0.80 if portrait else 0.84)
         actors = {}
         for name in people:
-            slot = cast_order.index(name)
-            x = width * (slot + 1) / (len(cast_order) + 1)
+            slot = stage_order.index(name)
+            x = width * (slot + 1) / (len(stage_order) + 1)
             actors[name] = {"type": "person", "name": name, "character_id": name,
                             "preset": cast[name], "x": x, "y": floor, "size": size,
                             "facing": 1 if x <= width / 2 else -1, "speaking": [], "actions": []}
