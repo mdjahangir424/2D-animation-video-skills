@@ -52,6 +52,8 @@ original music automatically. `~ calm`, `~ happy`, `~ sad` or `~ none` picks a s
 otherwise it follows the expressions. In scene JSON use `mood` and `sounds`. A top-level `music`
 file replaces the built-in music.
 
+The finished mix is brought to about -14 LUFS (raised by at most 12 dB) with peaks limited.
+
 ## Workflow
 1. Confirm topic, duration, aspect ratio (1280x720 or 720x1280), language and narration.
 2. Storyboard scenes of 3-8 seconds: one setting, one or two characters, one idea each.
