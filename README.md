@@ -25,7 +25,7 @@ python story.py examples/story.txt story.mp4
 - 6 character presets, 10 arm poses, 6 expressions, timed actions, walking and blinking
 - 7 animated environments and 11 props
 - Speech bubbles, word-highlight captions, typewriter titles, bundled Bangla font
-- Camera moves; fade, crossfade, slide, wipe and iris transitions
+- Story-driven wide, medium and emotional close-up shot selection; camera moves and scene transitions (fade, crossfade, slide, wipe, iris)
 - Narration plus looping background music with ducking
 - Audio-energy and phoneme-timed lip-sync
 - Contact-sheet preview before rendering

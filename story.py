@@ -146,6 +146,35 @@ def scene_sounds(env, time, weather, duration, written=()):
     return sounds
 
 
+def _story_shot(beat):
+    """Choose cinematic framing from the beat while respecting explicit directions."""
+    speaker = beat.get("speaker")
+    if not speaker:
+        return "wide"
+    mods = set(beat.get("mods", ()))
+    explicit = next((name for name in ("closeup", "medium") if name in mods), None)
+    if explicit:
+        return explicit
+    # Emotional turns deserve a closer frame; ordinary dialogue stays readable
+    # in a medium shot. Narration returns to a wide environmental composition.
+    if mods.intersection({"sad", "angry", "surprised"}):
+        return "closeup"
+    return "medium"
+
+
+def _append_shot(shots, at, shot, target=None):
+    """Add a shot only when framing or subject changes, avoiding redundant cuts."""
+    previous = shots[-1] if shots else None
+    if previous and previous.get("shot") == shot and previous.get("target") == target:
+        return
+    item = {"at": round(float(at), 3), "shot": shot}
+    if target and shot != "wide":
+        item["target"] = target
+    if shot == "closeup":
+        item["push"] = 0.06
+    shots.append(item)
+
+
 def build(text, portrait=False, base=None, workdir=None):
     """Compile a script to a renderer config. Voice files are read relative to `base`."""
     cast, parsed = parse(text)
@@ -187,9 +216,9 @@ def build(text, portrait=False, base=None, workdir=None):
                 voices.append((offset + t, path))
             start, end = round(t, 3), round(t + seconds, 3)
             speaker, mods = beat["speaker"], beat["mods"]
-            shot = next((m for m in mods if m in ("closeup", "medium")), None)
-            if shot and speaker:
-                shots += [{"at": start, "shot": shot, "target": speaker}, {"at": end, "shot": "wide"}]
+            explicit_shot = next((m for m in mods if m in ("closeup", "medium")), None)
+            shot = _story_shot(beat)
+            _append_shot(shots, start, shot, speaker if shot != "wide" else None)
             if speaker:
                 actor = actors[speaker]
                 actor["speaking"].append([start, end])
@@ -208,7 +237,7 @@ def build(text, portrait=False, base=None, workdir=None):
                 actor["actions"] += [action, {"at": end, "arm_pose": "swing"}]
                 if speaker not in unvoiced:
                     actor["lip_sync"] = True
-            if speaker and not shot:
+            if speaker and not (explicit_shot or shot == "closeup"):
                 bubbles.append({"type": "bubble", "text": beat["text"], "show": start, "hide": end,
                                 "x": min(max(actors[speaker]["x"], width * 0.27), width * 0.73),
                                 "y": floor - size * 1.25, "tail_x": actors[speaker]["x"],
