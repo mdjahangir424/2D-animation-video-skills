@@ -188,12 +188,19 @@ def build(text, portrait=False, base=None, workdir=None):
         people = list(dict.fromkeys(b["speaker"] for b in source["beats"] if b.get("speaker")))
         if len(people) > 4:
             raise ScriptError(f"Scene {index + 1} has {len(people)} speakers; use at most 4.")
-        size = min(height * (0.46 if portrait else 0.55), width / ((len(people) + 1) * 0.5))  # leave a gap between neighbours
+        # Stage slots are based on the complete cast, not only this scene's speakers.
+        # A recurring character therefore keeps the same screen position and scale
+        # when the story moves to a new scene or another character joins the dialogue.
+        cast_order = list(cast)
+        size = min(height * (0.46 if portrait else 0.55),
+                   width / ((len(cast_order) + 1) * 0.5))
         floor = height * (0.80 if portrait else 0.84)
         actors = {}
-        for i, name in enumerate(people):
-            x = width * (i + 1) / (len(people) + 1)
-            actors[name] = {"type": "person", "name": name, "preset": cast[name], "x": x, "y": floor, "size": size,
+        for name in people:
+            slot = cast_order.index(name)
+            x = width * (slot + 1) / (len(cast_order) + 1)
+            actors[name] = {"type": "person", "name": name, "character_id": name,
+                            "preset": cast[name], "x": x, "y": floor, "size": size,
                             "facing": 1 if x <= width / 2 else -1, "speaking": [], "actions": []}
         objects = list(actors.values())
         for i, animal in enumerate(source["animals"]):
