@@ -18,7 +18,7 @@ from weather import draw_weather, grade, time_tint, darkness, WEATHER, TIMES
 BUNDLED_FONT = ROOT / "assets" / "fonts" / "NotoSansBengali.ttf"
 OBJECT_TYPES = {"circle", "rect", "text", "person", "image", "prop", "bubble", "animal"}
 # visible height and head-to-centre offset, both in units of character size
-SHOTS = {"wide": None, "medium": (1.05, 0.62), "closeup": (0.82, 0.74)}
+SHOTS = {"wide": None, "medium": (1.05, 0.62), "closeup": (0.82, 0.74), "two_shot": (1.18, 0.62), "over_shoulder": (1.12, 0.62)}
 TWO_SCENE_TRANSITIONS = {"crossfade", "slide", "wipe", "iris"}
 
 def bengali_text_shaping_available():
@@ -392,6 +392,11 @@ def validate(cfg):
                 raise ValueError(f"Scene {i+1}: unknown shot {shot['shot']!r}; choose from {', '.join(SHOTS)}")
             if "target" in shot and shot["target"] not in names:
                 raise ValueError(f"Scene {i+1}: shot target {shot['target']!r} is not a named person")
+            if "target2" in shot and shot["target2"] not in names:
+                raise ValueError(f"Scene {i+1}: second shot target {shot['target2']!r} is not a named person")
+            if shot.get("shot") in ("two_shot", "over_shoulder") and (
+                    not shot.get("target") or not shot.get("target2") or shot["target"] == shot["target2"]):
+                raise ValueError(f"Scene {i+1}: {shot['shot']} requires two distinct named targets")
         if sc.get("mood","none") not in ("none",*sfx.MOODS):
             raise ValueError(f"Scene {i+1}: unknown mood {sc['mood']!r}")
         for sound in sc.get("sounds",[]):
@@ -434,10 +439,19 @@ def shot_view(sc, size, t, scroll=0.0):
     zoom=max(1.0,min(4.0,h/(tall*framing[0]),w/(tall*0.6)))
     cx=float(person["x"])-scroll
     cy=float(person["y"])-tall*(framing[1]-SIT_DROP*acting_at(person,t)["sit"])
+    if active.get("shot") in ("two_shot", "over_shoulder"):
+        second=next((o for o in people if o.get("name")==active.get("target2")),None)
+        if second is not None:
+            second=value_at(second,t,float(sc["duration"]))
+            x2=float(second["x"])-scroll
+            cx=(cx+x2)/2
+            span=abs(x2-(float(person["x"])-scroll))+tall*0.72
+            zoom=min(zoom,max(1.0,w/max(span,1.0)))
+            cy=(cy+(float(second["y"])-float(second.get("size",tall))*0.62))/2
     left=min(max(cx-w/zoom/2,0),w-w/zoom)
     top=min(max(cy-h/zoom/2,0),h-h/zoom)
     push=float(active.get("push",0))
-    if push:  # creep in while the shot is held
+    if push:
         zoom=min(4.0,zoom*(1+push*ease((t-float(active.get("at",0)))/3.0)))
         left=min(max(cx-w/zoom/2,0),w-w/zoom)
         top=min(max(cy-h/zoom/2,0),h-h/zoom)

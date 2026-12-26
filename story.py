@@ -107,7 +107,7 @@ def parse(text):
             else:
                 words = line
             for mod in mods:
-                if not (mod in EXPRESSIONS or mod in POSES or mod in ("closeup", "medium", "jump", "sit", "stand")
+                if not (mod in EXPRESSIONS or mod in POSES or mod in ("closeup", "medium", "two_shot", "over_shoulder", "jump", "sit", "stand")
                         or (mod.startswith("hold ") and mod[5:] in HOLDABLE)):
                     fail(number, f"unknown direction '{mod}'")
             scene()["beats"].append({"speaker": speaker, "text": words, "mods": mods, "voice": voice, "line": number})
@@ -152,7 +152,7 @@ def _story_shot(beat):
     if not speaker:
         return "wide"
     mods = set(beat.get("mods", ()))
-    explicit = next((name for name in ("closeup", "medium") if name in mods), None)
+    explicit = next((name for name in ("closeup", "medium", "two_shot", "over_shoulder") if name in mods), None)
     if explicit:
         return explicit
     # Emotional turns deserve a closer frame; ordinary dialogue stays readable
@@ -162,14 +162,16 @@ def _story_shot(beat):
     return "medium"
 
 
-def _append_shot(shots, at, shot, target=None):
+def _append_shot(shots, at, shot, target=None, target2=None):
     """Add a shot only when framing or subject changes, avoiding redundant cuts."""
     previous = shots[-1] if shots else None
-    if previous and previous.get("shot") == shot and previous.get("target") == target:
+    if previous and previous.get("shot") == shot and previous.get("target") == target and previous.get("target2") == target2:
         return
     item = {"at": round(float(at), 3), "shot": shot}
     if target and shot != "wide":
         item["target"] = target
+    if target2:
+        item["target2"] = target2
     if shot == "closeup":
         item["push"] = 0.06
     shots.append(item)
@@ -216,9 +218,15 @@ def build(text, portrait=False, base=None, workdir=None):
                 voices.append((offset + t, path))
             start, end = round(t, 3), round(t + seconds, 3)
             speaker, mods = beat["speaker"], beat["mods"]
-            explicit_shot = next((m for m in mods if m in ("closeup", "medium")), None)
+            explicit_shot = next((m for m in mods if m in ("closeup", "medium", "two_shot", "over_shoulder")), None)
             shot = _story_shot(beat)
-            _append_shot(shots, start, shot, speaker if shot != "wide" else None)
+            target2 = None
+            if shot in ("two_shot", "over_shoulder"):
+                others = [name for name in people if name != speaker]
+                if not others:
+                    raise ScriptError(f"Line {beat['line']}: {shot} requires at least two characters in the scene.")
+                target2 = others[0]
+            _append_shot(shots, start, shot, speaker if shot != "wide" else None, target2)
             if speaker:
                 actor = actors[speaker]
                 actor["speaking"].append([start, end])
@@ -237,7 +245,7 @@ def build(text, portrait=False, base=None, workdir=None):
                 actor["actions"] += [action, {"at": end, "arm_pose": "swing"}]
                 if speaker not in unvoiced:
                     actor["lip_sync"] = True
-            if speaker and not (explicit_shot or shot == "closeup"):
+            if speaker and not (explicit_shot or shot in ("closeup", "over_shoulder")):
                 bubbles.append({"type": "bubble", "text": beat["text"], "show": start, "hide": end,
                                 "x": min(max(actors[speaker]["x"], width * 0.27), width * 0.73),
                                 "y": floor - size * 1.25, "tail_x": actors[speaker]["x"],
