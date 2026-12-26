@@ -139,3 +139,34 @@ def test_two_shot_and_over_shoulder_require_two_characters_and_compile():
 def test_two_character_shots_reject_single_character_scene():
     with pytest.raises(story.ScriptError, match="requires at least two characters"):
         story.build("রাহিম = boy\nরাহিম (two_shot): চলি।")
+
+
+
+def test_recurring_characters_keep_identity_position_and_scale_across_scenes():
+    script = (
+        "রাহিম = boy\nমা = woman\nদাদু = elder\n"
+        "@ village | morning\nরাহিম: মা, চলি।\nমা: সাবধানে যাস।\n"
+        "@ river | sunset\nদাদু: মা, কোথায় রাহিম?\nমা: নদীর ঘাটে।\n"
+    )
+    scenes = story.build(script)["scenes"]
+    first = {o["name"]: o for o in scenes[0]["objects"] if o["type"] == "person"}
+    second = {o["name"]: o for o in scenes[1]["objects"] if o["type"] == "person"}
+    mother_a, mother_b = first["মা"], second["মা"]
+    assert mother_a["character_id"] == mother_b["character_id"] == "মা"
+    assert mother_a["preset"] == mother_b["preset"] == "woman"
+    assert (mother_a["x"], mother_a["y"], mother_a["size"]) == (
+        mother_b["x"], mother_b["y"], mother_b["size"]
+    )
+
+
+def test_recurring_character_stage_slot_does_not_depend_on_speaker_order():
+    script = (
+        "রাহিম = boy\nমা = woman\n@ village\nমা: এসো।\nরাহিম: আসছি।\n"
+        "@ field\nরাহিম: চল মা।\nমা: যাচ্ছি।\n"
+    )
+    scenes = story.build(script)["scenes"]
+    positions = []
+    for scene in scenes:
+        actor = next(o for o in scene["objects"] if o.get("type") == "person" and o["name"] == "মা")
+        positions.append((actor["x"], actor["size"], actor["character_id"]))
+    assert positions[0] == positions[1]
