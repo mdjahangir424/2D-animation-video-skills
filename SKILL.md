@@ -27,6 +27,16 @@ add `--portrait`, `--music file`, or output `.json` to fine-tune by hand. Line t
 recording is estimated from word count, and the video then has no speech audio.
 At most 4 speakers per scene.
 
+### Automatic story-driven camera shots
+Script rendering now selects framing from the story beats automatically:
+- Narration uses a wide shot to establish or re-establish the environment.
+- Ordinary dialogue uses a medium shot focused on the speaking character.
+- `sad`, `angry`, and `surprised` dialogue directions trigger a close-up with a subtle push-in.
+- Repeated lines by the same character keep the current framing; the compiler avoids redundant cuts.
+- Explicit `(medium)` or `(closeup)` directions override the automatic choice for that line.
+
+This automatic shot selection applies to scripts. Hand-authored JSON can continue to define its own `shots` timeline.
+
 ## Sound
 
 Script videos get the natural sound of each place (birds, water, crickets, rain, wind) and soft
