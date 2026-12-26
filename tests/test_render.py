@@ -212,3 +212,23 @@ def test_load_font_returns_a_pillow_font():
     from PIL import ImageFont
     font = render.load_font(None, 24)
     assert callable(getattr(font, "getbbox", None))
+
+
+def test_two_character_shots_validate_named_targets():
+    cfg = {"scenes": [{"duration": 2, "objects": [
+        {"type": "person", "name": "a"}, {"type": "person", "name": "b"}],
+        "shots": [{"at": 0, "shot": "two_shot", "target": "a", "target2": "b"}]}]}
+    assert render.validate(cfg)[0] == 1280
+    cfg["scenes"][0]["shots"][0]["target2"] = "missing"
+    with pytest.raises(ValueError, match="second shot target"):
+        render.validate(cfg)
+
+
+def test_two_shot_view_includes_both_characters():
+    scene = {"duration": 2, "objects": [
+        {"type": "person", "name": "a", "x": 250, "y": 600, "size": 300},
+        {"type": "person", "name": "b", "x": 950, "y": 600, "size": 300}],
+        "shots": [{"at": 0, "shot": "two_shot", "target": "a", "target2": "b"}]}
+    view = render.shot_view(scene, (1280, 720), 0)
+    assert view is not None
+    assert view[2] < 1.5
