@@ -128,8 +128,8 @@ def test_night_is_a_time_when_a_place_is_named():
 
 
 def test_two_shot_and_over_shoulder_require_two_characters_and_compile():
-    script = ("রাহিম = boy\\nমা = woman\\n@ village\\n"
-              "রাহিম (two_shot): চল মা।\\nমা (over_shoulder): আগে তুই যা।\\n")
+    script = ("রাহিম = boy\nমা = woman\n@ village\n"
+              "রাহিম (two_shot): চল মা।\nমা (over_shoulder): আগে তুই যা।\n")
     shots = story.build(script)["scenes"][0]["shots"]
     assert [(s["shot"], s["target"], s["target2"]) for s in shots] == [
         ("two_shot", "রাহিম", "মা"), ("over_shoulder", "মা", "রাহিম")
@@ -138,4 +138,4 @@ def test_two_shot_and_over_shoulder_require_two_characters_and_compile():
 
 def test_two_character_shots_reject_single_character_scene():
     with pytest.raises(story.ScriptError, match="requires at least two characters"):
-        story.build("রাহিম = boy\\nরাহিম (two_shot): চলি।")
+        story.build("রাহিম = boy\nরাহিম (two_shot): চলি।")
