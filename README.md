@@ -24,7 +24,7 @@ python story.py examples/story.txt story.mp4
 - 16:9 and 9:16 MP4 output, anti-aliased characters
 - 6 character presets, 10 arm poses, 6 expressions, timed actions, walking and blinking
 - 7 animated environments and 11 props
-- Speech bubbles, word-highlight captions, typewriter titles, bundled Bangla font
+- Word-highlight captions, speech bubbles for hand-written JSON, typewriter titles, bundled Bangla font
 - Story-driven wide, medium and emotional close-up shot selection; two-character and over-shoulder compositions; camera moves and scene transitions (fade, crossfade, slide, wipe, iris)
 - Narration plus looping background music with ducking
 - Audio-energy and phoneme-timed lip-sync

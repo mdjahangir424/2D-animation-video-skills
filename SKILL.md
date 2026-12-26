@@ -17,7 +17,7 @@ For dialogue stories write a script instead of JSON (see `examples/story.txt`):
 + goat                       animal
 * cow                        sound effect at this point
 সকালে রাহিম মাঠে গেল।          narration, shown as a caption
-রাহিম (happy, wave): মা!       speech bubble; directions: expression, arm pose,
+রাহিম (happy, wave): মা!       spoken caption; directions: expression, arm pose,
                              closeup, medium, jump, sit, stand, hold book
 মা: এসো। {voice/ma.wav}        optional recording for the line
 ```

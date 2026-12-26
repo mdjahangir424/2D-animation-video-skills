@@ -4,6 +4,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from PIL import ImageChops
 
 import render
 import sfx
@@ -13,11 +14,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = "রাহিম = boy\nমা = woman\n@ village | morning\nমা (wave): কোথায় যাচ্ছ?\nরাহিম (happy, closeup): মাঠে!\nবিকেল হলো।\n"
 
 
-def test_dialogue_becomes_bubbles_captions_and_shots():
+def test_dialogue_becomes_captions_and_shots():
     scene = story.build(SCRIPT)["scenes"][0]
-    bubbles = [o for o in scene["objects"] if o["type"] == "bubble"]
-    assert [b["text"] for b in bubbles] == ["কোথায় যাচ্ছ?"]
-    assert [c["text"] for c in scene["captions"]] == ["মাঠে!", "বিকেল হলো।"]
+    assert not [o for o in scene["objects"] if o["type"] == "bubble"]
+    assert [c["text"] for c in scene["captions"]] == ["কোথায় যাচ্ছ?", "মাঠে!", "বিকেল হলো।"]
     assert [(shot["shot"], shot.get("target")) for shot in scene["shots"]] == [
         ("medium", "মা"), ("closeup", "রাহিম"), ("wide", None)
     ]
@@ -170,3 +170,21 @@ def test_recurring_character_stage_slot_does_not_depend_on_speaker_order():
         actor = next(o for o in scene["objects"] if o.get("type") == "person" and o["name"] == "মা")
         positions.append((actor["x"], actor["size"], actor["character_id"]))
     assert positions[0] == positions[1]
+
+
+@pytest.mark.parametrize("portrait", [False, True])
+def test_every_spoken_line_is_visible_on_screen(portrait):
+    script = (ROOT / "examples" / "story.txt").read_text(encoding="utf-8")
+    cfg = story.build(script, portrait=portrait)
+    written = [beat["text"] for scene in story.parse(script)[1] for beat in scene["beats"] if "text" in beat]
+    assert [c["text"] for scene in cfg["scenes"] for c in scene["captions"]] == written
+    size = (cfg["width"], cfg["height"])
+    for scene in cfg["scenes"]:
+        for caption in scene["captions"]:
+            middle = (caption["start"] + caption["end"]) / 2
+            shown = render.render_frame(cfg, scene, size, middle).convert("RGB")
+            hidden = render.render_frame(cfg, dict(scene, captions=[]), size, middle).convert("RGB")
+            box = ImageChops.difference(shown, hidden).getbbox()
+            assert box, caption["text"]
+            left, top, right, bottom = box
+            assert 0 < left < right < size[0] and 0 < top < bottom < size[1], caption["text"]

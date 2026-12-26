@@ -7,7 +7,7 @@
     * cow                            sound effect here
     ~ sad                            music: calm, happy, sad or none
     সকালে রাহিম মাঠে গেল।              narration (caption)
-    রাহিম (happy, wave): মা, আসছি!      dialogue (speech bubble)
+    রাহিম (happy, wave): মা, আসছি!      dialogue (caption)
     মা: এসো। {voice/ma1.wav}           optional recorded voice for a line
 """
 from __future__ import annotations
@@ -213,7 +213,7 @@ def build(text, portrait=False, base=None, workdir=None):
             x = width * (side if i % 2 == 0 else 1 - side)
             objects.append({"type": "animal", "name": animal, "x": x, "y": height * 0.93,
                             "size": min(width, height) * 0.24, "facing": 1 if x < width / 2 else -1})
-        captions, bubbles, shots, sounds = [], [], [], []
+        captions, shots, sounds = [], [], []
         t = LEAD
         for beat in source["beats"]:
             if "sound" in beat:
@@ -230,7 +230,6 @@ def build(text, portrait=False, base=None, workdir=None):
                 voices.append((offset + t, path))
             start, end = round(t, 3), round(t + seconds, 3)
             speaker, mods = beat["speaker"], beat["mods"]
-            explicit_shot = next((m for m in mods if m in ("closeup", "medium", "two_shot", "over_shoulder")), None)
             shot = _story_shot(beat)
             target2 = None
             if shot in ("two_shot", "over_shoulder"):
@@ -257,14 +256,9 @@ def build(text, portrait=False, base=None, workdir=None):
                 actor["actions"] += [action, {"at": end, "arm_pose": "swing"}]
                 if speaker not in unvoiced:
                     actor["lip_sync"] = True
-            if speaker and not (explicit_shot or shot in ("closeup", "over_shoulder")):
-                bubbles.append({"type": "bubble", "text": beat["text"], "show": start, "hide": end,
-                                "x": min(max(actors[speaker]["x"], width * 0.27), width * 0.73),
-                                "y": floor - size * 1.25, "tail_x": actors[speaker]["x"],
-                                "tail_y": floor - size * 1.08, "max_width": width * 0.45,
-                                "size": int(min(width, height) * 0.042)})
-            else:  # narration, and close shots where a bubble would leave the frame
-                captions.append({"start": start, "end": end, "text": beat["text"]})
+            # Spoken lines are captions: every speaker is framed close, where a bubble
+            # above the head would leave the picture.
+            captions.append({"start": start, "end": end, "text": beat["text"]})
             t += seconds + GAP
         duration = math.ceil((t - GAP + TAIL) * FPS) / FPS
         sounds += scene_sounds(source["env"], source["time"], source["weather"], duration,
@@ -275,7 +269,7 @@ def build(text, portrait=False, base=None, workdir=None):
             mood = "sad" if "sad" in felt else "happy" if "happy" in felt else "calm"
         scene = {"duration": duration, "mood": mood, "environment": source["env"], "time": source["time"],
                  "transition": {"type": "fade" if index == 0 else "crossfade", "duration": 0.4},
-                 "objects": objects + bubbles, "captions": captions, "shots": shots, "sounds": sounds}
+                 "objects": objects, "captions": captions, "shots": shots, "sounds": sounds}
         if source["weather"]:
             scene["weather"] = source["weather"]
         scenes.append(scene)
