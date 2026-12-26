@@ -18,10 +18,42 @@ def test_dialogue_becomes_bubbles_captions_and_shots():
     bubbles = [o for o in scene["objects"] if o["type"] == "bubble"]
     assert [b["text"] for b in bubbles] == ["কোথায় যাচ্ছ?"]
     assert [c["text"] for c in scene["captions"]] == ["মাঠে!", "বিকেল হলো।"]
-    assert scene["shots"][0]["target"] == "রাহিম"
+    assert [(shot["shot"], shot.get("target")) for shot in scene["shots"]] == [
+        ("medium", "মা"), ("closeup", "রাহিম"), ("wide", None)
+    ]
     mother, son = [o for o in scene["objects"] if o["type"] == "person"]
     assert mother["speaking"][0][1] < son["speaking"][0][0]
     assert mother["facing"] == 1 and son["facing"] == -1
+
+
+def test_story_driven_shots_follow_narration_dialogue_and_emotion():
+    script = (
+        "রাহিম = boy\\nমা = woman\\n@ village | morning\\n"
+        "বর্ণনা: গ্রামের সকাল হলো।\\n"
+        "রাহিম: মা, আমি মাঠে যাচ্ছি।\\n"
+        "রাহিম: গরুগুলো দেখে আসি।\\n"
+        "মা (sad): সাবধানে যাস বাবা।\\n"
+        "মা: সন্ধ্যার আগে ফিরিস।\\n"
+        "বর্ণনা: রাহিম মাঠের পথে হাঁটল।\\n"
+    )
+    shots = story.build(script)["scenes"][0]["shots"]
+    assert [(shot["shot"], shot.get("target")) for shot in shots] == [
+        ("wide", None),
+        ("medium", "রাহিম"),
+        ("closeup", "মা"),
+        ("medium", "মা"),
+        ("wide", None),
+    ]
+    assert shots[2]["push"] == 0.06
+    assert [shot["at"] for shot in shots] == sorted(shot["at"] for shot in shots)
+
+
+def test_story_shots_avoid_redundant_cuts_for_same_speaker():
+    script = "ক = boy\\nক: এক।\\nক: দুই।\\nক: তিন।\\n"
+    shots = story.build(script)["scenes"][0]["shots"]
+    assert len(shots) == 1
+    assert shots[0]["shot"] == "medium"
+    assert shots[0]["target"] == "ক"
 
 
 @pytest.mark.parametrize("script, message", [
