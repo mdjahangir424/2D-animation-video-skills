@@ -23,6 +23,7 @@ from pathlib import Path
 
 import render
 import sfx
+import tts
 from animals import NAMES as ANIMALS
 from characters import EXPRESSIONS, HOLDABLE, POSES, PRESETS
 from environments import NAMES as ENVIRONMENTS, OUTDOOR
@@ -177,9 +178,20 @@ def _append_shot(shots, at, shot, target=None, target2=None):
     shots.append(item)
 
 
-def build(text, portrait=False, base=None, workdir=None):
-    """Compile a script to a renderer config. Voice files are read relative to `base`."""
+def build(text, portrait=False, base=None, workdir=None, speak=None):
+    """Compile a script to a renderer config. Voice files are read relative to `base`.
+
+    `speak(text, preset, path)` creates a voice file for every line that has no recording.
+    """
     cast, parsed = parse(text)
+    made = set()
+    if speak:
+        folder = Path(tempfile.mkdtemp(prefix="voices_"))
+        for beat in (b for s in parsed for b in s["beats"] if "text" in b and not b["voice"]):
+            path = folder / f"line{len(made)}.mp3"
+            speak(beat["text"], cast.get(beat["speaker"]), path)
+            beat["voice"] = str(path)
+            made.add(str(path))
     width, height = (720, 1280) if portrait else (1280, 720)
     voices, scenes, offset = [], [], 0.0
     # Recorded lip-sync only works for a character whose every line has a recording.
@@ -223,9 +235,9 @@ def build(text, portrait=False, base=None, workdir=None):
                 continue
             seconds = max(1.8, 0.42 * len(beat["text"].split()) + 0.9)
             if beat["voice"]:
-                if base is None:
+                if base is None and beat["voice"] not in made:
                     raise ScriptError(f"Line {beat['line']}: voice files are not available here.")
-                path = Path(base) / beat["voice"]
+                path = Path(base or ".") / beat["voice"]
                 if not path.is_file():
                     raise ScriptError(f"Line {beat['line']}: voice file not found: {path}")
                 seconds = _length(path)
@@ -298,13 +310,16 @@ def main(argv=None):
     parser.add_argument("output", help="video.mp4, scene.json, or sheet.png for a preview")
     parser.add_argument("--portrait", action="store_true", help="9:16 instead of 16:9")
     parser.add_argument("--music", help="background music file")
+    parser.add_argument("--voice", action="store_true",
+                        help="speak unrecorded lines with online Bangla voices (sends the text to Microsoft)")
     args = parser.parse_args(argv)
     script, output = Path(args.script), Path(args.output)
     with tempfile.TemporaryDirectory(prefix="story_") as work:
         work = Path(work)
         keep = output.suffix == ".json"
         cfg = build(script.read_text(encoding="utf-8-sig"), args.portrait, script.resolve().parent,
-                    output.resolve().parent if keep else work)
+                    output.resolve().parent if keep else work,
+                    tts.synthesize if args.voice else None)
         if args.music:
             cfg["music"] = str(Path(args.music).resolve())
         config = output if keep else work / "scene.json"

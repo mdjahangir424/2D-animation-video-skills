@@ -72,3 +72,10 @@ python scripts/render_duration_e2e.py --duration 300
 ```
 
 These checks build multi-scene 640x360, 4-fps story projects, generate a synthetic audio test tone, create a contact-sheet preview, render the complete MP4, verify exact frame count and approximate duration, require audio/video streams, and run the full FFmpeg decode audit. The audio is a test signal, **not Bengali narration or a human voice**. CI uploads the MP4, preview and JSON report as artifacts. This automated render test does not replace visual review or a real Windows installation test.
+
+## Spoken Bangla (optional)
+```bash
+python -m pip install -r requirements-voice.txt
+python story.py examples/story.txt story.mp4 --voice
+```
+Uses edge-tts, an unofficial client for Microsoft online voices: internet is required and each line is sent to Microsoft.
