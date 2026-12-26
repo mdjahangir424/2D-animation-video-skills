@@ -28,6 +28,7 @@ python story.py examples/story.txt story.mp4
 - Story-driven wide, medium and emotional close-up shot selection; two-character and over-shoulder compositions; camera moves and scene transitions (fade, crossfade, slide, wipe, iris)
 - Narration plus looping background music with ducking
 - Audio-energy and phoneme-timed lip-sync
+- Character identity, scale and stage-position continuity across script scenes; deterministic environment layouts
 - Contact-sheet preview before rendering
 
 ## Bangla speech-to-lip-sync workflow
