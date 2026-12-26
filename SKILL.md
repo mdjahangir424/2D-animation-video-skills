@@ -145,3 +145,15 @@ python media_qa.py output.mp4 --require-audio
 ```
 
 The report verifies stream presence and dimensions, checks the audio/video start-time offset (default maximum 0.25 seconds), reports duration mismatch, and decodes the complete file through FFmpeg to detect corrupt frames or packets. Omit `--require-audio` for intentionally silent output. Automated checks cannot judge story quality, character appearance, visual continuity, or whether lip movements look correct; watch the output as a separate review step.
+
+
+## 1-minute and 5-minute end-to-end render tests
+
+Run the deterministic full-pipeline render checks (requires FFmpeg):
+
+```bash
+python scripts/render_duration_e2e.py --duration 60
+python scripts/render_duration_e2e.py --duration 300
+```
+
+These checks build multi-scene 640x360, 4-fps story projects, generate a synthetic audio test tone, create a contact-sheet preview, render the complete MP4, verify exact frame count and approximate duration, require audio/video streams, and run the full FFmpeg decode audit. The audio is a test signal, **not Bengali narration or a human voice**. CI uploads the MP4, preview and JSON report as artifacts. This automated render test does not replace visual review or a real Windows installation test.

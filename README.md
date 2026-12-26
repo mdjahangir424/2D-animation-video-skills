@@ -60,3 +60,15 @@ python media_qa.py output.mp4 --require-audio
 ```
 
 The JSON report checks that the file contains a valid video stream, verifies audio presence when requested, measures audio/video start-time offset, reports duration differences, and asks FFmpeg to decode the complete file. Silent videos are accepted by default with a warning. A successful automated audit does not replace watching the finished video for visual quality.
+
+
+## 1-minute and 5-minute end-to-end render tests
+
+Run the deterministic full-pipeline render checks (requires FFmpeg):
+
+```bash
+python scripts/render_duration_e2e.py --duration 60
+python scripts/render_duration_e2e.py --duration 300
+```
+
+These checks build multi-scene 640x360, 4-fps story projects, generate a synthetic audio test tone, create a contact-sheet preview, render the complete MP4, verify exact frame count and approximate duration, require audio/video streams, and run the full FFmpeg decode audit. The audio is a test signal, **not Bengali narration or a human voice**. CI uploads the MP4, preview and JSON report as artifacts. This automated render test does not replace visual review or a real Windows installation test.
