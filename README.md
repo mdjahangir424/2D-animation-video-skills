@@ -50,3 +50,13 @@ Install `requirements-speech.txt` to time scenes and captions from the narration
 
 ## Preview, editor and speed
 The app first shows a still of every scene. Change background, time, weather, camera or the text, then render. Frames are drawn on several CPU cores; set `RENDER_WORKERS=1` to turn that off.
+
+## Rendered video quality audit
+
+After rendering, run a structural and playback-decode check:
+
+```bash
+python media_qa.py output.mp4 --require-audio
+```
+
+The JSON report checks that the file contains a valid video stream, verifies audio presence when requested, measures audio/video start-time offset, reports duration differences, and asks FFmpeg to decode the complete file. Silent videos are accepted by default with a warning. A successful automated audit does not replace watching the finished video for visual quality.
