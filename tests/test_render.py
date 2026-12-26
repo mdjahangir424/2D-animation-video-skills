@@ -232,3 +232,14 @@ def test_two_shot_view_includes_both_characters():
     view = render.shot_view(scene, (1280, 720), 0)
     assert view is not None
     assert view[2] < 1.5
+
+
+
+def test_environment_background_is_deterministic_for_same_place_and_time():
+    from PIL import Image
+    from environments import draw_environment
+    first = Image.new("RGBA", (320, 180), (0, 0, 0, 255))
+    second = Image.new("RGBA", (320, 180), (0, 0, 0, 255))
+    draw_environment(first, "village", 1.25)
+    draw_environment(second, "village", 1.25)
+    assert first.tobytes() == second.tobytes()
