@@ -245,7 +245,7 @@ def build(text, portrait=False, base=None, workdir=None):
                 actor["actions"] += [action, {"at": end, "arm_pose": "swing"}]
                 if speaker not in unvoiced:
                     actor["lip_sync"] = True
-            if speaker and not (explicit_shot or shot in ("closeup", "over_shoulder"))
+            if speaker and not (explicit_shot or shot in ("closeup", "over_shoulder")):
                 bubbles.append({"type": "bubble", "text": beat["text"], "show": start, "hide": end,
                                 "x": min(max(actors[speaker]["x"], width * 0.27), width * 0.73),
                                 "y": floor - size * 1.25, "tail_x": actors[speaker]["x"],
