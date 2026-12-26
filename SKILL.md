@@ -33,7 +33,8 @@ Script rendering now selects framing from the story beats automatically:
 - Ordinary dialogue uses a medium shot focused on the speaking character.
 - `sad`, `angry`, and `surprised` dialogue directions trigger a close-up with a subtle push-in.
 - Repeated lines by the same character keep the current framing; the compiler avoids redundant cuts.
-- Explicit `(medium)` or `(closeup)` directions override the automatic choice for that line.
+- Explicit `(medium)`, `(closeup)`, `(two_shot)` or `(over_shoulder)` directions override the automatic choice for that line.
+- `two_shot` frames two named characters together; `over_shoulder` uses a tighter two-character conversational composition. Both require at least two characters. Current flat character artwork does not draw true back-facing/three-quarter shoulder silhouettes, so this is a framing treatment rather than a physically accurate over-the-shoulder perspective.
 
 This automatic shot selection applies to scripts. Hand-authored JSON can continue to define its own `shots` timeline.
 
@@ -72,7 +73,7 @@ A Bangla font is bundled, so `font` is normally unnecessary.
 - `sounds`: `[{"at":1.5,"name":"thunder","volume":0.7}]`; synthesised: `rain`, `thunder`, `wind`,
   `birds`, `footsteps`, `pop`, `whoosh`, `applause`, `water`, `cow`, `dog`, `cat`, `goat`, `duck`
 - `shots`: `[{"at":0,"shot":"wide"},{"at":2,"shot":"closeup","target":"mitu"}]` cuts between
-  `wide`, `medium` and `closeup` (add `"push":0.1` to creep in); `camera` applies only during wide shots
+  `wide`, `medium`, `closeup`, `two_shot` and `over_shoulder` (the last two require distinct `target` and `target2` character names; add `"push":0.1` for a smooth creep-in); `camera` applies only during wide shots
 - `captions`: `[{"start":0.3,"end":2.5,"text":"..."}]`; word highlight is spread evenly over
   the interval, so it is approximate
 
