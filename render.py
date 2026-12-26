@@ -263,7 +263,7 @@ def draw_bubble(d, o, age, font_path, frame_size):
         d.multiline_text((x, y), text, font=font, fill=o.get("text_color", "#1F2430"),
                          anchor="mm", align="center", spacing=8)
 
-def draw_captions(frame, captions, t, font_path):
+def draw_captions(frame, captions, t, font_path, at_top=False):
     """Subtitle bar; the word being spoken is highlighted."""
     cap = next((c for c in captions if float(c["start"]) <= t < float(c["end"])), None)
     if not cap:
@@ -278,7 +278,7 @@ def draw_captions(frame, captions, t, font_path):
     progress = (t - float(cap["start"])) / max(1e-6, float(cap["end"]) - float(cap["start"]))
     active = min(total - 1, int(progress * total))
     step = size * 1.5
-    top = h * (0.90 if h < w else 0.86) - step * len(lines) / 2
+    top = h * 0.05 if at_top else h * (0.90 if h < w else 0.86) - step * len(lines) / 2
     space = d.textlength(" ", font=font)
     widths = [sum(d.textlength(word, font=font) for word in line) + space * (len(line) - 1) for line in lines]
     half = max(widths) / 2 + size * 0.6
@@ -293,6 +293,39 @@ def draw_captions(frame, captions, t, font_path):
             x += d.textlength(word, font=font) + space
             index += 1
     frame.alpha_composite(layer)
+
+def pan_offset(sc, t):
+    """How far the camera has moved sideways at `t`, in pixels."""
+    pan=sc.get("pan") or {}
+    start=float(pan.get("start",0)); end=float(pan.get("end",sc["duration"]))
+    return float(pan.get("from",0))+(float(pan.get("to",0))-float(pan.get("from",0)))*ease((t-start)/max(end-start,1e-6))
+
+def caption_at_top(sc, size, t):
+    """True when the caption shown at `t` would cover an animal at the bottom of the frame.
+
+    Decided once for the whole line, so a walking animal cannot make the text jump.
+    """
+    cap = next((c for c in sc.get("captions", []) if float(c["start"]) <= t < float(c["end"])), None)
+    animals = [o for o in sc.get("objects", []) if o.get("type") == "animal"]
+    if not cap or not animals:
+        return False
+    w, h = size
+    duration = float(sc["duration"])
+    band = h * (0.83 if h < w else 0.80)  # top edge of a bottom caption
+    start, end = float(cap["start"]), float(cap["end"]) - 1e-3
+    for when in (start, (start + end) / 2, end):
+        scroll = pan_offset(sc, when)
+        view = shot_view(sc, size, when, scroll)
+        for animal in animals:
+            o = value_at(animal, when, duration)
+            x, y, s = float(o["x"]) - scroll, float(o["y"]), float(o.get("size", 160))
+            if view:
+                left, top, zoom = view
+                x, y, s = (x - left) * zoom, (y - top) * zoom, s * zoom
+            head = y - s * 0.8
+            if y > band and head < h and x + s * 0.65 > w * 0.15 and x - s * 0.65 < w * 0.85:
+                return True
+    return False
 
 def compose(previous, current, mode, p):
     """Blend the last frame of the previous scene into the current one."""
@@ -476,9 +509,7 @@ def render_frame(cfg, sc, size, t, level=0.0):
     """Render one finished frame (without transitions) at scene time t."""
     duration=float(sc["duration"]); font=cfg.get("font")
     frame=Image.new("RGBA",size,(0,0,0,255))
-    pan=sc.get("pan") or {}
-    start=float(pan.get("start",0)); end=float(pan.get("end",duration))
-    scroll=float(pan.get("from",0))+(float(pan.get("to",0))-float(pan.get("from",0)))*ease((t-start)/max(end-start,1e-6))
+    scroll=pan_offset(sc,t)
     tint=time_tint(sc.get("time","day"),ease(t/duration))
     env=sc.get("environment")
     if env:
@@ -534,7 +565,7 @@ def render_frame(cfg, sc, size, t, level=0.0):
         draw_object(frame,obj,t,duration,font)
     if not view:
         frame=apply_camera(frame,sc.get("camera"),t,duration)
-    draw_captions(frame,sc.get("captions",[]),t,font)  # captions ignore camera moves
+    draw_captions(frame,sc.get("captions",[]),t,font,caption_at_top(sc,size,t))  # captions ignore camera moves
     return frame
 
 def sound_events(cfg):

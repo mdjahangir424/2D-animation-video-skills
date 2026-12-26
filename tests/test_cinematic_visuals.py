@@ -1,6 +1,8 @@
 from PIL import Image
 import importlib.util
 from pathlib import Path
+import pytest
+from environments import GROUND, draw_environment
 
 spec = importlib.util.spec_from_file_location("render_cinematic", Path(__file__).parents[1] / "render.py")
 render = importlib.util.module_from_spec(spec)
@@ -24,3 +26,26 @@ def test_unknown_background_type_is_rejected():
     import pytest
     with pytest.raises(ValueError, match="Unsupported background"):
         render.draw_background(frame, {"type": "noise"})
+
+
+def _scene(animals):
+    return {"duration": 3, "objects": animals, "captions": [{"start": 0, "end": 3, "text": "গরুটা মাঠে"}]}
+
+
+def test_caption_moves_up_instead_of_covering_an_animal():
+    cow = {"type": "animal", "name": "cow", "x": 640, "y": 670, "size": 200}
+    assert render.caption_at_top(_scene([cow]), (1280, 720), 1.0)
+    assert not render.caption_at_top(_scene([]), (1280, 720), 1.0)
+    assert not render.caption_at_top(_scene([dict(cow, x=60, size=100)]), (1280, 720), 1.0)
+
+
+@pytest.mark.parametrize("name", ["river", "beach"])
+@pytest.mark.parametrize("size", [(1280, 720), (720, 1280)])
+def test_no_water_where_characters_stand(name, size):
+    frame = Image.new("RGBA", size)
+    draw_environment(frame, name, 1.0)
+    ground = int(size[1] * GROUND) + 1
+    for x in range(0, size[0], 40):
+        for y in (ground, int(size[1] * 0.84)):
+            r, g, b = frame.getpixel((x, y))[:3]
+            assert not (b > r + 40 and b > g), (x, y)

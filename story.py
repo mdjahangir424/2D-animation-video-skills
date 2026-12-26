@@ -211,8 +211,10 @@ def build(text, portrait=False, base=None, workdir=None):
         for i, animal in enumerate(source["animals"]):
             side = 0.09 + 0.14 * (i // 2)
             x = width * (side if i % 2 == 0 else 1 - side)
+            size_of = min(width, height) * (0.33 if animal == "cow" else 0.24)  # a cow is big
+            x = min(max(x, size_of * 0.66), width - size_of * 0.66)  # never cut off at the edge
             objects.append({"type": "animal", "name": animal, "x": x, "y": height * 0.93,
-                            "size": min(width, height) * 0.24, "facing": 1 if x < width / 2 else -1})
+                            "size": size_of, "facing": 1 if x < width / 2 else -1})
         captions, shots, sounds = [], [], []
         t = LEAD
         for beat in source["beats"]:
