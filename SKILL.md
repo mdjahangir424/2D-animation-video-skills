@@ -38,6 +38,13 @@ Script rendering now selects framing from the story beats automatically:
 
 This automatic shot selection applies to scripts. Hand-authored JSON can continue to define its own `shots` timeline.
 
+### Character and environment continuity
+- A named character keeps a stable `character_id`, preset, stage slot, and scale across script scenes, even when the set of speaking characters changes.
+- Declare the full cast before the scenes (for example, `রাহিম = boy`, `মা = woman`, `দাদু = elder`). Characters keep their cast-order positions; characters who do not speak in a scene are not drawn in that scene.
+- Reusing the same environment preset (for example, `@ village`) recreates the same deterministic scenery layout. Time, weather, and animation still change naturally.
+- Hand-authored JSON controls object appearance and positions directly; keep the same named character's preset and colour fields consistent between scenes when continuity is required.
+
+
 ## Sound
 
 Script videos get the natural sound of each place (birds, water, crickets, rain, wind) and soft
