@@ -18,7 +18,7 @@ from weather import draw_weather, grade, time_tint, darkness, WEATHER, TIMES
 BUNDLED_FONT = ROOT / "assets" / "fonts" / "NotoSansBengali.ttf"
 OBJECT_TYPES = {"circle", "rect", "text", "person", "image", "prop", "bubble", "animal"}
 # visible height and head-to-centre offset, both in units of character size
-SHOTS = {"wide": None, "medium": (1.05, 0.62), "closeup": (0.82, 0.74), "two_shot": (1.18, 0.62), "over_shoulder": (1.12, 0.62)}
+SHOTS = {"wide": None, "medium": (1.2, 0.56), "closeup": (0.82, 0.74), "two_shot": (1.18, 0.62), "over_shoulder": (1.12, 0.62)}
 TWO_SCENE_TRANSITIONS = {"crossfade", "slide", "wipe", "iris"}
 
 def bengali_text_shaping_available():
@@ -469,6 +469,8 @@ def shot_view(sc, size, t, scroll=0.0):
     person=next((o for o in people if o.get("name")==active.get("target")),people[0])
     person=value_at(person,t,float(sc["duration"]))
     w,h=size; tall=float(person.get("size",180))
+    if active.get("shot")=="medium":
+        return medium_view(active,person,people,sc,size,t,scroll)
     zoom=max(1.0,min(4.0,h/(tall*framing[0]),w/(tall*0.6)))
     cx=float(person["x"])-scroll
     cy=float(person["y"])-tall*(framing[1]-SIT_DROP*acting_at(person,t)["sit"])
@@ -488,7 +490,51 @@ def shot_view(sc, size, t, scroll=0.0):
         zoom=min(4.0,zoom*(1+push*ease((t-float(active.get("at",0)))/3.0)))
         left=min(max(cx-w/zoom/2,0),w-w/zoom)
         top=min(max(cy-h/zoom/2,0),h-h/zoom)
+    if active.get("shot")=="closeup":
+        left=clear_of_others(left,w/zoom,person,people,sc,t,scroll)
+        left=min(max(left,0),w-w/zoom)
     return left,top,zoom
+
+BODY_HALF = 0.36   # half the width of a standing person, in units of size
+FEET_LINE = {True: 0.83, False: 0.81}  # landscape, portrait: feet stay above the caption
+
+def medium_view(active, person, people, sc, size, t, scroll):
+    """Move in towards the speaker only as far as everyone stays whole, feet included."""
+    w,h=size; duration=float(sc["duration"]); tall=float(person.get("size",180))
+    feet=FEET_LINE[h<w]
+    spans=[]
+    for other in people:
+        o=value_at(other,t,duration)
+        x=float(o["x"])-scroll; half=float(o.get("size",tall))*BODY_HALF
+        if 0<=x<=w:  # someone still outside the frame does not widen the shot
+            spans.append((x-half,x+half))
+    low=min((a for a,_ in spans),default=0.0); high=max((b for _,b in spans),default=w)
+    zoom=min(4.0,h*feet/(tall*SHOTS["medium"][0]))
+    push=float(active.get("push",0))
+    zoom*=1+push*ease((t-float(active.get("at",0)))/3.0)
+    zoom=max(1.0,min(zoom,w/max(high-low,1.0)))
+    width,height=w/zoom,h/zoom
+    left=float(person["x"])-scroll-width/2
+    left=min(max(left,high-width),low)
+    left=min(max(left,0),w-width)
+    top=min(max(float(person["y"])-height*feet,0),h-height)
+    return left,top,zoom
+
+def clear_of_others(left, width, person, people, sc, t, scroll):
+    """Slide a close-up sideways so a neighbour is not left half in the picture."""
+    duration=float(sc["duration"]); tall=float(person.get("size",180))
+    centre=float(person["x"])-scroll
+    lowest,highest=centre+tall*BODY_HALF-width,centre-tall*BODY_HALF  # target stays whole
+    for other in people:
+        o=value_at(other,t,duration)
+        x=float(o["x"])-scroll; half=float(o.get("size",tall))*BODY_HALF
+        if x<centre:
+            lowest=max(lowest,x+half)
+        elif x>centre:
+            highest=min(highest,x-half-width)
+    if lowest<=highest:
+        return min(max(left,lowest),highest)
+    return left  # no room: keep the speaker centred
 
 def reframe(obj, t, duration, view):
     """Move an object into shot coordinates; redrawing keeps edges sharp."""

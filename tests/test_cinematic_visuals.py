@@ -49,3 +49,20 @@ def test_no_water_where_characters_stand(name, size):
         for y in (ground, int(size[1] * 0.84)):
             r, g, b = frame.getpixel((x, y))[:3]
             assert not (b > r + 40 and b > g), (x, y)
+
+
+@pytest.mark.parametrize("portrait", [False, True])
+def test_medium_shot_keeps_every_character_whole_and_feet_visible(portrait):
+    w, h = (720, 1280) if portrait else (1280, 720)
+    tall = 480 if portrait else 396
+    people = [{"type": "person", "name": n, "x": w * s / 3, "y": h * 0.82, "size": tall}
+              for s, n in ((1, "a"), (2, "b"))]
+    for target in ("a", "b"):
+        scene = {"duration": 3, "objects": people, "shots": [{"at": 0, "shot": "medium", "target": target}]}
+        left, top, zoom = render.shot_view(scene, (w, h), 1.0)
+        assert zoom > 1
+        for person in people:
+            assert left <= person["x"] - tall * 0.36 + 1e-6
+            assert person["x"] + tall * 0.36 <= left + w / zoom + 1e-6
+            assert (person["y"] - top) * zoom <= h * 0.84
+            assert (person["y"] - tall - top) * zoom >= 0
