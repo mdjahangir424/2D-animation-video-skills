@@ -7,11 +7,15 @@ import json
 import math
 import subprocess
 from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 import render
 from media_qa import audit_media
 
-ROOT = Path(__file__).resolve().parents[1]
 DURATION_SCENES = {60: 4, 300: 10}
 WIDTH, HEIGHT, FPS = 640, 360, 4
 
