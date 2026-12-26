@@ -137,13 +137,13 @@ def draw_environment(frame, name, t, scroll=0.0, dark=0.0):
         draw_prop(d, "house", at(w * 0.86), g, u * 0.26, color="#E9C39B")
         draw_prop(d, "tree", at(w * 0.68), g, u * 0.34, t)
     elif name == "river":
-        d.rectangle((0, g - u * 0.07, w, g + u * 0.05), fill="#3F8FC4")
+        d.rectangle((0, g - u * 0.25, w, g - u * 0.13), fill="#3F8FC4")  # far behind, also in medium shots
         for i in range(14):
             x = (rng.random() * w + t * 30 - scroll * 0.6) % w
-            y = rng.uniform(g - u * 0.05, g + u * 0.03)
+            y = rng.uniform(g - u * 0.23, g - u * 0.145)
             d.line((x, y, x + u * 0.05, y), fill=(255, 255, 255, 130), width=max(2, int(u * 0.004)))
-        draw_prop(d, "boat", (w * 0.2 + t * 18 - scroll * 0.6) % (w * 1.2), g - u * 0.01, u * 0.22, t)
-        d.rectangle((0, g + u * 0.05, w, h), fill="#6FA356")
+        draw_prop(d, "boat", (w * 0.2 + t * 18 - scroll * 0.6) % (w * 1.2), g - u * 0.18, u * 0.2, t)
+        d.rectangle((0, g - u * 0.13, w, h), fill="#6FA356")
     elif name == "field":  # paddy field
         d.rectangle((0, g - u * 0.08, w, h), fill="#C9B85A")
         draw_prop(d, "house", at(w * 0.12, 0.5), g - u * 0.07, u * 0.16)
@@ -188,14 +188,14 @@ def draw_environment(frame, name, t, scroll=0.0, dark=0.0):
     elif name == "beach":
         sky_light()
         clouds()
-        d.rectangle((0, g - u * 0.14, w, g), fill="#2E8FC0")
+        d.rectangle((0, g - u * 0.26, w, g - u * 0.13), fill="#2E8FC0")
         for i in range(18):
             x = (rng.random() * w + math.sin(t * 1.5 + i) * u * 0.02 - scroll * 0.3) % w
-            y = rng.uniform(g - u * 0.12, g - u * 0.015)
+            y = rng.uniform(g - u * 0.24, g - u * 0.145)
             d.line((x, y, x + u * 0.04, y), fill=(255, 255, 255, 140), width=max(2, int(u * 0.004)))
-        draw_prop(d, "boat", at(w * 0.72 + t * 8, 0.3), g - u * 0.07, u * 0.14, t)
-        d.rectangle((0, g, w, h), fill="#EBD39B")
-        d.rectangle((0, g, w, g + u * 0.012 + math.sin(t * 1.6) * u * 0.006), fill="#F4FBFD")
+        draw_prop(d, "boat", at(w * 0.72 + t * 8, 0.3), g - u * 0.19, u * 0.14, t)
+        d.rectangle((0, g - u * 0.13, w, h), fill="#EBD39B")
+        d.rectangle((0, g - u * 0.13, w, g - u * 0.118 + math.sin(t * 1.6) * u * 0.006), fill="#F4FBFD")
         for _ in range(40):
             x, y = at(rng.random() * w), rng.uniform(g + u * 0.04, h)
             d.ellipse((x, y, x + u * 0.007, y + u * 0.004), fill="#C9AC73")

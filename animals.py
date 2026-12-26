@@ -49,9 +49,82 @@ def draw_animal(layer, obj, t):
             line([(x, top), (x + swing, -0.02)], color, width)
             e(x + swing, -0.018, width * 0.75, 0.024, "#5A4640")
 
-    if kind in ("cow", "goat", "dog", "cat"):
-        coat = obj.get("color", {"cow": "#F4EFE6", "goat": "#CDBBA0", "dog": "#C58B4E", "cat": "#E8964A"}[kind])
-        big = 1.0 if kind == "cow" else 0.82
+    def cow():
+        """A village (deshi) cow: long body, shoulder hump, dewlap, broad muzzle."""
+        coat = obj.get("color", "#B9784B")
+        dark, pale, hoof = "#8C5432", "#EAD3B8", "#3B2E2A"
+
+        def leg(x, phase, color):
+            swing = walk * 0.06 * phase
+            knee = x + swing * 0.4
+            outline = [(x - 0.048, -0.33), (x + 0.048, -0.33), (knee + 0.027, -0.17), (x + swing + 0.024, -0.035),
+                       (x + swing - 0.024, -0.035), (knee - 0.027, -0.17)]  # tapers to the hoof
+            poly(outline, color, outline=None)
+            line(outline + outline[:1], LINE, 0.012)
+            poly([(x + swing - 0.034, -0.05), (x + swing + 0.034, -0.05),
+                  (x + swing + 0.042, 0.0), (x + swing - 0.042, 0.0)], hoof)
+
+        swish = math.sin(t * 1.8) * 0.035
+        tail = [(-0.38, -0.51), (-0.46, -0.42), (-0.47 + swish, -0.2)]
+        line(tail, LINE, 0.036)
+        line(tail, coat, 0.018)
+        e(-0.47 + swish, -0.16, 0.028, 0.065, hoof)
+        for x, phase in ((-0.22, -1), (0.2, 1)):  # far legs, in shade
+            leg(x, phase, dark)
+        e(-0.1, -0.27, 0.085, 0.055, "#E6A9A0")  # udder
+        for x, phase in ((-0.32, 1), (0.29, -1)):
+            leg(x, phase, coat)
+        def curve(points, steps=8):
+            """A smooth closed outline through `points` (Catmull-Rom)."""
+            out, n = [], len(points)
+            for i in range(n):
+                p0, p1, p2, p3 = (points[(i + j - 1) % n] for j in range(4))
+                for step in range(steps):
+                    u = step / steps
+                    out.append(tuple(0.5 * (2 * p1[c] + (p2[c] - p0[c]) * u
+                                            + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * u ** 2
+                                            + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * u ** 3) for c in (0, 1)))
+            return out
+
+        def shape(points, fill):
+            outline = curve(points)
+            poly(outline, fill, outline=None)
+            line(outline + outline[:2], LINE, 0.013)
+
+        # Back, hump, neck, dewlap and belly in one silhouette.
+        shape([(-0.38, -0.51), (-0.24, -0.57), (-0.04, -0.545), (0.09, -0.58), (0.2, -0.665), (0.3, -0.62),
+               (0.42, -0.65 + nod), (0.52, -0.59 + nod), (0.5, -0.47 + nod), (0.42, -0.38), (0.39, -0.29),
+               (0.3, -0.29), (0.14, -0.29), (-0.08, -0.27), (-0.26, -0.29), (-0.39, -0.37), (-0.42, -0.45)], coat)
+        line([(0.47, -0.45 + nod), (0.39, -0.37), (0.365, -0.31)], pale, 0.028)  # dewlap fold
+        line([(-0.29, -0.47), (-0.31, -0.38), (-0.26, -0.33)], dark, 0.012)  # hip
+        line([(0.22, -0.52), (0.19, -0.43), (0.23, -0.35)], dark, 0.012)  # shoulder
+
+        hx, hy = 0.5, -0.64 + nod
+        flick = math.sin(t * 3.7) * 0.01
+        for way in (-1, 1):
+            horn = [(hx + way * 0.05, hy - 0.1), (hx + way * 0.11, hy - 0.14), (hx + way * 0.125, hy - 0.185),
+                    (hx + way * 0.105, hy - 0.215)]
+            line(horn, LINE, 0.034)
+            line(horn, "#EFE3C4", 0.017)
+            shape([(hx + way * 0.075, hy - 0.065), (hx + way * 0.14, hy - 0.095 + flick),
+                   (hx + way * 0.205, hy - 0.06 + flick), (hx + way * 0.14, hy - 0.022 + flick),
+                   (hx + way * 0.075, hy - 0.02)], coat)
+            line([(hx + way * 0.105, hy - 0.052), (hx + way * 0.17, hy - 0.06 + flick)], "#E6A9A0", 0.018)
+        shape([(hx - 0.095, hy - 0.085), (hx - 0.045, hy - 0.125), (hx + 0.045, hy - 0.125), (hx + 0.095, hy - 0.085),
+               (hx + 0.078, hy + 0.02), (hx + 0.07, hy + 0.1), (hx - 0.07, hy + 0.1), (hx - 0.078, hy + 0.02)], coat)
+        e(hx, hy + 0.11, 0.096, 0.066, pale)
+        for way in (-1, 1):
+            e(hx + way * 0.04, hy + 0.098, 0.015, 0.021, "#5A3A36", outline=None)
+            eye(hx + way * 0.055, hy - 0.035, 0.019)
+            if not blink:
+                e(hx + way * 0.055 - 0.006, hy - 0.042, 0.006, 0.006, "#FFFFFF", outline=None)
+        line([(hx - 0.035, hy + 0.147), (hx, hy + 0.155), (hx + 0.035, hy + 0.147)], "#5A3A36", 0.009)
+
+    if kind == "cow":
+        cow()
+    elif kind in ("goat", "dog", "cat"):
+        coat = obj.get("color", {"goat": "#CDBBA0", "dog": "#C58B4E", "cat": "#E8964A"}[kind])
+        big = 0.82
         bx, by = 0.36 * big, 0.2 * big
         body_y = -0.38 * big
         wag = math.sin(t * (9 if kind == "dog" else 3)) * 0.08
@@ -59,11 +132,8 @@ def draw_animal(layer, obj, t):
         line([(-bx * 0.9, body_y), (-bx - 0.12, body_y - 0.12 + wag)], coat, 0.032)
         legs(coat, (-bx * 0.65, -bx * 0.4, bx * 0.4, bx * 0.65), body_y, 0.055 * big)
         e(0, body_y, bx, by, coat)
-        if kind == "cow":
-            for cx, cy, rx in ((-0.14, body_y - 0.05, 0.09), (0.1, body_y + 0.05, 0.07)):
-                e(cx, cy, rx, rx * 0.75, "#3A3236", outline=None)
         hx, hy, hr = bx + 0.02, body_y - 0.2 * big + nod, 0.17 * big
-        if kind in ("cow", "goat"):
+        if kind == "goat":
             for way in (-1, 1):
                 poly([(hx + way * hr * 0.35, hy - hr * 0.8), (hx + way * hr * 0.9, hy - hr * 1.55),
                       (hx + way * hr * 0.75, hy - hr * 0.6)], "#E9DCC0")
@@ -76,8 +146,7 @@ def draw_animal(layer, obj, t):
         if kind == "dog":
             for way in (-1, 1):
                 e(hx + way * hr * 0.9, hy + hr * 0.05, hr * 0.3, hr * 0.65, "#8A5A32")
-        muzzle = "#F2B8B0" if kind == "cow" else "#F7EBDD"
-        e(hx, hy + hr * 0.45, hr * (0.75 if kind == "cow" else 0.55), hr * 0.42, muzzle)
+        e(hx, hy + hr * 0.45, hr * 0.55, hr * 0.42, "#F7EBDD")
         e(hx, hy + hr * 0.3, hr * 0.13, hr * 0.09, "#5A3A36", outline=None)
         eye(hx - hr * 0.4, hy - hr * 0.2)
         eye(hx + hr * 0.4, hy - hr * 0.2)
