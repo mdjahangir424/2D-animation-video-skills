@@ -87,3 +87,26 @@ def test_gaze_out_of_range_is_rejected():
         render.validate({"scenes": [{"duration": 1, "objects": [
             {"type": "person", "look": 50}
         ]}]})
+
+
+
+def test_blink_action_closes_and_reopens_eyes_smoothly():
+    obj = {"actions": [{"at": 1.0, "blink": True, "duration": 0.2}]}
+    assert characters.acting_at(obj, 0.99)["blink"] == 0
+    assert characters.acting_at(obj, 1.1)["blink"] == pytest.approx(1.0)
+    assert characters.acting_at(obj, 1.2)["blink"] == pytest.approx(0.0, abs=1e-8)
+
+
+def test_head_nod_is_a_timed_smooth_pulse():
+    obj = {"actions": [{"at": 1.0, "head_nod": 0.12, "duration": 0.6}]}
+    assert characters.acting_at(obj, 0.9)["head_nod"] == 0
+    assert characters.acting_at(obj, 1.3)["head_nod"] == pytest.approx(0.12)
+    assert characters.acting_at(obj, 1.6)["head_nod"] == pytest.approx(0.0, abs=1e-8)
+
+
+@pytest.mark.parametrize("bad", [{"head_nod": 0.3}, {"head_nod": float("nan")}, {"blink": True, "duration": 0}])
+def test_invalid_head_and_blink_actions_are_rejected(bad):
+    with pytest.raises(ValueError):
+        render.validate({"scenes": [{"duration": 2, "objects": [
+            {"type": "person", "actions": [{"at": 0, **bad}]}
+        ]}]})
