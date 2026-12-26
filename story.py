@@ -216,6 +216,7 @@ def build(text, portrait=False, base=None, workdir=None):
                 voices.append((offset + t, path))
             start, end = round(t, 3), round(t + seconds, 3)
             speaker, mods = beat["speaker"], beat["mods"]
+            explicit_shot = next((m for m in mods if m in ("closeup", "medium")), None)
             shot = _story_shot(beat)
             _append_shot(shots, start, shot, speaker if shot != "wide" else None)
             if speaker:
@@ -236,7 +237,7 @@ def build(text, portrait=False, base=None, workdir=None):
                 actor["actions"] += [action, {"at": end, "arm_pose": "swing"}]
                 if speaker not in unvoiced:
                     actor["lip_sync"] = True
-            if speaker and not shot:
+            if speaker and not (explicit_shot or shot == "closeup"):
                 bubbles.append({"type": "bubble", "text": beat["text"], "show": start, "hide": end,
                                 "x": min(max(actors[speaker]["x"], width * 0.27), width * 0.73),
                                 "y": floor - size * 1.25, "tail_x": actors[speaker]["x"],
