@@ -146,7 +146,7 @@ def test_recurring_characters_keep_identity_position_and_scale_across_scenes():
     script = (
         "রাহিম = boy\nমা = woman\nদাদু = elder\n"
         "@ village | morning\nরাহিম: মা, চলি।\nমা: সাবধানে যাস।\n"
-        "@ river | afternoon\nদাদু: মা, কোথায় রাহিম?\nমা: নদীর ঘাটে।\n"
+        "@ river | sunset\nদাদু: মা, কোথায় রাহিম?\nমা: নদীর ঘাটে।\n"
     )
     scenes = story.build(script)["scenes"]
     first = {o["name"]: o for o in scenes[0]["objects"] if o["type"] == "person"}
