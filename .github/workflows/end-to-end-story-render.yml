@@ -1,0 +1,49 @@
+name: End-to-End Story Rendering (1m and 5m)
+
+on:
+  push:
+    branches:
+      - 'feature/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render-story:
+    name: Render ${{ matrix.duration }}-second story
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        duration: [60, 300]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest
+      - name: Run configuration tests
+        run: pytest -q tests/test_render_duration_e2e.py
+      - name: Render full story and run media QA
+        env:
+          RENDER_WORKERS: "2"
+        run: python scripts/render_duration_e2e.py --duration ${{ matrix.duration }} --output-dir "e2e-output/${{ matrix.duration }}s"
+      - name: Upload MP4, contact sheet and QA report
+        uses: actions/upload-artifact@v4
+        with:
+          name: story-render-${{ matrix.duration }}s
+          path: e2e-output/${{ matrix.duration }}s/
+          if-no-files-found: error
+          retention-days: 14
