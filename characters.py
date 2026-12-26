@@ -69,7 +69,7 @@ def acting_at(obj, t):
     act = {"view": obj.get("view", "front"), "facing": int(obj.get("facing", 1)),
            "gait": obj.get("gait", "walk"), "hold": obj.get("hold"),
            "sit": 1.0 if obj.get("sit") else 0.0, "jump": 0.0, "turn": 1.0,
-           "look": float(obj.get("look", 0.0))}
+           "look": float(obj.get("look", 0.0)), "blink": 0.0, "head_nod": 0.0}
     for action in sorted(obj.get("actions", []), key=lambda a: float(a.get("at", 0))):
         at = float(action.get("at", 0))
         if "view" in action or "facing" in action:
@@ -88,6 +88,16 @@ def acting_at(obj, t):
             progress = 1.0 if blend == 0 else _smooth((t - at) / blend)
             previous_look = float(action.get("_previous_look", act["look"]))
             act["look"] = previous_look + (float(action["look"]) - previous_look) * progress
+        if "blink" in action and action["blink"]:
+            duration = max(0.06, float(action.get("duration", 0.16)))
+            p = (t - at) / duration
+            if 0.0 <= p <= 1.0:
+                act["blink"] = max(act["blink"], math.sin(math.pi * p) ** 0.7)
+        if "head_nod" in action:
+            duration = max(0.06, float(action.get("duration", 0.45)))
+            p = (t - at) / duration
+            if 0.0 <= p <= 1.0:
+                act["head_nod"] = float(action["head_nod"]) * math.sin(math.pi * p)
         if "jump" in action:
             p = (t - at) / float(action.get("duration", 0.6))
             if 0 < p < 1:
@@ -146,6 +156,7 @@ def draw_person(layer, obj, t):
     look_cfg = {**PRESETS.get(obj.get("preset", "boy"), PRESETS["boy"]), **obj}
     act = acting_at(look_cfg, t)
     look_cfg["look"] = act["look"]
+    look_cfg["_blink"] = act["blink"]
     size = float(obj.get("size", 180))
     headroom = max([float(a.get("jump", 0)) for a in obj.get("actions", [])] + [0.0])
     half_w, top, bottom = 0.6, 1.2 + headroom, 0.08
@@ -232,7 +243,7 @@ def _draw(pen, o, t, act):
     stride, step = (0.15, 0.11) if running else (0.11, 0.05)
     sit = act["sit"]
     hip_y, shoulder_y = -0.36 + bob, -0.62 + bob
-    head_cy = -0.66 - hr + bob
+    head_cy = -0.66 - hr + bob + act["head_nod"] * hr
 
     # Legs: the swinging foot lifts off the ground.
     for side in (-1, 1):
@@ -310,7 +321,7 @@ def _draw_side(pen, o, t, act):
     lean = 0.06 if running else 0.0
     sit = act["sit"]
     hip_y, shoulder_y = -0.36 + bob, -0.62 + bob
-    head_cy = -0.66 - hr + bob
+    head_cy = -0.66 - hr + bob + act["head_nod"] * hr
 
     def leg(way):
         swing = gait * way
@@ -367,13 +378,16 @@ def _draw_side(pen, o, t, act):
     pen.ellipse(hx - hr * 0.22, head_cy + hr * 0.12, hr * 0.17, hr * 0.22, fill=skin, outline=line)
     eye_x, eye_y = hx + hr * 0.55, head_cy - hr * 0.04
     period = float(o.get("blink_period", 3.7))
-    if abs((t + float(o.get("blink_offset", 0.4))) % period - 0.12) < 0.07 or expression == "happy":
+    blink = max(float(o.get("_blink", 0.0)),
+                 1.0 if abs((t + float(o.get("blink_offset", 0.4))) % period - 0.12) < 0.07 else 0.0)
+    if blink > 0.82 or expression == "happy":
         pen.d.arc(pen.box(eye_x - hr * 0.15, eye_y - hr * 0.1, eye_x + hr * 0.15, eye_y + hr * 0.14),
                   200, 340, fill=line, width=pen.w(hr * 0.07))
     else:
-        pen.ellipse(eye_x, eye_y, hr * 0.14, hr * 0.19, fill="#FFFFFF", outline=line, width=0.005)
+        eye_height = max(0.025, 1.0 - blink * 0.9)
+        pen.ellipse(eye_x, eye_y, hr * 0.14, hr * 0.19 * eye_height, fill="#FFFFFF", outline=line, width=0.005)
         gaze = max(-0.07, min(0.07, float(o.get("look", 0)) / max(1.0, float(o.get("size", 180)) * 0.19)))
-        pen.ellipse(eye_x + hr * (0.05 + gaze), eye_y + hr * 0.03, hr * 0.08, hr * 0.11, fill="#2A1E1C")
+        pen.ellipse(eye_x + hr * (0.05 + gaze), eye_y + hr * 0.03, hr * 0.08, hr * 0.11 * eye_height, fill="#2A1E1C")
     slant = {"angry": 0.14, "sad": -0.1}.get(expression, 0.0)
     pen.line([(eye_x - hr * 0.18, eye_y - hr * (0.33 + slant / 2)), (eye_x + hr * 0.17, eye_y - hr * (0.33 - slant / 2))],
              hair, hr * 0.075)
@@ -409,20 +423,22 @@ def _hair_front(pen, style, hair, hr, cy):
 
 def _face(pen, o, t, expression, hr, cy, line, hair):
     period = float(o.get("blink_period", 3.7))
-    blink = abs((t + float(o.get("blink_offset", 0.4))) % period - 0.12) < 0.07
+    blink = max(float(o.get("_blink", 0.0)),
+                 1.0 if abs((t + float(o.get("blink_offset", 0.4))) % period - 0.12) < 0.07 else 0.0)
     size = float(o.get("size", 180))
     look = max(-0.07, min(0.07, float(o.get("look", 0)) / max(1.0, size * 0.19)))
     eye_y = cy - hr * 0.02
     for side in (-1, 1):
         ex = side * hr * 0.4
-        if blink or (expression == "happy"):
+        if blink > 0.82 or expression == "happy":
             pen.d.arc(pen.box(ex - hr * 0.17, eye_y - hr * 0.1, ex + hr * 0.17, eye_y + hr * 0.14),
                       200, 340, fill=line, width=pen.w(hr * 0.07))
         else:
             big = 1.18 if expression == "surprised" else 1.0
-            pen.ellipse(ex, eye_y, hr * 0.17 * big, hr * 0.2 * big, fill="#FFFFFF", outline=line, width=0.005)
+            eye_height = max(0.025, 1.0 - blink * 0.9)
+            pen.ellipse(ex, eye_y, hr * 0.17 * big, hr * 0.2 * big * eye_height, fill="#FFFFFF", outline=line, width=0.005)
             px = ex + look * hr * 1.4
-            pen.ellipse(px, eye_y + hr * 0.03, hr * 0.095, hr * 0.11, fill="#2A1E1C")
+            pen.ellipse(px, eye_y + hr * 0.03, hr * 0.095, hr * 0.11 * eye_height, fill="#2A1E1C")
             pen.ellipse(px - hr * 0.03, eye_y - hr * 0.01, hr * 0.03, hr * 0.03, fill="#FFFFFF")
         inner, outer = -0.37, -0.34
         if expression == "angry":
