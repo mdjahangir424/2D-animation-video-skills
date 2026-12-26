@@ -223,10 +223,15 @@ def script_page(st) -> None:
     with st.form("script_form"):
         text=st.text_area("স্ক্রিপ্ট",value=SAMPLE_SCRIPT,height=320)
         aspect=st.selectbox("ভিডিও অনুপাত",["16:9","9:16"])
+        voiced=st.checkbox("অটো বাংলা কণ্ঠ (ইন্টারনেট লাগবে)",
+                           help="প্রতিটা লাইনের লেখা Microsoft-এর অনলাইন সার্ভিসে যায়। "
+                                "প্রিভিউতে লেখা বদলালে কণ্ঠ বদলাবে না; স্ক্রিপ্টে বদলে আবার প্রিভিউ করুন।")
         submitted=st.form_submit_button("প্রিভিউ দেখুন")
     if submitted:
         try:
-            editor.new_project(st,story.build(text,portrait=aspect=="9:16"),"bangla_story.mp4")
+            import tts
+            config=story.build(text,portrait=aspect=="9:16",speak=tts.synthesize if voiced else None)
+            editor.new_project(st,config,"bangla_story.mp4")
         except ValueError as exc:
             st.session_state.pop("project",None); st.error(str(exc))
     editor.show(st,render_video)

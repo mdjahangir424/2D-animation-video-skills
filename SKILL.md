@@ -27,6 +27,11 @@ add `--portrait`, `--music file`, or output `.json` to fine-tune by hand. Line t
 recording is estimated from word count, and the video then has no speech audio.
 At most 4 speakers per scene.
 
+For spoken Bangla add `--voice` (`python -m pip install -r requirements-voice.txt`). Lines without
+a recording get a voice that fits the character, with lip movement. It uses edge-tts, an unofficial
+client for Microsoft's online voices: it needs the internet and sends the text to Microsoft, so
+confirm with the person first.
+
 ### Automatic story-driven camera shots
 Script rendering now selects framing from the story beats automatically:
 - Narration uses a wide shot to establish or re-establish the environment.

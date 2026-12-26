@@ -1,0 +1,39 @@
+name: Bangla voice sample
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - tts.py
+      - story.py
+      - .github/workflows/voice-sample.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt -r requirements-voice.txt
+      - name: Render the example story with voices
+        run: |
+          mkdir -p voice-sample
+          python story.py examples/story.txt voice-sample/story_voice.mp4 --voice
+          python media_qa.py voice-sample/story_voice.mp4 --require-audio
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bangla-voice-sample
+          path: voice-sample/
+          if-no-files-found: error
+          retention-days: 14
