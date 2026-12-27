@@ -36,6 +36,7 @@ from background_acting import infer_background_reaction, plan_background_reactio
 from crowd_intelligence import plan_crowd_behavior
 from reaction_intelligence import SUPPORTED_EMOTIONS, plan_character_reaction
 from emotional_acting import plan_emotional_performance
+from continuity_audit import audit_story_continuity
 
 FPS = 24
 NARRATORS = ("বর্ণনা", "narrator")
@@ -448,6 +449,7 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
                               "-map", "[a]", str(track.resolve())], check=True)
         cfg["audio"] = str(track.resolve())
     render.validate(cfg)
+    cfg["continuity_audit"] = audit_story_continuity(scenes)
     return cfg
 
 
