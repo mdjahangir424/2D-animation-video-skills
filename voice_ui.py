@@ -60,6 +60,49 @@ def render_voice_settings(st) -> None:
                 except Exception as exc:
                     st.error(f"ভয়েস পরিবর্তন করা যায়নি: {exc}")
 
+        st.divider()
+        st.markdown("**চরিত্র অনুযায়ী ভয়েস নির্ধারণ**")
+        st.caption("স্ক্রিপ্টে cast-এর নাম যেভাবে লেখা আছে, ঠিক সেই নাম দিন। Narrator-এর জন্য narrator লিখুন।")
+        assignment_profiles = voice_profiles.list_profiles()
+        if assignment_profiles:
+            assignment_labels = {"": "সক্রিয় ডিফল্ট ভয়েস"}
+            assignment_labels.update({
+                p["voice_id"]: f"{p['name']} ({p['voice_id_hint']})"
+                for p in assignment_profiles
+            })
+            speaker_name = st.text_input(
+                "চরিত্রের নাম / narrator",
+                key="personal_voice_assignment_speaker",
+                placeholder="যেমন: রহিম অথবা narrator",
+            )
+            existing_assignments = voice_profiles.list_assignments()
+            current_voice = existing_assignments.get(speaker_name.strip(), "")
+            selected_voice = st.selectbox(
+                "এই চরিত্রের ভয়েস",
+                options=list(assignment_labels),
+                index=list(assignment_labels).index(current_voice) if current_voice in assignment_labels else 0,
+                format_func=lambda value: assignment_labels[value],
+                key="personal_voice_assignment_voice",
+            )
+            if st.button(
+                "চরিত্রের ভয়েস সংরক্ষণ করুন",
+                key="personal_voice_assignment_save",
+                disabled=not speaker_name.strip(),
+            ):
+                try:
+                    voice_profiles.assign_speaker(speaker_name.strip(), selected_voice or None)
+                    st.success("চরিত্রের ভয়েস অ্যাসাইনমেন্ট সংরক্ষিত হয়েছে।")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"ভয়েস অ্যাসাইনমেন্ট সংরক্ষণ হয়নি: {exc}")
+            if existing_assignments:
+                st.caption("সংরক্ষিত অ্যাসাইনমেন্ট:")
+                for assigned_speaker, assigned_id in sorted(existing_assignments.items()):
+                    assigned = next((p for p in assignment_profiles if p["voice_id"] == assigned_id), None)
+                    st.write(f"• {assigned_speaker}: {assigned['name'] if assigned else 'অজানা প্রোফাইল'}")
+        else:
+            st.info("চরিত্রভিত্তিক ভয়েস দিতে আগে অন্তত একটি Personal Voice Profile যুক্ত করুন।")
+
         api_key = st.text_input(
             "ElevenLabs API Key",
             type="password",
