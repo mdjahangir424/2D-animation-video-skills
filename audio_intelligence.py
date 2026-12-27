@@ -111,7 +111,7 @@ def scene_music_filter(config):
         end = min(segments[index + 1][1], left_end + width / 2)
         ramp = f"({left_gain:.4f}+({right_gain-left_gain:.4f})*(t-{start:.3f})/{max(end-start, 0.001):.3f})"
         expression = (
-            f"if(lt(t\\,{start:.3f})\\,{left_gain:.4f},"
+            f"if(lt(t\\,{start:.3f})\\,{left_gain:.4f}\\,"
             f"if(lt(t\\,{end:.3f})\\,{ramp}\\,{expression}))"
         )
     return f"volume='{expression}':eval=frame"
