@@ -311,7 +311,10 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
                         {"at": event["end"], "arm_pose": "swing"},
                     ]
                 group_kind = next((mod for mod in mods if mod in GROUP_KINDS), None)
-                group_kind = group_kind or infer_group_action(beat["text"])
+                # A background_react line directs silent supporting cast; do not
+                # also infer a separate group event from the same collective phrase.
+                if not group_kind and "background_react" not in mods:
+                    group_kind = infer_group_action(beat["text"])
                 if group_kind:
                     if len(people) < 2:
                         raise ScriptError(
