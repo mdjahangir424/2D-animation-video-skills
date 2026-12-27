@@ -28,7 +28,11 @@ def test_invalid_profile_overrides_are_rejected(overrides):
         resolve_profile("boy", overrides)
 
 
-@pytest.mark.parametrize("name", [\n    "greeting", "celebrate", "reassure", "thinking", "surprise",\n    "walk_start", "walk_stop", "run_start", "run_stop", "turn_left", "turn_right",\n    "wave", "point", "clap", "happy_reaction", "sad_reaction", "hold_book", "release_item",\n])
+@pytest.mark.parametrize("name", [
+    "greeting", "celebrate", "reassure", "thinking", "surprise",
+    "walk_start", "walk_stop", "run_start", "run_stop", "turn_left", "turn_right",
+    "wave", "point", "clap", "happy_reaction", "sad_reaction", "hold_book", "release_item",
+])
 def test_action_primitives_expand_to_supported_timeline_actions(name):
     actions = expand_primitive(name, 2.0)
     assert len(actions) == 2
