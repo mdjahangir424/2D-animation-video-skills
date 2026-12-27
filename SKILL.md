@@ -63,6 +63,18 @@ The planner also recognizes explicit `(reaction)`, `(insert)`, and `(closing)` b
 
 Camera pans accept an `easing` value, including `linear`, `ease_in`, `ease_out`, `smooth`, and `ease_in_out_cubic`. The local `safe_frame_contains` helper checks subject bounds against configurable normalized margins for both landscape and portrait dimensions; automated geometry checks do not replace reviewing rendered samples.
 
+
+
+### Speaker and emotion metadata for Bengali dialogue
+
+The dialogue compiler exports a stable `speaker_id` on each speaking character and
+caption. Dialogue captions also include `speaker` and `emotion` fields; emotion
+matches the expression selected by the acting planner and explicit directions.
+Narration is marked with `speaker: "narrator"`, a null `speaker_id`, and neutral
+emotion. This metadata supports later forced-alignment review and multi-speaker
+voice QA; it does not perform diarization or prove that a voice belongs to a
+character. Verify speaker attribution when preparing recordings.
+
 ### Character and environment continuity
 - A named character keeps a stable `character_id`, preset, stage slot, and scale across script scenes, even when the set of speaking characters changes.
 - Declare the full cast before the scenes (for example, `রাহিম = boy`, `মা = woman`, `দাদু = elder`). Characters keep their cast-order positions; characters who do not speak in a scene are not drawn in that scene.

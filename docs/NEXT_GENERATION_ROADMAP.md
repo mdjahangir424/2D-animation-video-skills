@@ -38,6 +38,8 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Remaining: improve multi-character blocking and verify safe-frame composition with actual landscape and portrait rendered samples; object-specific insert shots remain future work.
 
 ### NG-4 — Bengali speech and lip-sync (in progress)
+- Added stable `speaker_id` metadata to speaking character objects and dialogue captions; captions carry the acting expression as emotion, while narration is explicitly labeled.
+- Added compiler regression coverage for two-character speaker/emotion attribution and narration metadata.
 - Existing foundation: Whisper Bengali word timestamps, eSpeak NG phonemization, duration-weighted phone intervals, IPA-to-viseme mapping, and character mouth geometry.
 - Added a machine-readable review report for malformed intervals, overlap, word coverage, audio-duration overruns, and speaker attribution.
 - Added CSV export of word/phoneme intervals with mapped visemes and speaker IDs for manual review.

@@ -188,3 +188,23 @@ def test_every_spoken_line_is_visible_on_screen(portrait):
             assert box, caption["text"]
             left, top, right, bottom = box
             assert 0 < left < right < size[0] and 0 < top < bottom < size[1], caption["text"]
+
+
+def test_compiler_exports_stable_speaker_and_emotion_metadata():
+    script = (
+        "রাহিম = boy\nকরিম = man\n@ village | morning\n"
+        "রাহিম (happy): চল করিম!\n"
+        "করিম (sad): আজ মন ভালো নেই।\n"
+        "বর্ণনা: গ্রামের সকাল।\n"
+    )
+    scene = story.build(script)["scenes"][0]
+    by_text = {caption["text"]: caption for caption in scene["captions"]}
+    rahim = by_text["চল করিম!"]
+    karim = by_text["আজ মন ভালো নেই।"]
+    narration = by_text["গ্রামের সকাল।"]
+    assert (rahim["speaker_id"], rahim["speaker"], rahim["emotion"]) == ("রাহিম", "রাহিম", "happy")
+    assert (karim["speaker_id"], karim["speaker"], karim["emotion"]) == ("করিম", "করিম", "sad")
+    assert (narration["speaker_id"], narration["speaker"], narration["emotion"]) == (None, "narrator", "neutral")
+    actors = {obj["name"]: obj for obj in scene["objects"] if obj["type"] == "person"}
+    assert actors["রাহিম"]["speaker_id"] == "রাহিম"
+    assert actors["করিম"]["speaker_id"] == "করিম"
