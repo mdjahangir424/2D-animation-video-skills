@@ -29,10 +29,11 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Added a deterministic contact-sheet generator covering all six character presets and idle/wave/point/clap/walk actions; the 1-minute and 5-minute E2E workflows attach the sheet to their artifacts.
 - Remaining acceptance gate: inspect the generated contact sheet and actual MP4 renders, record visual findings, and correct any character continuity or motion defects before marking NG-2 complete.
 
-### NG-3 — Storyboard and cinematography planner
-- Infer establishing, dialogue, reaction, insert, and closing shots from story beats.
-- Improve multi-character blocking, gaze targets, shot/reverse-shot, camera easing, and safe-frame composition.
-- Keep explicit camera directives authoritative.
+### NG-3 — Storyboard and cinematography planner (in progress)
+- Added a deterministic local shot-selection module; narration stays wide, dialogue uses medium, emotional turns use close-up, and explicit author directions override inference.
+- Added conversational gaze targets: speakers look toward the nearest conversational partner, and listeners look back using bounded eye-look offsets.
+- Added unit and story-compiler regression tests for shot precedence, gaze direction, and partner selection.
+- Remaining: add reaction/insert/closing beat classification, improve multi-character blocking and camera easing, and verify safe-frame composition with landscape and portrait rendered samples.
 
 ### NG-4 — Bengali speech and lip-sync
 - Improve word/phoneme alignment diagnostics and provide a reviewable timing timeline.
