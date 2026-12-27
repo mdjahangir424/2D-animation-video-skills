@@ -264,3 +264,28 @@ a review threshold, not a claim that all Bengali phonemes can be aligned to that
 accuracy. A trustworthy benchmark needs manually reviewed audio annotations,
 multiple speakers, dialects, speaking rates, and clean/noisy recordings. This
 module scores an aligner; it does not perform forced alignment.
+
+
+## Optional Bengali forced alignment backend
+
+The optional `bengali_forced_aligner.py` adapter can call a separately installed
+Bengali Montreal Forced Aligner package that exposes `align.py`. It writes the
+UTF-8 transcript to a temporary `.lab` file, invokes the external aligner, parses
+Praat long-format TextGrid `words` and `phones` tiers, and exports normalized
+JSON compatible with `alignment_benchmark.py`.
+
+```bash
+python bengali_forced_aligner.py narration.wav "বাংলা ট্রান্সক্রিপ্ট এখানে" \
+  --aligner-script /path/to/montreal_forced_aligner_bangla/align.py \
+  --output aligned.json
+python alignment_benchmark.py gold.json aligned.json
+```
+
+The adapter does not download model weights, install Kaldi, or bundle third-party
+assets. One candidate backend is the gated `chaos24/montreal_forced_aligner_bangla`
+model package (CC BY-SA 4.0); users must review and accept its access and license
+terms, provide attribution, and share adaptations under the same license. Its
+published installation path requires Linux/macOS or WSL2 because a native Windows
+Kaldi build is not provided. Keep it optional and separately installed. Alignment
+output is still a hypothesis: manually inspect TextGrid boundaries and compare
+against reviewed gold audio before using phone timings for character mouth motion.
