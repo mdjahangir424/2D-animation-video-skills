@@ -17,6 +17,7 @@ import render
 import sfx
 import story
 import timeline_editor
+import timeline_studio
 from environments import NAMES as ENVIRONMENTS
 from weather import TIMES, WEATHER
 
@@ -162,125 +163,73 @@ def project_panel(st, project: dict) -> None:
                 st.rerun()
             except ValueError as exc:
                 st.error(f"প্রজেক্ট খোলা যায়নি: {exc}")
-        asset_panel(st, project)
-
-
-def render_timeline(st, project: dict, config: dict) -> dict:
-    """Render synchronized visual lanes, waveforms and clip-level controls."""
-    import html
+        assedef render_timeline(st, project: dict, config: dict) -> dict:
+    """Interactive multi-track timeline with drag/resize, zoom, track states and history."""
+    import streamlit.components.v1 as components
     timeline = timeline_editor.build_tracks(config)
-    st.subheader("মাল্টি-ট্র্যাক টাইমলাইন")
-    st.caption(
-        f"মোট সময়: {timeline['duration']:.1f} সেকেন্ড · "
-        f"{len(timeline['clips'])}টি ক্লিপ · সময় সেকেন্ডে"
-    )
-    duration = max(timeline["duration"], 0.001)
-    for track_name, clips in timeline["tracks"].items():
-        with st.container(border=True):
-            st.markdown(f"**{track_name}**")
-            if not clips:
-                st.caption("কোনো ক্লিপ নেই")
-                continue
-            for clip in clips:
-                left = max(0.0, clip["start"] / duration * 100)
-                width = max(0.8, clip["duration"] / duration * 100)
-                label = html.escape(clip["label"])
-                st.markdown(
-                    f'<div style="height:25px;background:linear-gradient(90deg,'
-                    f'#2563eb {left:.2f}%,#2563eb {min(100,left+width):.2f}%,'
-                    f'transparent {min(100,left+width):.2f}%);border-radius:5px;'
-                    f'padding:3px 7px;margin:3px 0;overflow:hidden;white-space:nowrap;'
-                    f'font-size:12px" title="{label}">'
-                    f'{label} · {clip["start"]:.2f}–{clip["end"]:.2f}s</div>',
-                    unsafe_allow_html=True,
-                )
-    for track_name, key, label in (
-        ("Voice", "audio", "ভয়েস"),
-        ("Music", "music", "মিউজিক"),
-    ):
+    st.subheader("Advanced Multi-track Timeline Studio")
+    st.caption(f"মোট সময়: {timeline['duration']:.1f} সেকেন্ড · {len(timeline['clips'])}টি ক্লিপ")
+    from pathlib import Path
+    for track_name, key, label in (("Voice", "audio", "ভয়েস"), ("Music", "music", "মিউজিক")):
         media = config.get(key)
         if media:
-            current = float(config.get("voice_volume" if key == "audio" else "music_volume",
-                                       1.0 if key == "audio" else 0.18))
-            gain = st.slider(
-                f"{label} Volume", min_value=0.0, max_value=2.0, value=current,
-                step=0.05, key=f"timeline_gain_{project['id']}_{key}",
-                help="0 = নীরব, 1 = মূল ভলিউম, 2 = দ্বিগুণ gain।",
-            )
-            if abs(gain - current) > 1e-6:
+            current = float(config.get("voice_volume" if key == "audio" else "music_volume", 1.0 if key == "audio" else 0.18))
+            gain = st.slider(f"{label} Volume", 0.0, 2.0, current, 0.05, key=f"timeline_gain_{project['id']}_{key}")
+            if abs(gain-current)>1e-6:
                 config = timeline_editor.set_track_volume(config, track_name, gain)
             try:
-                media_path = Path(media)
-                if not media_path.is_file():
-                    media_path = Path(project.get("asset_base_dir", ".")) / media
+                media_path=Path(media)
+                if not media_path.is_file(): media_path=Path(project.get("asset_base_dir","."))/media
                 if media_path.is_file():
-                    samples = timeline_editor.waveform_samples(str(media_path), 120)
+                    samples=timeline_editor.waveform_samples(str(media_path),120)
                     if samples:
                         st.caption(f"{label} waveform · RMS preview")
-                        st.bar_chart({"RMS": samples}, height=85)
-            except (OSError, subprocess.CalledProcessError, ValueError):
-                st.caption(f"{label} waveform এই ফাইলে তৈরি করা যায়নি।")
+                        st.bar_chart({"RMS":samples},height=85)
+            except (OSError,subprocess.CalledProcessError,ValueError):
+                st.caption(f"{label} waveform তৈরি করা যায়নি।")
 
-    editable = [clip for clip in timeline["clips"] if clip["editable"]]
-    if not editable:
-        st.info("এই প্রজেক্টে Dialogue বা SFX ক্লিপ নেই।")
-        return config
-    labels = {
-        clip["id"]: f'{clip["track"]} · Scene {clip["scene"]} · {clip["label"][:42]} '
-                    f'({clip["start"]:.2f}–{clip["end"]:.2f}s)'
-        for clip in editable
-    }
-    with st.expander("ক্লিপ Edit / Split / Duplicate / Delete", expanded=False):
-        selected = st.selectbox(
-            "ক্লিপ নির্বাচন করুন", [clip["id"] for clip in editable],
-            format_func=lambda value: labels[value],
-            key=f"timeline_clip_{project['id']}",
+    key=f"ng16_{project['id']}"
+    state_key=key+"_track_state"
+    history_key=key+"_history"
+    st.session_state.setdefault(state_key,{})
+    st.session_state.setdefault(history_key,{"past":[],"future":[]})
+    try:
+        component_dir=Path(__file__).parent/"timeline_component"
+        component=components.declare_component("ng16_timeline_"+str(project["id"]),path=str(component_dir))
+        event=component(
+            tracks=timeline["tracks"],duration=timeline["duration"],
+            trackState=st.session_state[state_key],
+            canUndo=bool(st.session_state[history_key]["past"]),
+            canRedo=bool(st.session_state[history_key]["future"]),
+            key=key,height=560,default=None,
         )
-        clip = next(item for item in editable if item["id"] == selected)
-        action = st.selectbox(
-            "অ্যাকশন", ["Move / Trim", "Split", "Duplicate", "Delete"],
-            key=f"timeline_action_{project['id']}",
-        )
-        if action == "Move / Trim":
-            left, right = st.columns(2)
-            with left:
-                start = st.number_input(
-                    "শুরু (সেকেন্ড)", min_value=0.0, max_value=float(timeline["duration"]),
-                    value=float(clip["start"]), step=0.1, format="%.3f",
-                    key=f"timeline_start_{project['id']}_{selected}",
-                )
-            with right:
-                end = st.number_input(
-                    "শেষ (সেকেন্ড)", min_value=0.0, max_value=float(timeline["duration"]),
-                    value=float(clip["end"]), step=0.1, format="%.3f",
-                    key=f"timeline_end_{project['id']}_{selected}",
-                )
-        elif action == "Split":
-            split_at = st.number_input(
-                "যেখানে Split করবেন (সেকেন্ড)", min_value=float(clip["start"] + 0.001),
-                max_value=float(clip["end"] - 0.001),
-                value=float((clip["start"] + clip["end"]) / 2), step=0.1,
-                key=f"timeline_split_{project['id']}_{selected}",
-            )
-        submitted = st.button(
-            "প্রয়োগ করুন", key=f"timeline_apply_{project['id']}",
-            type="primary",
-        )
-        if submitted:
-            try:
-                if action == "Move / Trim":
-                    updated = timeline_editor.edit_clip(config, selected, start, end)
-                elif action == "Split":
-                    updated = timeline_editor.split_clip(config, selected, split_at)
-                elif action == "Duplicate":
-                    updated = timeline_editor.duplicate_clip(config, selected)
-                else:
-                    updated = timeline_editor.delete_clip(config, selected)
-                project["config"] = updated
-                st.success("টাইমলাইন পরিবর্তন সংরক্ষিত হয়েছে।")
+    except Exception as exc:
+        st.warning(f"ইন্টারেক্টিভ টাইমলাইন লোড করা যায়নি: {exc}")
+        event=None
+    if isinstance(event,dict):
+        try:
+            if event.get("type")=="gesture":
+                before=copy.deepcopy(config)
+                updated=timeline_editor.edit_clip(config,event["clipId"],event["start"],event["end"])
+                st.session_state[history_key]=timeline_studio.history_push(st.session_state[history_key],before)
+                project["config"]=updated
                 st.rerun()
-            except ValueError as exc:
-                st.error(str(exc))
+            elif event.get("type")=="track":
+                st.session_state[state_key]=timeline_studio.set_track_state(
+                    st.session_state[state_key],event["track"],
+                    locked=event.get("locked"),muted=event.get("muted"))
+                st.rerun()
+            elif event.get("type")=="undo":
+                updated,hist=timeline_studio.history_undo(st.session_state[history_key],config)
+                st.session_state[history_key]=hist;project["config"]=updated;st.rerun()
+            elif event.get("type")=="redo":
+                updated,hist=timeline_studio.history_redo(st.session_state[history_key],config)
+                st.session_state[history_key]=hist;project["config"]=updated;st.rerun()
+        except (ValueError,KeyError,TypeError) as exc:
+            st.error(f"টাইমলাইন পরিবর্তন করা যায়নি: {exc}")
+    return config
+
+c))
     return config
 
 
