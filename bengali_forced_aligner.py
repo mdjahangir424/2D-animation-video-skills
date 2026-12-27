@@ -120,7 +120,7 @@ def align_bengali_audio(
     try:
         completed = subprocess.run(
             command, capture_output=True, text=True, check=False,
-            timeout=timeout_seconds,
+            timeout=timeout_seconds, cwd=str(script.parent),
         )
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError(f"Bengali forced alignment timed out after {timeout_seconds}s") from exc
