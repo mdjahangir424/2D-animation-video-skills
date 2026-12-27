@@ -721,16 +721,59 @@ def preview(src,out,columns=4):
         sheet.paste(thumb.convert("RGB"),(tw*(i%columns),th*(i//columns)))
     sheet.save(out)
 
-def worker_count(total_frames):
-    """Processes used to draw frames; RENDER_WORKERS overrides (1 turns it off)."""
+def available_memory_bytes():
+    """Best-effort available physical memory without requiring psutil."""
+    try:
+        return int(os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE"))
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
+def worker_count(total_frames, size=None, memory_budget_mb=None):
+    """Choose workers within CPU and frame-buffer memory limits.
+
+    RENDER_WORKERS sets the preferred worker count; RENDER_MEMORY_BUDGET_MB
+    optionally caps the total memory budget used for in-flight frame buffers.
+    """
     wanted=os.environ.get("RENDER_WORKERS","").strip()
     if wanted:
         if not wanted.isdigit() or int(wanted)<1:
             raise ValueError("RENDER_WORKERS must be a positive whole number")
-        return min(int(wanted),32)
-    if total_frames<48:  # starting processes would cost more than it saves
-        return 1
-    return max(1,min(os.cpu_count() or 1,8))
+        requested=min(int(wanted),32)
+    else:
+        requested=1 if total_frames<48 else max(1,min(os.cpu_count() or 1,8))
+
+    if size is None:
+        return requested
+    width,height=(int(size[0]),int(size[1]))
+    if width<1 or height<1:
+        raise ValueError("Frame dimensions must be positive")
+    configured=os.environ.get("RENDER_MEMORY_BUDGET_MB","").strip()
+    if memory_budget_mb is None and configured:
+        if not configured.isdigit() or int(configured)<1:
+            raise ValueError("RENDER_MEMORY_BUDGET_MB must be a positive whole number")
+        memory_budget_mb=int(configured)
+    if memory_budget_mb is None:
+        available=available_memory_bytes()
+        memory_budget_mb=min(512, max(64, int(available*0.35/1048576))) if available else 256
+    if int(memory_budget_mb)<1:
+        raise ValueError("memory_budget_mb must be positive")
+    # Each worker can hold a rendered frame while the parent holds up to
+    # three queued results per worker. Reserve four RGBA frames per worker.
+    bytes_per_worker=width*height*4*4
+    memory_cap=max(1,int(memory_budget_mb)*1048576//bytes_per_worker)
+    return max(1,min(requested,memory_cap))
+
+
+def _temporary_output_path(target):
+    """Reserve a unique same-filesystem path for atomic finalization."""
+    target=Path(target)
+    target.parent.mkdir(parents=True,exist_ok=True)
+    fd,name=tempfile.mkstemp(prefix=f".{target.stem}.",suffix=".partial"+target.suffix,
+                             dir=str(target.parent))
+    os.close(fd)
+    Path(name).unlink()
+    return Path(name)
 
 _WORKER_JOB=None
 
@@ -775,17 +818,21 @@ def main(src,out):
     frame_index = 0
     events=sound_events(cfg)
     has_audio=bool(audio or cfg.get("music") or events)
-    silent=Path(out).with_name(Path(out).stem+"_video.mp4") if has_audio else Path(out)
+    target=Path(out)
+    silent=_temporary_output_path(target)
+    final_temp=_temporary_output_path(target) if has_audio else silent
     cmd=["ffmpeg","-y","-loglevel","error","-f","rawvideo","-pix_fmt","rgba",
          "-s",f"{w}x{h}","-r",str(fps),"-i","-","-an","-c:v","libx264","-crf","18",
          "-pix_fmt","yuv420p","-movflags","+faststart",str(silent)]
-    proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
-    previous=None
-    counts=[math.ceil(float(sc["duration"])*fps) for sc in cfg["scenes"]]
-    levels=(envelope[i] if i < len(envelope) else 0.0 for i in range(sum(counts)))
-    jobs=((n,i/fps,next(levels)) for n,total in enumerate(counts) for i in range(total))
-    frames=rendered_frames(cfg,(w,h),jobs,worker_count(sum(counts)))
+    proc=None
+    frames=None
     try:
+        proc=subprocess.Popen(cmd,stdin=subprocess.PIPE,stderr=subprocess.PIPE)
+        counts=[math.ceil(float(sc["duration"])*fps) for sc in cfg["scenes"]]
+        levels=(envelope[i] if i < len(envelope) else 0.0 for i in range(sum(counts)))
+        jobs=((n,i/fps,next(levels)) for n,total in enumerate(counts) for i in range(total))
+        frames=rendered_frames(cfg,(w,h),jobs,worker_count(sum(counts),(w,h)))
+        previous=None
         for sc,total in zip(cfg["scenes"],counts):
             duration=float(sc["duration"])
             transition=sc.get("transition")
@@ -805,23 +852,43 @@ def main(src,out):
                 proc.stdin.write(frame.tobytes())
                 frame_index += 1
             previous=last
-        frames.close()  # stop the workers before waiting for FFmpeg
-        proc.stdin.close()
-        if proc.wait()!=0: raise RuntimeError("FFmpeg failed while encoding the video")
-    except Exception:
-        if proc.stdin and not proc.stdin.closed: proc.stdin.close()
-        proc.kill(); raise
-    finally:
         frames.close()
-    if silent!=Path(out):
-        effects=None
-        if events:
-            effects=Path(out).with_name(Path(out).stem+"_sfx.wav")
-            sfx.write_track(effects,events,frame_index/fps)
-        mux_audio(silent,cfg,frame_index/fps,out,effects)
-        silent.unlink()
-        if effects:
-            effects.unlink()
+        frames=None
+        proc.stdin.close()
+        return_code=proc.wait()
+        detail=(proc.stderr.read() or b"").decode("utf-8","replace").strip()
+        if return_code!=0:
+            raise RuntimeError("FFmpeg failed while encoding the video"+(f": {detail}" if detail else ""))
+        if has_audio:
+            effects=None
+            try:
+                if events:
+                    effects=_temporary_output_path(target.with_name(target.stem+"_sfx.wav"))
+                    sfx.write_track(effects,events,frame_index/fps)
+                mux_audio(silent,cfg,frame_index/fps,final_temp,effects)
+            finally:
+                if effects:
+                    effects.unlink(missing_ok=True)
+        os.replace(final_temp,target)
+    except Exception:
+        if proc is not None and proc.poll() is None:
+            try:
+                if proc.stdin and not proc.stdin.closed:
+                    proc.stdin.close()
+            except (BrokenPipeError,OSError):
+                pass
+            proc.kill()
+            proc.wait()
+        raise
+    finally:
+        if frames is not None:
+            frames.close()
+        if proc is not None and proc.stderr:
+            proc.stderr.close()
+        if silent != target:
+            silent.unlink(missing_ok=True)
+        if final_temp != target and final_temp != silent:
+            final_temp.unlink(missing_ok=True)
 
 if __name__=="__main__":
     args=sys.argv[1:]
