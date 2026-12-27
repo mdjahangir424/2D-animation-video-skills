@@ -259,9 +259,9 @@ python alignment_benchmark.py gold.json candidate.json --tolerance-ms 50 --minim
 The report includes missing/unexpected IDs, invalid intervals, label mismatches,
 coverage, start/end/boundary mean absolute error, median and p95 boundary error,
 and the percentage of boundaries inside the tolerance. The default gate requires
-95% interval coverage and exact labels. The default 50 ms boundary tolerance is
-a review threshold, not a claim that all Bengali phonemes can be aligned to that
-accuracy. A trustworthy benchmark needs manually reviewed audio annotations,
+95% interval coverage, exact labels, and at least 95% of compared boundaries
+within the configured tolerance (50 ms by default). These are benchmark thresholds,
+not a claim that all Bengali phonemes can be aligned to that accuracy. A trustworthy benchmark needs manually reviewed audio annotations,
 multiple speakers, dialects, speaking rates, and clean/noisy recordings. This
 module scores an aligner; it does not perform forced alignment.
 
