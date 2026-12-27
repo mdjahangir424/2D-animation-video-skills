@@ -243,7 +243,9 @@ def build(text, portrait=False, base=None, workdir=None, speak=None):
             partner = conversation_partner(speaker, beat_index, source["beats"], people)
             target2 = None
             shot_target = speaker
-            if beat_type == "reaction" and partner and "reaction" not in mods:
+            # Explicit reaction cuts show the listener; inferred emotional
+            # reactions stay on the speaking character to preserve the acting.
+            if "reaction" in mods and partner:
                 shot_target = partner
             if shot in ("two_shot", "over_shoulder"):
                 others = [name for name in people if name != speaker]
