@@ -103,3 +103,57 @@ def test_synthesis_reports_provider_error(monkeypatch, tmp_path):
     with pytest.raises(tts.VoiceError, match="voice quota exceeded"):
         tts._synthesize_elevenlabs("বাংলা কথা", tmp_path / "voice.mp3", profile)
     assert not (tmp_path / "voice.mp3").exists()
+
+
+def test_personal_voice_rejects_empty_audio_response(monkeypatch, tmp_path):
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-api-key")
+    response = types.SimpleNamespace(content=b"", raise_for_status=lambda: None)
+    monkeypatch.setitem(sys.modules, "requests", types.SimpleNamespace(
+        post=lambda *args, **kwargs: response))
+    output = tmp_path / "empty.mp3"
+
+    with pytest.raises(tts.VoiceError, match="empty audio"):
+        tts._synthesize_elevenlabs("বাংলা কথা", output, {
+            "provider": "elevenlabs", "voice_id": "voice-123"})
+    assert not output.exists()
+
+
+def test_story_build_uses_personal_voice_for_narration_and_dialogue(
+        monkeypatch, tmp_path):
+    import story
+
+    profile_file = tmp_path / "profile.json"
+    profile_file.write_text(json.dumps({
+        "provider": "elevenlabs", "voice_id": "voice-story-test",
+    }), encoding="utf-8")
+    monkeypatch.setenv("ANIMATION_VOICE_PROFILE", str(profile_file))
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-api-key")
+
+    generated_texts = []
+
+    def fake_post(url, **kwargs):
+        assert url.endswith("/voice-story-test")
+        generated_texts.append(kwargs["json"]["text"])
+        return types.SimpleNamespace(content=b"mock-mp3", raise_for_status=lambda: None)
+
+    monkeypatch.setitem(sys.modules, "requests", types.SimpleNamespace(post=fake_post))
+    monkeypatch.setattr(story, "_length", lambda path: 1.0)
+
+    def fake_ffmpeg(command, **kwargs):
+        output = command[-1]
+        with open(output, "wb") as audio:
+            audio.write(b"mock-mixed-wav")
+        return types.SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(story.subprocess, "run", fake_ffmpeg)
+    monkeypatch.setattr(story.render, "validate", lambda config: None)
+
+    script = "রাহিম = boy\nসকালে রাহিম মাঠে গেল।\nরাহিম: মা, আমি আসছি!"
+    config = story.build(script, base=tmp_path, workdir=tmp_path, speak=tts.synthesize)
+
+    assert generated_texts == ["সকালে রাহিম মাঠে গেল।", "মা, আমি আসছি!"]
+    assert config["audio"] == str((tmp_path / "voices.wav").resolve())
+    assert (tmp_path / "voices.wav").read_bytes() == b"mock-mixed-wav"
+    rahim = next(obj for obj in config["scenes"][0]["objects"] if obj.get("name") == "রাহিম")
+    assert rahim["lip_sync"] is True
+    assert len(rahim["speaking"]) == 1
