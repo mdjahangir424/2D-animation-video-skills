@@ -1,7 +1,6 @@
 """Streamlit controls for enrolling and managing a private ElevenLabs voice."""
 from __future__ import annotations
 
-import os
 import tempfile
 from pathlib import Path
 
@@ -49,9 +48,6 @@ def render_voice_settings(st) -> None:
             key="personal_voice_api_key",
             help="শুধু এই অ্যাপ সেশনে ব্যবহার হবে; কোনো ফাইলে লেখা হবে না।",
         )
-        if api_key.strip():
-            os.environ["ELEVENLABS_API_KEY"] = api_key.strip()
-
         st.markdown("**১. নিজের ভয়েস যুক্ত করুন**")
         voice_name = st.text_input(
             "ভয়েসের নাম", value="আমার বাংলা ভয়েস", key="personal_voice_name"
@@ -77,7 +73,7 @@ def render_voice_settings(st) -> None:
                 with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as handle:
                     handle.write(sample.getvalue())
                     temp_path = Path(handle.name)
-                result = voice_profile.enroll(temp_path, voice_name.strip(), confirmed=True)
+                result = voice_profile.enroll(temp_path, voice_name.strip(), confirmed=True, api_key=api_key.strip())
                 st.success(f"ভয়েস যুক্ত হয়েছে: {result.get('voice_name', voice_name)}")
                 st.info("এখন গল্প/সংলাপ তৈরির সময় অটো ভয়েস ব্যবহার করলে এই ভয়েস নেওয়া হবে।")
             except Exception as exc:
@@ -102,7 +98,7 @@ def render_voice_settings(st) -> None:
             try:
                 with tempfile.TemporaryDirectory(prefix="voice_test_") as folder:
                     output = Path(folder) / "personal_voice_test.mp3"
-                    tts.synthesize(test_text.strip(), None, output)
+                    tts.synthesize(test_text.strip(), None, output, api_key=api_key.strip())
                     st.audio(output.read_bytes(), format="audio/mp3")
             except Exception as exc:
                 st.error(f"ভয়েস টেস্ট তৈরি হয়নি: {exc}")
