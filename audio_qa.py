@@ -130,7 +130,13 @@ def audit_audio(path, *, silence_threshold_db=-45.0, min_silence_duration=0.5,
         })
     if report["silence"]:
         report["warnings"].append(f"Detected {len(report['silence'])} silence interval(s) at the configured threshold.")
-    if rms is not None and rms <= silence_threshold_db:
+    full_track_silence = (
+        bool(report["silence"])
+        and report["silence"][0]["start"] <= 0.01
+        and report["silence"][-1]["end"] >= duration - 0.05
+        and sum(item["duration"] for item in report["silence"]) >= duration - 0.05
+    )
+    if (rms is not None and rms <= silence_threshold_db) or full_track_silence:
         report["warnings"].append("The audio track is effectively silent at the configured threshold.")
 
     report["passed"] = not report["errors"]
