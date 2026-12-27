@@ -45,7 +45,10 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Added CSV export of word/phoneme intervals with mapped visemes and speaker IDs for manual review.
 - Timing remains estimated inside Whisper word boundaries; this is not acoustic forced alignment. Speaker-specific audio attribution must be supplied/verified by the caller.
 - Current limitation: the CI voice sample uses audio-energy mouth motion; its QA validates speaker timing/ownership but does not prove acoustic phoneme alignment or visually certify mouth-to-audio synchronization.\n- Added `alignment_benchmark.py` to score normalized word and phoneme intervals against manually reviewed reference timelines, including coverage, label mismatch, boundary MAE/median/p95, and configurable tolerance gates. This is an evaluation harness, not an aligner.
-- Remaining: prepare a licensed, manually reviewed Bengali gold set; integrate and compare a real forced-aligner backend; connect accepted phone timings to per-speaker mouth animation; validate multi-speaker voice consistency and inspect rendered mouth poses.
+- Added an optional adapter for an externally installed Bengali MFA `align.py` backend. It invokes the aligner, parses Praat long-format word/phone tiers, and exports normalized JSON for the benchmark evaluator.
+- Added mocked-backend tests for TextGrid parsing, phone-to-word ownership, malformed timing, output serialization, and missing audio.
+- Backend selection: the Bengali MFA model package is an optional, separately installed candidate (CC BY-SA 4.0, gated access, Linux/macOS/WSL2 path); no model weights or third-party code are downloaded or bundled by this project. Review license terms before use.
+- Remaining: run the adapter against the real model on reviewed Bengali recordings; build a licensed manually reviewed gold set; measure real alignment accuracy; connect accepted phone timings to per-speaker mouth animation; validate multi-speaker voice consistency and inspect rendered mouth poses.
 
 ### NG-5 — Environment and asset continuity
 - Build reusable environment layouts and layered parallax assets.
