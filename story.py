@@ -34,6 +34,7 @@ from interaction_planner import KINDS as INTERACTION_KINDS, infer_interaction, p
 from group_acting import GROUP_KINDS, infer_group_action, plan_group_action
 from background_acting import infer_background_reaction, plan_background_reaction
 from crowd_intelligence import plan_crowd_behavior
+from reaction_intelligence import SUPPORTED_EMOTIONS, plan_character_reaction
 
 FPS = 24
 NARRATORS = ("বর্ণনা", "narrator")
@@ -249,7 +250,7 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
             x = min(max(x, size_of * 0.66), width - size_of * 0.66)  # never cut off at the edge
             objects.append({"type": "animal", "name": animal, "x": x, "y": height * 0.93,
                             "size": size_of, "facing": 1 if x < width / 2 else -1})
-        captions, shots, sounds, interactions, group_actions, background_reactions, crowd_behaviors = [], [], [], [], [], [], []
+        captions, shots, sounds, interactions, group_actions, background_reactions, crowd_behaviors, character_reactions = [], [], [], [], [], [], [], []
         t = LEAD
         for beat_index, beat in enumerate(source["beats"]):
             if "sound" in beat:
@@ -287,6 +288,18 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
                 actor["speaking"].append([start, end])
                 cues = plan_beat(beat["text"], mods)
                 action = {"at": start, "arm_pose": cues["arm_pose"], "expression": cues["expression"]}
+                reaction_emotion = next(
+                    (mod for mod in mods if mod in SUPPORTED_EMOTIONS),
+                    None,
+                ) or infer_emotion(beat["text"])
+                if partner and reaction_emotion in SUPPORTED_EMOTIONS:
+                    reaction = plan_character_reaction(
+                        partner, speaker, reaction_emotion, start,
+                        duration=min(2.0, max(0.5, end - start)),
+                        listener_x=actors[partner]["x"], speaker_x=actor["x"],
+                    )
+                    character_reactions.append(reaction)
+                    actors[partner]["actions"] += reaction["actions"][partner]
                 if partner:
                     action["look"] = gaze_offset(actor["x"], actors[partner]["x"])
                     actors[partner]["actions"].append({
@@ -402,7 +415,8 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
                  "transition": {"type": "fade" if index == 0 else "crossfade", "duration": 0.4},
                  "objects": objects, "captions": captions, "shots": shots, "sounds": sounds,
                  "interactions": interactions, "group_actions": group_actions,
-                 "background_reactions": background_reactions, "crowd_behaviors": crowd_behaviors}
+                 "background_reactions": background_reactions, "crowd_behaviors": crowd_behaviors,
+                 "character_reactions": character_reactions}
         if source["weather"]:
             scene["weather"] = source["weather"]
         scenes.append(scene)
