@@ -273,9 +273,21 @@ def show(st, render_video) -> None:
     if st.button("ভিডিও তৈরি করুন", type="primary", key="render_button"):
         output = Path(project["work"]) / "video.mp4"
         try:
-            render.validate(config)
+            render_config = copy.deepcopy(config)
+            muted = st.session_state.get(f"ng16_{project['id']}_track_state", {})
+            if muted.get("Voice", {}).get("muted"):
+                render_config["voice_volume"] = 0.0
+            if muted.get("Music", {}).get("muted"):
+                render_config["music_volume"] = 0.0
+            if muted.get("SFX", {}).get("muted"):
+                for scene in render_config.get("scenes", []):
+                    scene["sounds"] = []
+            if muted.get("Dialogue", {}).get("muted"):
+                for scene in render_config.get("scenes", []):
+                    scene["captions"] = []
+            render.validate(render_config)
             with st.spinner("ভিডিও render হচ্ছে..."):
-                render_video(config, str(output))
+                render_video(render_config, str(output))
             st.session_state["video"] = (project["id"], str(output), json.dumps(config, sort_keys=True))
         except FileNotFoundError as exc:
             st.error(f"{exc}\nFFmpeg ও FFprobe ইনস্টল করে PATH-এ যোগ করুন।")
