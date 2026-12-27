@@ -15,6 +15,7 @@ from environments import draw_environment, draw_prop, NAMES as ENVIRONMENTS, PRO
 from animals import draw_animal, NAMES as ANIMALS
 import sfx
 import audio_timeline
+import audio_mastering
 from weather import draw_weather, grade, time_tint, darkness, WEATHER, TIMES
 
 BUNDLED_FONT = ROOT / "assets" / "fonts" / "NotoSansBengali.ttf"
@@ -674,7 +675,7 @@ def mux_audio(video, cfg, length, out, effects=None):
         fade=f"afade=t=out:st={max(0,length-1.5)}:d=1.5"
         if voice:
             graph=(f"[1:a]{audio_timeline.ffmpeg_audio_filter('voice', cfg, length)},apad,asplit=2[v1][v2];"
-                   f"[2:a]{audio_timeline.ffmpeg_audio_filter('music', cfg, length)},apad[m];[m][v1]sidechaincompress=threshold=0.03:ratio=6:release=350[duck];"
+                   f"[2:a]{audio_timeline.ffmpeg_audio_filter('music', cfg, length)},apad[m];[m][v1]{audio_mastering.ducking_filter(cfg)}[duck];"
                    f"[duck][v2]amix=inputs=2:duration=first:normalize=0,{fade}[a]")
         else:
             graph=f"[1:a]{audio_timeline.ffmpeg_audio_filter('music', cfg, length)},apad,{fade}[a]"
@@ -683,7 +684,7 @@ def mux_audio(video, cfg, length, out, effects=None):
     if effects and voice and not music:  # music and ambience step back while someone speaks
         cmd+=["-i",str(effects)]
         graph=(f"[1:a]{audio_timeline.ffmpeg_audio_filter('voice', cfg, length)},apad,asplit=2[v1][v2];"
-               "[2:a]apad[fx];[fx][v1]sidechaincompress=threshold=0.03:ratio=5:release=400[duck];"
+               f"[2:a]apad[fx];[fx][v1]{audio_mastering.ducking_filter(cfg)}[duck];"
                "[duck][v2]amix=inputs=2:duration=first:normalize=0[a]")
     elif effects:
         index=cmd.count("-i")
@@ -698,7 +699,7 @@ def mux_audio(video, cfg, length, out, effects=None):
         mix=Path(work)/"mix.wav"
         subprocess.run(cmd+["-filter_complex",graph,"-map","[a]","-c:a","pcm_f32le",
                             "-t",f"{length:.3f}",str(mix)],check=True)
-        level=f"volume={loudness_gain(mix):.2f}dB,alimiter=limit={PEAK_LIMIT}:level=disabled,aresample=48000"
+        level=audio_mastering.mastering_filter(cfg)
         subprocess.run(["ffmpeg","-y","-loglevel","error","-i",str(video),"-i",str(mix),
                         "-map","0:v:0","-map","1:a","-c:v","copy","-af",level,"-c:a","aac","-b:a","192k",
                         "-t",f"{length:.3f}","-movflags","+faststart",str(out)],check=True)
