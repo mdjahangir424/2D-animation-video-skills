@@ -14,7 +14,6 @@ def validate_motion_timeline(actions, duration=None):
     """Validate action timing and simultaneous state conflicts for one character."""
     if not isinstance(actions, list):
         raise TypeError("character actions must be a list")
-    previous_at = -math.inf
     simultaneous = {}
     for index, action in enumerate(actions):
         if not isinstance(action, dict):
@@ -27,8 +26,6 @@ def validate_motion_timeline(actions, duration=None):
             raise ValueError(f"action {index + 1} time must be finite and non-negative")
         if duration is not None and at > float(duration) + 1e-6:
             raise ValueError(f"action {index + 1} starts after the scene duration")
-        # The renderer sorts actions, so out-of-order source data is valid.
-        previous_at = max(previous_at, at)
         for key in ("blend", "duration"):
             if key in action:
                 try:
@@ -37,6 +34,8 @@ def validate_motion_timeline(actions, duration=None):
                     raise ValueError(f"action {index + 1} '{key}' must be numeric") from None
                 if not math.isfinite(value) or value < 0:
                     raise ValueError(f"action {index + 1} '{key}' must be finite and non-negative")
+        if "walk" in action and not isinstance(action["walk"], bool):
+            raise ValueError(f"action {index + 1} walk must be boolean")
         state_keys = set(action) & {"walk", "gait", "view", "facing", "sit", "hold"}
         slot = simultaneous.setdefault(at, {})
         for key in state_keys:
