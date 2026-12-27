@@ -12,7 +12,7 @@ def test_defaults_preserve_web_video_mastering_target():
 
 
 @pytest.mark.parametrize("settings", [
-    {"master_volume": -0.1}, {"master_volume": 2.1},
+    {"master_volume": -0.1}, {"master_volume": 2.1}, {"sfx_bus_volume": 2.1},
     {"target_lufs": -30}, {"target_lufs": -8},
     {"true_peak_dbfs": 0}, {"true_peak_dbfs": -10},
     {"lra": 0}, {"ducking_ratio": 21},
@@ -61,3 +61,7 @@ def test_pre_export_report_flags_invalid_settings_and_silent_master():
     silent = audio_mastering.pre_export_report({"audio": "voice.wav",
                                                 "audio_mastering": {"master_volume": 0}})
     assert any("zero" in warning for warning in silent["warnings"])
+
+
+def test_sfx_bus_filter_applies_global_gain():
+    assert audio_mastering.sfx_bus_filter({"audio_mastering": {"sfx_bus_volume": 0.4}}) == "volume=0.4000"
