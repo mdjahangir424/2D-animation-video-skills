@@ -420,3 +420,29 @@ alongside the 1-minute and 5-minute render checks. See
 `docs/NG10_RESUMABLE_RENDER_INTEGRATION.md`.
 
 
+
+
+### NG-11 real FFmpeg recovery and Windows validation
+
+Run the real-encoder recovery test with FFmpeg and ffprobe installed:
+
+```bash
+pytest -q tests/test_render_checkpoint_ffmpeg.py
+```
+
+It simulates a process interruption after persisted frames, preserves an existing
+completed output, resumes from the checkpoint, creates an actual H.264 MP4 with
+FFmpeg, and runs full media decode QA. This is process interruption testing, not
+physical power-loss validation.
+
+Measure the complete checkpoint render, FFmpeg encode, and decode path on the target
+computer:
+
+```powershell
+python scripts/render_recovery_benchmark.py project.json output.mp4 --report artifacts/windows-render-report.json
+```
+
+The report records platform, CPU count, Python/FFmpeg versions, elapsed time,
+end-to-end FPS, output/checkpoint sizes, resume cursor, and media QA. Follow
+`docs/NG11_REAL_FFMPEG_WINDOWS_VALIDATION.md` for the Windows interruption checklist
+and the required hardware details. CI does not replace a real Windows hardware test.
