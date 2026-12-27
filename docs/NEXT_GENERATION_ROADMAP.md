@@ -44,7 +44,8 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Added a machine-readable review report for malformed intervals, overlap, word coverage, audio-duration overruns, and speaker attribution.
 - Added CSV export of word/phoneme intervals with mapped visemes and speaker IDs for manual review.
 - Timing remains estimated inside Whisper word boundaries; this is not acoustic forced alignment. Speaker-specific audio attribution must be supplied/verified by the caller.
-- Current limitation: the CI voice sample uses audio-energy mouth motion; its QA validates speaker timing/ownership but does not prove acoustic phoneme alignment or visually certify mouth-to-audio synchronization.\n- Remaining: evaluate forced-alignment candidates against Bengali recordings; connect reviewed phoneme timelines to each speaker's mouth animation; validate multi-speaker voice consistency and visually inspect rendered mouth poses.
+- Current limitation: the CI voice sample uses audio-energy mouth motion; its QA validates speaker timing/ownership but does not prove acoustic phoneme alignment or visually certify mouth-to-audio synchronization.\n- Added `alignment_benchmark.py` to score normalized word and phoneme intervals against manually reviewed reference timelines, including coverage, label mismatch, boundary MAE/median/p95, and configurable tolerance gates. This is an evaluation harness, not an aligner.
+- Remaining: prepare a licensed, manually reviewed Bengali gold set; integrate and compare a real forced-aligner backend; connect accepted phone timings to per-speaker mouth animation; validate multi-speaker voice consistency and inspect rendered mouth poses.
 
 ### NG-5 — Environment and asset continuity
 - Build reusable environment layouts and layered parallax assets.
