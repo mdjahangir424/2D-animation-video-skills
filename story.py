@@ -211,7 +211,7 @@ def build(text, portrait=False, base=None, workdir=None, speak=None):
             slot = stage_order.index(name)
             x = width * (slot + 1) / (len(stage_order) + 1)
             actors[name] = {"type": "person", "name": name, "character_id": name,
-                            "preset": cast[name], "x": x, "y": floor, "size": size,
+                            "speaker_id": name, "preset": cast[name], "x": x, "y": floor, "size": size,
                             "facing": 1 if x <= width / 2 else -1, "speaking": [], "actions": []}
         objects = list(actors.values())
         for i, animal in enumerate(source["animals"]):
@@ -283,7 +283,18 @@ def build(text, portrait=False, base=None, workdir=None, speak=None):
                     actor["lip_sync"] = True
             # Spoken lines are captions: every speaker is framed close, where a bubble
             # above the head would leave the picture.
-            captions.append({"start": start, "end": end, "text": beat["text"]})
+            caption = {"start": start, "end": end, "text": beat["text"]}
+            if speaker:
+                # Stable machine-readable attribution for later alignment and
+                # multi-speaker QA; emotion mirrors the expression actually used.
+                caption["speaker_id"] = speaker
+                caption["speaker"] = speaker
+                caption["emotion"] = action["expression"]
+            else:
+                caption["speaker_id"] = None
+                caption["speaker"] = "narrator"
+                caption["emotion"] = "neutral"
+            captions.append(caption)
             t += seconds + GAP
         duration = math.ceil((t - GAP + TAIL) * FPS) / FPS
         sounds += scene_sounds(source["env"], source["time"], source["weather"], duration,
