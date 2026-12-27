@@ -72,7 +72,9 @@ def test_split_caption_preserves_text_and_creates_two_adjacent_clips():
 
 
 def test_split_sfx_preserves_event_and_splits_duration():
-    edited = timeline_editor.split_clip(sample(), "scene:0:sound:0", 3.7)
+    config = sample()
+    config["scenes"][0]["sounds"][0]["duration"] = 0.5
+    edited = timeline_editor.split_clip(config, "scene:0:sound:0", 3.7)
     sounds = edited["scenes"][0]["sounds"]
     assert [(item["at"], item["duration"]) for item in sounds] == [(3.5, 0.2), (3.7, 0.3)]
 
@@ -91,7 +93,7 @@ def test_duplicate_caption_is_placed_after_original():
 
 def test_duplicate_rejects_copy_outside_scene():
     with pytest.raises(ValueError, match="inside its original scene"):
-        timeline_editor.duplicate_clip(sample(), "scene:1:caption:0")
+        timeline_editor.duplicate_clip(sample(), "scene:1:sound:0")
 
 
 def test_delete_caption_and_sfx():
