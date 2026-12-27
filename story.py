@@ -33,6 +33,7 @@ from cinematography import choose_shot, classify_beat, conversation_partner, gaz
 from interaction_planner import KINDS as INTERACTION_KINDS, infer_interaction, plan_interaction
 from group_acting import GROUP_KINDS, infer_group_action, plan_group_action
 from background_acting import infer_background_reaction, plan_background_reaction
+from crowd_intelligence import plan_crowd_behavior
 
 FPS = 24
 NARRATORS = ("বর্ণনা", "narrator")
@@ -248,7 +249,7 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
             x = min(max(x, size_of * 0.66), width - size_of * 0.66)  # never cut off at the edge
             objects.append({"type": "animal", "name": animal, "x": x, "y": height * 0.93,
                             "size": size_of, "facing": 1 if x < width / 2 else -1})
-        captions, shots, sounds, interactions, group_actions, background_reactions = [], [], [], [], [], []
+        captions, shots, sounds, interactions, group_actions, background_reactions, crowd_behaviors = [], [], [], [], [], [], []
         t = LEAD
         for beat_index, beat in enumerate(source["beats"]):
             if "sound" in beat:
@@ -346,9 +347,17 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
                         positions={name: actors[name]["x"] for name in background_people + [speaker]},
                     )
                     background_reactions.append(event)
+                    crowd_event = plan_crowd_behavior(
+                        background_people, speaker, start,
+                        duration=min(2.5, max(0.5, end - start)),
+                        positions={name: actors[name]["x"] for name in background_people + [speaker]},
+                        seed=f"{index}:{beat_index}",
+                    )
+                    crowd_behaviors.append(crowd_event)
                     for participant in background_people:
                         actors[participant]["actions"] += [
                             event["actions"][participant],
+                            *crowd_event["behaviors"][participant]["actions"],
                             {"at": event["end"], "arm_pose": "swing", "expression": "neutral"},
                         ]
                 if "head_nod" in cues:
@@ -393,7 +402,7 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
                  "transition": {"type": "fade" if index == 0 else "crossfade", "duration": 0.4},
                  "objects": objects, "captions": captions, "shots": shots, "sounds": sounds,
                  "interactions": interactions, "group_actions": group_actions,
-                 "background_reactions": background_reactions}
+                 "background_reactions": background_reactions, "crowd_behaviors": crowd_behaviors}
         if source["weather"]:
             scene["weather"] = source["weather"]
         scenes.append(scene)
