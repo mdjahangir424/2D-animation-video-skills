@@ -56,6 +56,13 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Remaining: assemble a genuinely licensed/consented recording set, obtain independent Bengali phonetics review of word/phone boundaries, then run the optional MFA adapter and benchmark. No real acoustic alignment accuracy is claimed yet.
 - Remaining: run the adapter against the real model on reviewed Bengali recordings; build a licensed manually reviewed gold set; measure real alignment accuracy; connect accepted phone timings to per-speaker mouth animation; validate multi-speaker voice consistency and inspect rendered mouth poses.
 
+### NG-25 — Advanced group acting and multi-character coordination (implemented on feature branch; review pending)
+- Added conservative Bengali/English inference for explicit group cheering, surprise, attention, and applause cues.
+- Added explicit group direction modifiers and validated group-event metadata with a focal character, shared timing, deterministic stagger, and per-character renderer-compatible actions.
+- Integrated group actions into story compilation without changing existing character or interaction planning.
+- Added planner and compiler regression tests plus usage/limitation documentation.
+- Remaining: inspect actual multi-character rendered samples for visual staging, overlapping limbs, and timing quality; this planner does not perform crowd simulation or collision avoidance.
+
 ### NG-5 — Environment and asset continuity
 - Build reusable environment layouts and layered parallax assets.
 - Add asset manifests, deterministic seeds, lighting/weather continuity, and safe placement checks.
