@@ -359,7 +359,7 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
         scene = {"duration": duration, "mood": mood, "environment": source["env"], "time": source["time"],
                  "transition": {"type": "fade" if index == 0 else "crossfade", "duration": 0.4},
                  "objects": objects, "captions": captions, "shots": shots, "sounds": sounds,
-                 "interactions": interactions}
+                 "interactions": interactions, "group_actions": group_actions}
         if source["weather"]:
             scene["weather"] = source["weather"]
         scenes.append(scene)
