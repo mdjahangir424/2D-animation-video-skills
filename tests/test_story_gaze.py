@@ -30,9 +30,9 @@ def test_explicit_camera_direction_stays_authoritative_with_gaze_planning():
 
 def test_reaction_beat_frames_the_conversation_partner():
     script = (
-        "মা = woman\\nরাহিম = boy\\n@ village\\n"
-        "মা (reaction): কী বললি?\\n"
-        "রাহিম: আমি আর যাব না।\\n"
+        "মা = woman\nরাহিম = boy\n@ village\n"
+        "মা (reaction): কী বললি?\n"
+        "রাহিম: আমি আর যাব না।\n"
     )
     scene = story.build(script)["scenes"][0]
     assert scene["shots"][0]["shot"] == "closeup"
@@ -42,8 +42,8 @@ def test_reaction_beat_frames_the_conversation_partner():
 
 def test_insert_beat_uses_character_closeup_and_keeps_shot_schema():
     script = (
-        "মা = woman\\n@ village\\n"
-        "মা (insert): এই যে চিঠি।\\n"
+        "মা = woman\n@ village\n"
+        "মা (insert): এই যে চিঠি।\n"
     )
     scene = story.build(script)["scenes"][0]
     assert scene["shots"][0]["shot"] == "closeup"
@@ -53,9 +53,9 @@ def test_insert_beat_uses_character_closeup_and_keeps_shot_schema():
 
 def test_closing_cue_returns_to_establishing_wide():
     script = (
-        "মা = woman\\n@ village\\n"
-        "মা: আজ অনেক কাজ হলো।\\n"
-        "দিনের শেষে সবাই বাড়ি ফিরল।\\n"
+        "মা = woman\n@ village\n"
+        "মা: আজ অনেক কাজ হলো।\n"
+        "দিনের শেষে সবাই বাড়ি ফিরল।\n"
     )
     scene = story.build(script)["scenes"][0]
     assert scene["shots"][-1]["shot"] == "wide"
