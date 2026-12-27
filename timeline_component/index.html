@@ -21,7 +21,7 @@ let data={duration:1,tracks:{},trackState:{},canUndo:false,canRedo:false};
 const root=document.getElementById('timeline'), viewport=document.getElementById('viewport');
 let pps=48, duration=Math.max(.1,data.duration), drag=null, state=data.trackState||{};
 const tracks=data.tracks;
-function send(payload){const msg={isStreamlitMessage:true,type:'streamlit:setComponentValue',value:payload};window.parent.postMessage(msg,'*')}
+function send(payload){const msg={isStreamlitMessage:true,type:'streamlit:setComponentValue',value:{...payload,eventId:Date.now().toString()+Math.random().toString(16).slice(2)}};window.parent.postMessage(msg,'*')}
 function render(){
  const width=Math.max(650,duration*pps);root.innerHTML='';
  const ruler=document.createElement('div');ruler.className='ruler';ruler.style.width=width+'px';
@@ -30,7 +30,7 @@ function render(){
  Object.entries(tracks).forEach(([name,clips])=>{
   const lane=document.createElement('div');lane.className='lane';const head=document.createElement('div');head.className='lanehead';head.innerHTML='<b>'+name+'</b>';
   const btns=document.createElement('div');btns.className='trackbuttons';
-  const controls=[['Lock',!!state[name]?.locked,'locked']];
+  const controls=[['Lock',(state[name]?.locked??!['Dialogue','SFX'].includes(name)),'locked']];
   if(['Voice','Music','Dialogue','SFX'].includes(name))controls.push(['Mute',!!state[name]?.muted,'muted']);
   controls.forEach(([label,on,kind])=>{const b=document.createElement('button');b.textContent=(on?'● ':'○ ')+label;b.onclick=()=>send({type:'track',track:name,[kind]:!on});btns.append(b)});
   head.append(btns);lane.append(head);const canvas=document.createElement('div');canvas.className='canvas';canvas.style.width=width+'px';
