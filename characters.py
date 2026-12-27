@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw
 
 from lip_sync import viseme_geometry
 from performance import resolve_profile
+from facial_performance import resolve_facial_state
 
 SS = 3  # supersampling factor
 
@@ -161,6 +162,7 @@ def draw_person(layer, obj, t):
     look_cfg["look"] = act["look"]
     look_cfg["walk"] = act["walk"]
     look_cfg["_blink"] = act["blink"]
+    look_cfg.update({"_facial_" + key: value for key, value in resolve_facial_state(look_cfg, t).items()})
     size = float(obj.get("size", 180))
     headroom = max([float(a.get("jump", 0)) for a in obj.get("actions", [])] + [0.0])
     half_w, top, bottom = 0.6, 1.2 + headroom, 0.08
@@ -388,12 +390,13 @@ def _draw_side(pen, o, t, act):
         pen.d.arc(pen.box(eye_x - hr * 0.15, eye_y - hr * 0.1, eye_x + hr * 0.15, eye_y + hr * 0.14),
                   200, 340, fill=line, width=pen.w(hr * 0.07))
     else:
-        eye_height = max(0.025, 1.0 - blink * 0.9)
+        eye_height = max(0.025, float(o.get("_facial_eye_open", 1.0)) * (1.0 - blink * 0.9) * (1.0 - 0.65 * float(o.get("_facial_squint", 0.0))))
         pen.ellipse(eye_x, eye_y, hr * 0.14, hr * 0.19 * eye_height, fill="#FFFFFF", outline=line, width=0.005)
         gaze = max(-0.07, min(0.07, float(o.get("look", 0)) / max(1.0, float(o.get("size", 180)) * 0.19)))
         pen.ellipse(eye_x + hr * (0.05 + gaze), eye_y + hr * 0.03, hr * 0.08, hr * 0.11 * eye_height, fill="#2A1E1C")
     slant = {"angry": 0.14, "sad": -0.1}.get(expression, 0.0)
-    pen.line([(eye_x - hr * 0.18, eye_y - hr * (0.33 + slant / 2)), (eye_x + hr * 0.17, eye_y - hr * (0.33 - slant / 2))],
+    brow_lift = float(o.get("_facial_brow_raise", 0.0)) * 0.18
+    pen.line([(eye_x - hr * 0.18, eye_y - hr * (0.33 + slant / 2 + brow_lift)), (eye_x + hr * 0.17, eye_y - hr * (0.33 - slant / 2 + brow_lift))],
              hair, hr * 0.075)
     pen.ellipse(hx + hr * 0.45, head_cy + hr * 0.32, hr * 0.13, hr * 0.07, fill=(236, 128, 118, 95))
     if o.get("beard"):
@@ -439,7 +442,7 @@ def _face(pen, o, t, expression, hr, cy, line, hair):
                       200, 340, fill=line, width=pen.w(hr * 0.07))
         else:
             big = 1.18 if expression == "surprised" else 1.0
-            eye_height = max(0.025, 1.0 - blink * 0.9)
+            eye_height = max(0.025, float(o.get("_facial_eye_open", 1.0)) * (1.0 - blink * 0.9) * (1.0 - 0.65 * float(o.get("_facial_squint", 0.0))))
             pen.ellipse(ex, eye_y, hr * 0.17 * big, hr * 0.2 * big * eye_height, fill="#FFFFFF", outline=line, width=0.005)
             px = ex + look * hr * 1.4
             pen.ellipse(px, eye_y + hr * 0.03, hr * 0.095, hr * 0.11 * eye_height, fill="#2A1E1C")
@@ -451,7 +454,8 @@ def _face(pen, o, t, expression, hr, cy, line, hair):
             inner, outer = -0.40, -0.28
         elif expression == "surprised":
             inner, outer = -0.42, -0.42
-        pen.line([(side * hr * 0.24, cy + hr * inner), (side * hr * 0.57, cy + hr * outer)], hair, hr * 0.075)
+        brow_lift = float(o.get("_facial_brow_raise", 0.0)) * 0.18
+        pen.line([(side * hr * 0.24, cy + hr * (inner - brow_lift)), (side * hr * 0.57, cy + hr * (outer - brow_lift))], hair, hr * 0.075)
         pen.ellipse(side * hr * 0.64, cy + hr * 0.3, hr * 0.15, hr * 0.075, fill=(236, 128, 118, 95))
     pen.line([(hr * 0.02, cy + hr * 0.13), (hr * 0.08, cy + hr * 0.27), (hr * 0.0, cy + hr * 0.29)],
              "#B97D68", hr * 0.045)
