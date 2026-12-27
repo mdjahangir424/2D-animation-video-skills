@@ -20,6 +20,15 @@ def registry_path() -> Path:
 def _read_registry() -> dict[str, Any]:
     path = registry_path()
     if not path.exists():
+        # Migrate the original single-profile format transparently.
+        legacy = profile_path()
+        if legacy.is_file():
+            try:
+                profile = json.loads(legacy.read_text(encoding="utf-8"))
+                if isinstance(profile, dict) and profile.get("provider") == "elevenlabs" and profile.get("voice_id"):
+                    return {"version": 1, "active_voice_id": str(profile["voice_id"]), "profiles": [profile]}
+            except (OSError, json.JSONDecodeError):
+                pass
         return {"version": 1, "active_voice_id": None, "profiles": []}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
