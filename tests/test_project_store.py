@@ -50,3 +50,21 @@ def test_invalid_project_data_is_rejected(change):
 
 def test_download_filename_is_sanitized():
     assert project_store.safe_project_filename("../../My Story") == "My_Story.json"
+
+
+def test_scene_timeline_has_cumulative_boundaries_and_labels():
+    segments = project_store.timeline_segments(sample())
+    assert [item["start"] for item in segments] == [0.0, 2.5]
+    assert [item["end"] for item in segments] == [2.5, 5.5]
+    assert segments[0]["label"] == "বাংলা"
+    assert segments[1]["label"] == "field"
+
+
+def test_scene_timeline_rejects_invalid_config():
+    with pytest.raises(ValueError):
+        project_store.timeline_segments({"width": 720, "height": 1280, "fps": 24, "scenes": []})
+
+
+def test_project_output_filename_keeps_single_mp4_extension():
+    config, filename = project_store.loads(project_store.dumps(sample(), "my_story.mp4"))
+    assert filename == "my_story.mp4"
