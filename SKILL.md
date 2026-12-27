@@ -338,3 +338,17 @@ With `--voice`, explicit or confidently inferred dialogue emotion is passed to s
 synthesis. Eleven v3 receives an emotion tag; the Edge-TTS fallback uses conservative
 rate/pitch changes. Narration and ambiguous lines stay neutral. This is not yet
 word-level prosody or pause alignment; listen to the generated audio before delivery.
+
+
+### Advanced voice performance markup (NG-6)
+
+Dialogue and narration may include optional inline delivery markers:
+
+- `[[pause:short]]` — short dramatic pause.
+- `[[pause:long]]` — longer pause.
+- `[[emphasis]]শব্দ বা বাক্যাংশ[[/emphasis]]` — emphasize the enclosed phrase.
+
+Eleven v3 receives its supported pause/emphasis audio tags. Other ElevenLabs models
+remove unsupported markers while preserving the spoken words. Edge-TTS approximates
+pauses with punctuation and emphasis with capitalization; this is not measured timing
+or guaranteed expressive control. Keep markers balanced and review the rendered audio.
