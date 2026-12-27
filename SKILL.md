@@ -242,3 +242,50 @@ python visual_regression.py --output artifacts/ng2-character-contact-sheet.png
 The end-to-end GitHub Actions workflow also attaches this sheet to its 1-minute and
 5-minute render artifacts. Automated sheets make regressions easier to compare; they
 do not replace review of the actual MP4 output.
+
+
+## Forced-alignment evaluation (benchmark only)
+
+The optional `alignment_benchmark.py` command compares normalized aligner output
+against a manually reviewed reference JSON. Both files use `words` and `phonemes`
+arrays; each interval should have a stable `id`, a label (`word` or `phoneme`),
+and finite positive `start`/`end` seconds. The hypothesis may include an
+`aligner` name and the reference may include a `reference_id`.
+
+```bash
+python alignment_benchmark.py gold.json candidate.json --tolerance-ms 50 --minimum-coverage 0.95
+```
+
+The report includes missing/unexpected IDs, invalid intervals, label mismatches,
+coverage, start/end/boundary mean absolute error, median and p95 boundary error,
+and the percentage of boundaries inside the tolerance. The default gate requires
+95% interval coverage, exact labels, and at least 95% of compared boundaries
+within the configured tolerance (50 ms by default). These are benchmark thresholds,
+not a claim that all Bengali phonemes can be aligned to that accuracy. A trustworthy benchmark needs manually reviewed audio annotations,
+multiple speakers, dialects, speaking rates, and clean/noisy recordings. This
+module scores an aligner; it does not perform forced alignment.
+
+
+## Optional Bengali forced alignment backend
+
+The optional `bengali_forced_aligner.py` adapter can call a separately installed
+Bengali Montreal Forced Aligner package that exposes `align.py`. It writes the
+UTF-8 transcript to a temporary `.lab` file, invokes the external aligner, parses
+Praat long-format TextGrid `words` and `phones` tiers, and exports normalized
+JSON compatible with `alignment_benchmark.py`.
+
+```bash
+python bengali_forced_aligner.py narration.wav "বাংলা ট্রান্সক্রিপ্ট এখানে" \
+  --aligner-script /path/to/montreal_forced_aligner_bangla/align.py \
+  --output aligned.json
+python alignment_benchmark.py gold.json aligned.json
+```
+
+The adapter does not download model weights, install Kaldi, or bundle third-party
+assets. One candidate backend is the gated `chaos24/montreal_forced_aligner_bangla`
+model package (CC BY-SA 4.0); users must review and accept its access and license
+terms, provide attribution, and share adaptations under the same license. Its
+published installation path requires Linux/macOS or WSL2 because a native Windows
+Kaldi build is not provided. Keep it optional and separately installed. Alignment
+output is still a hypothesis: manually inspect TextGrid boundaries and compare
+against reviewed gold audio before using phone timings for character mouth motion.

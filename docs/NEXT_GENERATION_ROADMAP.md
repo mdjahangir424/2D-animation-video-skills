@@ -38,13 +38,20 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Remaining: improve multi-character blocking and verify safe-frame composition with actual landscape and portrait rendered samples; object-specific insert shots remain future work.
 
 ### NG-4 — Bengali speech and lip-sync (in progress)
-- Added stable `speaker_id` metadata to speaking character objects and dialogue captions; captions carry the acting expression as emotion, while narration is explicitly labeled.\n- Added speaker-aware lip-sync QA for caption-to-character ownership, speaking-interval coverage, optional phoneme-to-viseme sampling, and wrong-speaker phoneme detection.\n- Updated the Bengali voice-sample workflow to compile a real voiced story, save scene JSON, run speaker-aware QA, render the MP4, and upload the report with the media artifact.
+- Added stable `speaker_id` metadata to speaking character objects and dialogue captions; captions carry the acting expression as emotion, while narration is explicitly labeled.
+- Added speaker-aware lip-sync QA for caption-to-character ownership, speaking-interval coverage, optional phoneme-to-viseme sampling, and wrong-speaker phoneme detection.
+- Updated the Bengali voice-sample workflow to compile a real voiced story, save scene JSON, run speaker-aware QA, render the MP4, and upload the report with the media artifact.
 - Added compiler regression coverage for two-character speaker/emotion attribution and narration metadata.
 - Existing foundation: Whisper Bengali word timestamps, eSpeak NG phonemization, duration-weighted phone intervals, IPA-to-viseme mapping, and character mouth geometry.
 - Added a machine-readable review report for malformed intervals, overlap, word coverage, audio-duration overruns, and speaker attribution.
 - Added CSV export of word/phoneme intervals with mapped visemes and speaker IDs for manual review.
 - Timing remains estimated inside Whisper word boundaries; this is not acoustic forced alignment. Speaker-specific audio attribution must be supplied/verified by the caller.
-- Current limitation: the CI voice sample uses audio-energy mouth motion; its QA validates speaker timing/ownership but does not prove acoustic phoneme alignment or visually certify mouth-to-audio synchronization.\n- Remaining: evaluate forced-alignment candidates against Bengali recordings; connect reviewed phoneme timelines to each speaker's mouth animation; validate multi-speaker voice consistency and visually inspect rendered mouth poses.
+- Current limitation: the CI voice sample uses audio-energy mouth motion; its QA validates speaker timing/ownership but does not prove acoustic phoneme alignment or visually certify mouth-to-audio synchronization.
+- Added `alignment_benchmark.py` to score normalized word and phoneme intervals against manually reviewed reference timelines, including coverage, label mismatch, boundary MAE/median/p95, and configurable tolerance gates. This is an evaluation harness, not an aligner.
+- Added an optional adapter for an externally installed Bengali MFA `align.py` backend. It invokes the aligner, parses Praat long-format word/phone tiers, and exports normalized JSON for the benchmark evaluator.
+- Added mocked-backend tests for TextGrid parsing, phone-to-word ownership, malformed timing, output serialization, and missing audio.
+- Backend selection: the Bengali MFA model package is an optional, separately installed candidate (CC BY-SA 4.0, gated access, Linux/macOS/WSL2 path); no model weights or third-party code are downloaded or bundled by this project. Review license terms before use.
+- Remaining: run the adapter against the real model on reviewed Bengali recordings; build a licensed manually reviewed gold set; measure real alignment accuracy; connect accepted phone timings to per-speaker mouth animation; validate multi-speaker voice consistency and inspect rendered mouth poses.
 
 ### NG-5 — Environment and asset continuity
 - Build reusable environment layouts and layered parallax assets.
