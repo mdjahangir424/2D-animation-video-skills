@@ -13,7 +13,7 @@ def test_background_reaction_adds_deterministic_individual_micro_actions():
     )
     event = scene["crowd_behaviors"][0]
     assert event["type"] == "individual_crowd_behavior"
-    assert set(event["behaviors"]) == {"সালমা", "করিম"} - {"করিম"}
+    assert set(event["behaviors"]) == {"সালমা"}
     actor = next(obj for obj in scene["objects"] if obj.get("name") == "সালমা")
     assert any("head_nod" in action or "blink" in action or "look" in action
                for action in actor["actions"])
