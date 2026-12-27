@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import asset_manager
 import project_store
 import render
 import sfx
@@ -88,35 +89,79 @@ def new_project(st, config: dict, filename: str) -> None:
     project_store.validate_config(config)
     number = st.session_state.get("project_number", 0) + 1
     st.session_state["project_number"] = number
+    work = tempfile.mkdtemp(prefix="bangla_project_")
     st.session_state["project"] = {"id": number, "config": config, "filename": filename,
-                                   "work": tempfile.mkdtemp(prefix="bangla_project_")}
+                                   "work": work, "asset_base_dir": str(Path.cwd())}
     st.session_state.pop("video", None)
 
 
+def asset_panel(st, project: dict) -> None:
+    """Show media health, package local assets, and relink missing files."""
+    base_dir = project.get("asset_base_dir", str(Path.cwd()))
+    report = asset_manager.inspect_assets(project["config"], base_dir)
+    st.subheader("মিডিয়া ও অ্যাসেট")
+    st.caption(
+        f"পাওয়া গেছে: {len(report['available'])} · "
+        f"পাওয়া যায়নি: {len(report['missing'])} · "
+        f"অনলাইন রেফারেন্স: {len(report['remote'])}"
+    )
+    for item in report["missing"]:
+        st.warning(f"{item['label']}: {item['path']} — ফাইলটি রিলিংক করুন।")
+        safe_key = str(abs(hash(item["label"])))
+        with st.form(f"relink_{project['id']}_{safe_key}"):
+            uploaded = st.file_uploader("সঠিক মিডিয়া ফাইল নির্বাচন করুন", key=f"relink_file_{project['id']}_{safe_key}")
+            submitted = st.form_submit_button("মিডিয়া রিলিংক করুন", disabled=uploaded is None)
+        if submitted and uploaded is not None:
+            import hashlib
+            import re
+            data = uploaded.getvalue()
+            digest = hashlib.sha256(data).hexdigest()[:16]
+            safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", uploaded.name).strip("._-")[:80] or "asset"
+            asset_dir = Path(project["work"]) / "assets"
+            asset_dir.mkdir(parents=True, exist_ok=True)
+            target = asset_dir / f"{digest}_{safe_name}"
+            target.write_bytes(data)
+            if asset_manager.relink_reference(project["config"], item["label"], target):
+                project["asset_base_dir"] = project["work"]
+                st.success(f"{item['label']} মিডিয়া রিলিংক হয়েছে।")
+                st.rerun()
+    if not report["missing"]:
+        try:
+            bundle = asset_manager.create_bundle(project["config"], project["filename"], base_dir)
+            bundle_name = project_store.safe_project_filename(project["filename"])[:-5] + ".zip"
+            st.download_button("সম্পূর্ণ প্রজেক্ট + মিডিয়া ডাউনলোড (.zip)", bundle, file_name=bundle_name, mime="application/zip", key=f"bundle_{project['id']}")
+        except ValueError as exc:
+            st.warning(f"সম্পূর্ণ bundle তৈরি করা যায়নি: {exc}")
+    else:
+        st.info("সব অনুপস্থিত মিডিয়া রিলিংক করার পর সম্পূর্ণ প্রজেক্ট ZIP ডাউনলোড করা যাবে।")
+
+
 def project_panel(st, project: dict) -> None:
-    """Save/open the portable project document; media files remain external."""
+    """Save/open project JSON or a portable ZIP bundle with its media."""
     with st.expander("প্রজেক্ট সংরক্ষণ / খুলুন", expanded=False):
         payload = project_store.dumps(project["config"], project["filename"])
         download_name = project_store.safe_project_filename(project["filename"])
-        st.download_button(
-            "প্রজেক্ট সেভ করুন (.json)", payload, file_name=download_name,
-            mime="application/json", key=f"save_project_{project['id']}",
-        )
+        st.download_button("শুধু প্রজেক্ট JSON সেভ করুন", payload, file_name=download_name, mime="application/json", key=f"save_project_{project['id']}")
         with st.form(f"open_project_form_{project['id']}"):
-            uploaded = st.file_uploader("আগের প্রজেক্ট খুলুন", type=["json"],
-                                        key=f"open_project_file_{project['id']}")
+            uploaded = st.file_uploader("আগের প্রজেক্ট JSON অথবা সম্পূর্ণ ZIP খুলুন", type=["json", "zip"], key=f"open_project_file_{project['id']}")
             opened = st.form_submit_button("প্রজেক্ট লোড করুন", disabled=uploaded is None)
         if opened and uploaded is not None:
             try:
-                config, filename = project_store.loads(uploaded.getvalue())
-                new_project(st, config, filename)
-                audio_path = config.get("audio")
-                if audio_path and not Path(audio_path).is_file():
-                    st.warning("প্রজেক্টের অডিও ফাইলের পুরোনো লোকেশন পাওয়া যায়নি। মিডিয়া রিলিংক সুবিধা পরবর্তী ধাপে যোগ হবে।")
-                st.success("প্রজেক্ট লোড হয়েছে।")
+                if uploaded.name.lower().endswith(".zip"):
+                    work = tempfile.mkdtemp(prefix="bangla_project_bundle_")
+                    config, filename = asset_manager.load_bundle(uploaded.getvalue(), work)
+                    new_project(st, config, filename)
+                    project = st.session_state["project"]
+                    project["work"] = work
+                    project["asset_base_dir"] = work
+                else:
+                    config, filename = project_store.loads(uploaded.getvalue())
+                    new_project(st, config, filename)
+                st.success("প্রজেক্ট লোড হয়েছে। মিডিয়া স্ট্যাটাস নিচে দেখুন।")
                 st.rerun()
             except ValueError as exc:
                 st.error(f"প্রজেক্ট খোলা যায়নি: {exc}")
+        asset_panel(st, project)
 
 
 def render_timeline(st, config: dict) -> None:

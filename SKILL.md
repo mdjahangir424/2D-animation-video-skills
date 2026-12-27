@@ -458,3 +458,10 @@ The Streamlit studio editor includes a scene-level timeline and portable project
 - The timeline shows each scene's cumulative start/end time and duration.
 
 Project files currently preserve scene configuration, not uploaded audio/font/image binaries. Keep referenced media available separately. A later asset-management increment will package and relink media. The current timeline is a scene overview, not yet a drag-and-drop multi-track/keyframe editor.
+
+
+## NG-13 project asset management and media relinking
+
+The Studio's **মিডিয়া ও অ্যাসেট** panel audits local audio, music, font and scene image references. If a JSON project was moved to another computer and media paths are missing, select the replacement file for each missing reference and choose **মিডিয়া রিলিংক করুন**. When all local files are available, export **সম্পূর্ণ প্রজেক্ট + মিডিয়া ডাউনলোড (.zip)**. Open the ZIP on another computer to restore the project and its media together. JSON-only export remains available when media is managed separately.
+
+The portable ZIP stores `project.json`, a SHA-256 `asset_manifest.json`, and deduplicated files under `assets/`. Import rejects path traversal, unexpected paths, excessive archive sizes/counts and checksum mismatches. Remote HTTP(S), data and blob URLs remain external; they are not downloaded. Bundle limits are 512 MB total, 200 MB per asset and 500 assets. This is a local portable bundle, not cloud sync or a persistent media library. See `docs/NG13_ASSET_MANAGEMENT.md`.
