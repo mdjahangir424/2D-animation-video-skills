@@ -63,12 +63,21 @@ def safe_project_filename(name: str) -> str:
     return stem if stem.lower().endswith(".json") else stem + ".json"
 
 
+def _safe_output_filename(name: str) -> str:
+    """Normalize an output name to exactly one .mp4 extension."""
+    safe = safe_project_filename(name)
+    stem = safe[:-5] if safe.lower().endswith(".json") else safe
+    if stem.lower().endswith(".mp4"):
+        stem = stem[:-4]
+    return (stem or "animation_project") + ".mp4"
+
+
 def dumps(config: dict, filename: str = "animation_project.mp4") -> bytes:
     validate_config(config)
     document = {
         "format": FORMAT,
         "project_version": PROJECT_VERSION,
-        "output_filename": safe_project_filename(filename).removesuffix(".json") + ".mp4",
+        "output_filename": _safe_output_filename(filename),
         "config": config,
     }
     payload = json.dumps(document, ensure_ascii=False, indent=2).encode("utf-8")
