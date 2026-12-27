@@ -36,6 +36,8 @@ jobs:
           python -m pip install -r requirements.txt pytest
       - name: Run configuration tests
         run: pytest -q tests/test_render_duration_e2e.py
+      - name: Generate NG-2 character visual regression sheet
+        run: python visual_regression.py --output "e2e-output/${{ matrix.duration }}s/ng2-character-contact-sheet.png"
       - name: Render full story and run media QA
         env:
           RENDER_WORKERS: "2"
