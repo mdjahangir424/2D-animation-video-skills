@@ -88,8 +88,7 @@ def test_duplicate_caption_is_placed_after_original():
     edited = timeline_editor.duplicate_clip(sample(), "scene:0:caption:0")
     clips = edited["scenes"][0]["captions"]
     assert [(item["start"], item["end"]) for item in clips] == [(1, 3), (3, 5)]
-    assert clips[0] == clips[1]
-
+    assert {k: v for k, v in clips[0].items() if k not in ("start", "end")} == {\n        k: v for k, v in clips[1].items() if k not in ("start", "end")\n    }\n
 
 def test_duplicate_rejects_copy_outside_scene():
     with pytest.raises(ValueError, match="inside its original scene"):
