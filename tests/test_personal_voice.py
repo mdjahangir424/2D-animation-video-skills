@@ -202,3 +202,23 @@ def test_enroll_accepts_scoped_api_key_without_environment(monkeypatch, tmp_path
     assert captured["headers"]["xi-api-key"] == "session-only-key"
     assert profile["voice_id"] == "enrolled-123"
     assert json.loads(destination.read_text(encoding="utf-8"))["voice_id"] == "enrolled-123"
+
+
+def test_personal_voice_adds_eleven_v3_emotion_tag(monkeypatch, tmp_path):
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-api-key")
+    captured = {}
+    response = types.SimpleNamespace(content=b"tagged-mp3", raise_for_status=lambda: None)
+
+    def fake_post(url, **kwargs):
+        captured.update(kwargs)
+        return response
+
+    monkeypatch.setitem(sys.modules, "requests", types.SimpleNamespace(post=fake_post))
+    output = tmp_path / "emotion.mp3"
+    tts._synthesize_elevenlabs(
+        "আজ খুব ভালো লাগছে!", output,
+        {"provider": "elevenlabs", "voice_id": "voice-123", "model_id": "eleven_v3"},
+        emotion="happy",
+    )
+    assert captured["json"]["text"] == "[excited] আজ খুব ভালো লাগছে!"
+    assert output.read_bytes() == b"tagged-mp3"

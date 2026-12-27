@@ -69,3 +69,17 @@ profile path). The file contains speaker IDs and local provider voice IDs only;
 it does not contain API keys or audio samples. Removing a profile also clears
 assignments that refer to it. Use the Studio's **চরিত্র অনুযায়ী ভয়েস নির্ধারণ**
 section to save or clear an assignment by selecting the active default voice.
+
+## Emotion-aware voice acting
+
+When generating dialogue with `--voice`, the story compiler passes the same explicit
+or conservatively inferred emotion used by the acting planner into speech synthesis.
+The optional `voice_acting.py` mapping keeps narration neutral and maps supported
+character emotions (happy, sad, angry, surprised) to deterministic delivery cues.
+Eleven v3 receives an emotion audio tag; other ElevenLabs models receive the original
+text unchanged. The Edge-TTS fallback uses bounded rate/pitch adjustments. Unknown
+or ambiguous emotions remain neutral.
+
+This is a first deterministic delivery layer: it does not yet provide phoneme-level
+prosody control, word-level emphasis, measured pauses, or guarantee that every voice
+model will render an emotion identically. Review generated audio before publishing.

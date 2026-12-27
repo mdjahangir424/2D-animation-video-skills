@@ -331,3 +331,10 @@ used. Explicit recorded voice files still take precedence.
 
 Assignments are private local settings in
 `~/.2d_animation_voice/speaker_assignments.json`, not repository content.
+
+### Emotion-aware voice acting
+
+With `--voice`, explicit or confidently inferred dialogue emotion is passed to speech
+synthesis. Eleven v3 receives an emotion tag; the Edge-TTS fallback uses conservative
+rate/pitch changes. Narration and ambiguous lines stay neutral. This is not yet
+word-level prosody or pause alignment; listen to the generated audio before delivery.
