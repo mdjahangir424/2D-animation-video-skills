@@ -302,7 +302,8 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
                 )
                 if emotional_performance:
                     emotional_performances.append({key: value for key, value in emotional_performance.items() if key != "actions"})
-                    action.update(emotional_performance["actions"][0])
+                    action.update({key: value for key, value in emotional_performance["actions"][0].items()
+                                   if key != "arm_pose"})
                 if partner and reaction_emotion in SUPPORTED_EMOTIONS:
                     reaction = plan_character_reaction(
                         partner, speaker, reaction_emotion, start,
