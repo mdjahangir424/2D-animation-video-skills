@@ -661,6 +661,9 @@ def loudness_gain(path):
 def mux_audio(video, cfg, length, out, effects=None):
     """Add narration and optional looping music that ducks under the voice."""
     voice, music = cfg.get("audio"), cfg.get("music")
+    voice_volume = float(cfg.get("voice_volume", 1.0))
+    if not 0.0 <= voice_volume <= 2.0:
+        raise ValueError("voice_volume must be between 0.0 and 2.0")
     cmd=["ffmpeg","-y","-loglevel","error","-i",str(video)]
     if voice:
         cmd+=["-i",voice]
@@ -669,16 +672,16 @@ def mux_audio(video, cfg, length, out, effects=None):
         volume=float(cfg.get("music_volume",0.18))
         fade=f"afade=t=out:st={max(0,length-1.5)}:d=1.5"
         if voice:
-            graph=("[1:a]apad,asplit=2[v1][v2];"
+            graph=(f"[1:a]volume={voice_volume},apad,asplit=2[v1][v2];"
                    f"[2:a]volume={volume}[m];[m][v1]sidechaincompress=threshold=0.03:ratio=6:release=350[duck];"
                    f"[duck][v2]amix=inputs=2:duration=first:normalize=0,{fade}[a]")
         else:
             graph=f"[1:a]volume={volume},{fade}[a]"
     else:
-        graph="[1:a]apad[a]"
+        graph=f"[1:a]volume={voice_volume},apad[a]"
     if effects and voice and not music:  # music and ambience step back while someone speaks
         cmd+=["-i",str(effects)]
-        graph=("[1:a]apad,asplit=2[v1][v2];"
+        graph=(f"[1:a]volume={voice_volume},apad,asplit=2[v1][v2];"
                "[2:a]apad[fx];[fx][v1]sidechaincompress=threshold=0.03:ratio=5:release=400[duck];"
                "[duck][v2]amix=inputs=2:duration=first:normalize=0[a]")
     elif effects:

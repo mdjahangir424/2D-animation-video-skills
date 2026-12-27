@@ -470,3 +470,8 @@ The portable ZIP stores `project.json`, a SHA-256 `asset_manifest.json`, and ded
 ## NG-14 multi-track timeline editor
 
 The Studio timeline presents Video, Character, Dialogue, Voice, Music and SFX tracks on one cumulative project-time axis. Dialogue and SFX clips can be selected and moved or trimmed using absolute seconds; edits are converted back to scene-local timestamps and constrained to the owning scene. Video, character, voice and music tracks are currently read-only. See `docs/NG14_MULTITRACK_TIMELINE.md` for supported operations and limitations.
+
+
+## NG-15 interactive timeline controls
+
+The Studio shows synchronized visual lanes for Video, Character, Dialogue, Voice, Music and SFX. Dialogue and SFX support move/trim, split, duplicate and delete operations; clip edits are restricted to the owning scene. Voice and Music have independent linear gain controls. FFmpeg-generated RMS samples provide a compact waveform preview when the media can be decoded. The timeline currently uses Streamlit controls and visual clip bars, not pointer-driven drag-and-drop. See `docs/NG15_INTERACTIVE_TIMELINE.md`.
