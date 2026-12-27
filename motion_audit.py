@@ -9,6 +9,7 @@ from motion_diagnostics import (
     approximate_pose_overlaps,
     character_continuity_warnings,
     validate_motion_timeline,
+    limb_collision_warnings,
 )
 
 
@@ -16,6 +17,7 @@ def audit_project(config):
     scenes = config.get("scenes", [])
     timeline_count = 0
     overlaps = []
+    limb_collisions = []
     for scene_index, scene in enumerate(scenes, 1):
         for obj in scene.get("objects", []):
             if obj.get("type") != "person":
@@ -26,10 +28,18 @@ def audit_project(config):
             {"scene": scene_index, **item}
             for item in approximate_pose_overlaps(scene.get("objects", []))
         )
+        duration = float(scene.get("duration", 0))
+        sample_times = sorted({0.0, duration * 0.5, max(0.0, duration - 0.001)})
+        for sample_time in sample_times:
+            limb_collisions.extend(
+                {"scene": scene_index, **item}
+                for item in limb_collision_warnings(scene.get("objects", []), sample_time)
+            )
     return {
         "character_timelines_checked": timeline_count,
         "continuity_warnings": character_continuity_warnings(scenes),
         "approximate_pose_overlap_hints": overlaps,
+        "limb_collision_hints": limb_collisions,
         "note": "Overlap hints are broad-phase estimates; review rendered frames before changing blocking.",
     }
 

@@ -176,3 +176,27 @@ python scripts/render_duration_e2e.py --duration 300
 ```
 
 These checks build multi-scene 640x360, 4-fps story projects, generate a synthetic audio test tone, create a contact-sheet preview, render the complete MP4, verify exact frame count and approximate duration, require audio/video streams, and run the full FFmpeg decode audit. The audio is a test signal, **not Bengali narration or a human voice**. CI uploads the MP4, preview and JSON report as artifacts. This automated render test does not replace visual review or a real Windows installation test.
+
+
+## Character motion diagnostics and visual regression
+
+Run the motion audit against a scene JSON project:
+
+```bash
+python motion_audit.py project.json
+```
+
+The audit validates action timelines, reports recurring-character identity changes,
+and provides both broad silhouette-overlap hints and sampled articulated limb-segment
+collision hints. Limb geometry follows the current front/profile character rig, but
+these are geometric estimates; inspect the generated render before changing blocking.
+
+Generate a repeatable character action contact sheet across all built-in presets:
+
+```bash
+python visual_regression.py --output artifacts/ng2-character-contact-sheet.png
+```
+
+The end-to-end GitHub Actions workflow also attaches this sheet to its 1-minute and
+5-minute render artifacts. Automated sheets make regressions easier to compare; they
+do not replace review of the actual MP4 output.

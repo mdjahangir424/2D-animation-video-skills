@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import math
 
+from limb_geometry import limb_collision_warnings
+
 _IDENTITY_FIELDS = ("preset", "shirt", "pants", "hair", "skin", "hair_style", "head", "beard", "glasses")
 
 
