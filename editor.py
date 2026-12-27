@@ -163,7 +163,10 @@ def project_panel(st, project: dict) -> None:
                 st.rerun()
             except ValueError as exc:
                 st.error(f"প্রজেক্ট খোলা যায়নি: {exc}")
-        assedef render_timeline(st, project: dict, config: dict) -> dict:
+
+
+
+def render_timeline(st, project: dict, config: dict) -> dict:
     """Interactive multi-track timeline with drag/resize, zoom, track states and history."""
     import streamlit.components.v1 as components
     timeline = timeline_editor.build_tracks(config)
