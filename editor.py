@@ -221,6 +221,41 @@ def render_timeline(st, project: dict, config: dict) -> dict:
             except (OSError,subprocess.CalledProcessError,ValueError):
                 st.caption(f"{label} waveform তৈরি করা যায়নি।")
 
+    # Per-clip SFX controls and a live gain-curve preview.
+    for scene_index, scene in enumerate(config.get("scenes", [])):
+        for sound_index, sound in enumerate(scene.get("sounds", [])):
+            if not isinstance(sound, dict):
+                continue
+            sound_duration = max(0.1, float(sound.get("duration") or
+                (scene.get("duration", 1) - float(sound.get("at", 0)))))
+            sound_key = f"ng18_{project['id']}_{scene_index}_{sound_index}"
+            with st.expander(f"SFX · Scene {scene_index + 1} · {sound.get('name', 'Sound effect')}", expanded=False):
+                defaults = audio_timeline.normalize_sfx_event(sound, sound_duration)
+                sfx_volume = st.slider("SFX Volume", 0.0, 2.0, defaults["volume"], 0.05,
+                    key=sound_key + "_volume")
+                fade_in = st.number_input("SFX Fade in (seconds)", min_value=0.0,
+                    max_value=sound_duration, value=defaults["fade_in"], step=0.05,
+                    key=sound_key + "_fade_in")
+                fade_out = st.number_input("SFX Fade out (seconds)", min_value=0.0,
+                    max_value=sound_duration, value=defaults["fade_out"], step=0.05,
+                    key=sound_key + "_fade_out")
+                automation_text = st.text_area("SFX Gain Keyframes (JSON)",
+                    value=json.dumps(defaults["automation"], ensure_ascii=False),
+                    help='Gain multiplier: [{"at":0,"gain":0.2},{"at":1,"gain":1.0}]',
+                    key=sound_key + "_automation")
+                try:
+                    keyframes = json.loads(automation_text or "[]")
+                    normalized_sfx = audio_timeline.normalize_sfx_event({
+                        "volume": sfx_volume, "fade_in": fade_in,
+                        "fade_out": fade_out, "automation": keyframes,
+                    }, sound_duration)
+                    sound.update(normalized_sfx)
+                    curve = audio_timeline.curve_preview(normalized_sfx["automation"], sound_duration)
+                    st.caption("Automation curve preview · keyframes are linearly interpolated")
+                    st.line_chart({"Gain": [point["gain"] for point in curve]}, height=110)
+                except (ValueError, TypeError, json.JSONDecodeError) as exc:
+                    st.error(f"SFX settings: {exc}")
+
     key=f"ng16_{project['id']}"
     state_key=key+"_track_state"
     history_key=key+"_history"
