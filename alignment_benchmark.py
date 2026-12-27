@@ -119,10 +119,13 @@ def evaluate_alignment(
     hypothesis: dict,
     boundary_tolerance: float = 0.05,
     minimum_coverage: float = 0.95,
+    minimum_boundary_accuracy: float = 0.95,
 ) -> dict:
     """Score word and phone tiers; report limitations and an explicit verdict."""
     if not math.isfinite(float(minimum_coverage)) or not 0 <= minimum_coverage <= 1:
         raise ValueError("minimum_coverage must be between 0 and 1")
+    if not math.isfinite(float(minimum_boundary_accuracy)) or not 0 <= minimum_boundary_accuracy <= 1:
+        raise ValueError("minimum_boundary_accuracy must be between 0 and 1")
 
     words = evaluate_tier(reference.get("words", []), hypothesis.get("words", []), boundary_tolerance)
     phones = evaluate_tier(reference.get("phonemes", []), hypothesis.get("phonemes", []), boundary_tolerance)
@@ -138,6 +141,11 @@ def evaluate_alignment(
             errors.append(f"{tier_name} hypothesis contains unexpected intervals.")
         if tier["label_mismatches"]:
             errors.append(f"{tier_name} labels do not match the reviewed reference.")
+        if tier["boundary_within_tolerance_rate"] < minimum_boundary_accuracy:
+            errors.append(
+                f"{tier_name} boundary accuracy is below {minimum_boundary_accuracy:.0%} "
+                f"within the configured tolerance."
+            )
     return {
         "result": "PASS" if not errors else "FAIL",
         "timing_claim": "scored_against_manual_reference; not proof of universal Bengali alignment accuracy",
@@ -146,6 +154,7 @@ def evaluate_alignment(
         "thresholds": {
             "boundary_tolerance_seconds": boundary_tolerance,
             "minimum_coverage": minimum_coverage,
+            "minimum_boundary_accuracy": minimum_boundary_accuracy,
         },
         "words": words,
         "phonemes": phones,
@@ -160,6 +169,7 @@ def main() -> None:
     parser.add_argument("-o", "--output", default="alignment-benchmark.json")
     parser.add_argument("--tolerance-ms", type=float, default=50.0)
     parser.add_argument("--minimum-coverage", type=float, default=0.95)
+    parser.add_argument("--minimum-boundary-accuracy", type=float, default=0.95)
     args = parser.parse_args()
     if args.tolerance_ms < 0 or not math.isfinite(args.tolerance_ms):
         parser.error("--tolerance-ms must be finite and non-negative")
@@ -170,6 +180,7 @@ def main() -> None:
         hypothesis,
         boundary_tolerance=args.tolerance_ms / 1000.0,
         minimum_coverage=args.minimum_coverage,
+        minimum_boundary_accuracy=args.minimum_boundary_accuracy,
     )
     Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
     print(f"Alignment benchmark: {report['result']} ({args.output})")
