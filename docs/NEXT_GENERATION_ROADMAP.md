@@ -77,12 +77,19 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Preserve stage positions, dialogue ownership, lip-sync, and ordinary-scene behavior.
 - Remaining: verify variation and visual subtlety in rendered samples; this is not learned crowd intelligence, path planning, physics, or occlusion avoidance.
 
-### NG-28 — Advanced character emotion and reaction intelligence (feature branch; validation pending)
+### NG-28 — Advanced character emotion and reaction intelligence (merged to main)
 - Add conservative Bengali/English dialogue emotion cues for conversational listener reactions.
 - Give the listener a timed, restrained response (empathy, caution, surprise, or shared joy) using existing renderer-supported expression, pose, and gaze controls.
 - Preserve explicit author-directed emotion priority, dialogue ownership, voice, lip-sync, and ordinary scenes without clear emotion cues.
 - Expose scene-level reaction metadata and add planner/compiler regression tests.
 - Remaining: render and visually review representative emotional exchanges; this is rule-based text inference, not learned social or multimodal emotion understanding.
+
+### NG-29 — Synchronized emotional acting, facial expression and body language (feature branch; validation pending)
+- Add deterministic emotion profiles that coordinate expression channels, body lean, arm pose, and restrained head/blink accents.
+- Apply synchronized acting to the speaking character while retaining NG-28 listener reactions and explicit script-direction priority.
+- Return facial and body controls to a neutral/resting state at the end of each emotional beat.
+- Expose scene-level emotional-performance metadata and add planner/compiler/render regression tests.
+- Remaining: inspect representative rendered samples; this remains procedural cue mapping, not learned emotion recognition or motion capture.
 
 ### NG-5 — Environment and asset continuity
 - Build reusable environment layouts and layered parallax assets.

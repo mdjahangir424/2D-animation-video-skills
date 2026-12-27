@@ -35,6 +35,7 @@ from group_acting import GROUP_KINDS, infer_group_action, plan_group_action
 from background_acting import infer_background_reaction, plan_background_reaction
 from crowd_intelligence import plan_crowd_behavior
 from reaction_intelligence import SUPPORTED_EMOTIONS, plan_character_reaction
+from emotional_acting import plan_emotional_performance
 
 FPS = 24
 NARRATORS = ("বর্ণনা", "narrator")
@@ -250,7 +251,7 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
             x = min(max(x, size_of * 0.66), width - size_of * 0.66)  # never cut off at the edge
             objects.append({"type": "animal", "name": animal, "x": x, "y": height * 0.93,
                             "size": size_of, "facing": 1 if x < width / 2 else -1})
-        captions, shots, sounds, interactions, group_actions, background_reactions, crowd_behaviors, character_reactions = [], [], [], [], [], [], [], []
+        captions, shots, sounds, interactions, group_actions, background_reactions, crowd_behaviors, character_reactions, emotional_performances = [], [], [], [], [], [], [], [], []
         t = LEAD
         for beat_index, beat in enumerate(source["beats"]):
             if "sound" in beat:
@@ -294,6 +295,15 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
                     else None if explicit_emotion
                     else infer_emotion(beat["text"])
                 )
+                emotional_performance = (
+                    plan_emotional_performance(speaker, reaction_emotion, start,
+                                               duration=min(2.0, max(0.5, end - start)))
+                    if reaction_emotion in SUPPORTED_EMOTIONS else None
+                )
+                if emotional_performance:
+                    emotional_performances.append({key: value for key, value in emotional_performance.items() if key != "actions"})
+                    action.update({key: value for key, value in emotional_performance["actions"][0].items()
+                                   if key != "arm_pose"})
                 if partner and reaction_emotion in SUPPORTED_EMOTIONS:
                     reaction = plan_character_reaction(
                         partner, speaker, reaction_emotion, start,
@@ -388,7 +398,8 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
                         action["jump"] = 0.2
                     elif mod.startswith("hold "):
                         action["hold"] = mod[5:]
-                actor["actions"] += [action, {"at": end, "arm_pose": "swing"}]
+                actor["actions"] += ([action, *emotional_performance["actions"][1:]]
+                                      if emotional_performance else [action, {"at": end, "arm_pose": "swing"}])
                 if speaker not in unvoiced:
                     actor["lip_sync"] = True
             # Spoken lines are captions: every speaker is framed close, where a bubble
@@ -418,7 +429,8 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
                  "objects": objects, "captions": captions, "shots": shots, "sounds": sounds,
                  "interactions": interactions, "group_actions": group_actions,
                  "background_reactions": background_reactions, "crowd_behaviors": crowd_behaviors,
-                 "character_reactions": character_reactions}
+                 "character_reactions": character_reactions,
+                 "emotional_performances": emotional_performances}
         if source["weather"]:
             scene["weather"] = source["weather"]
         scenes.append(scene)
