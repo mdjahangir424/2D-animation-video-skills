@@ -187,6 +187,8 @@ def render_timeline(st, project: dict, config: dict) -> dict:
                 mastering["preset"] = preset
             mastering["master_volume"] = st.slider("Master Volume", 0.0, 2.0,
                 float(mastering["master_volume"]), 0.05, key=f"ng19_{project['id']}_master")
+            mastering["sfx_bus_volume"] = st.slider("SFX Bus Volume", 0.0, 2.0,
+                float(mastering["sfx_bus_volume"]), 0.05, key=f"ng19_{project['id']}_sfx_bus")
             mastering["target_lufs"] = st.slider("Target Loudness (LUFS)", -24.0, -9.0,
                 float(mastering["target_lufs"]), 0.5, key=f"ng19_{project['id']}_lufs")
             mastering["true_peak_dbfs"] = st.slider("True Peak Ceiling (dBFS)", -9.0, -0.1,
