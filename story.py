@@ -29,6 +29,7 @@ from characters import EXPRESSIONS, HOLDABLE, POSES, PRESETS
 from environments import NAMES as ENVIRONMENTS, OUTDOOR
 from weather import TIMES, WEATHER
 from acting_planner import infer_scene_mood, plan_beat
+from cinematography import choose_shot, conversation_partner, gaze_offset
 
 FPS = 24
 NARRATORS = ("বর্ণনা", "narrator")
@@ -149,19 +150,8 @@ def scene_sounds(env, time, weather, duration, written=()):
 
 
 def _story_shot(beat):
-    """Choose cinematic framing from the beat while respecting explicit directions."""
-    speaker = beat.get("speaker")
-    if not speaker:
-        return "wide"
-    mods = set(beat.get("mods", ()))
-    explicit = next((name for name in ("closeup", "medium", "two_shot", "over_shoulder") if name in mods), None)
-    if explicit:
-        return explicit
-    # Emotional turns deserve a closer frame; ordinary dialogue stays readable
-    # in a medium shot. Narration returns to a wide environmental composition.
-    if mods.intersection({"sad", "angry", "surprised"}):
-        return "closeup"
-    return "medium"
+    """Choose cinematic framing while preserving author-directed shot choices."""
+    return choose_shot(beat)
 
 
 def _append_shot(shots, at, shot, target=None, target2=None):
@@ -230,7 +220,7 @@ def build(text, portrait=False, base=None, workdir=None, speak=None):
                             "size": size_of, "facing": 1 if x < width / 2 else -1})
         captions, shots, sounds = [], [], []
         t = LEAD
-        for beat in source["beats"]:
+        for beat_index, beat in enumerate(source["beats"]):
             if "sound" in beat:
                 sounds.append({"at": t, "name": beat["sound"]})
                 continue
@@ -258,6 +248,13 @@ def build(text, portrait=False, base=None, workdir=None, speak=None):
                 actor["speaking"].append([start, end])
                 cues = plan_beat(beat["text"], mods)
                 action = {"at": start, "arm_pose": cues["arm_pose"], "expression": cues["expression"]}
+                partner = conversation_partner(speaker, beat_index, source["beats"], people)
+                if partner:
+                    action["look"] = gaze_offset(actor["x"], actors[partner]["x"])
+                    actors[partner]["actions"].append({
+                        "at": start,
+                        "look": gaze_offset(actors[partner]["x"], actor["x"]),
+                    })
                 if "head_nod" in cues:
                     action["head_nod"] = cues["head_nod"]
                 for mod in mods:
