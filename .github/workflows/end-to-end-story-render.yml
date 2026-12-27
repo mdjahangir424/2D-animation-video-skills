@@ -38,6 +38,8 @@ jobs:
         run: pytest -q tests/test_render_duration_e2e.py
       - name: Generate NG-2 character visual regression sheet
         run: python visual_regression.py --output "e2e-output/${{ matrix.duration }}s/ng2-character-contact-sheet.png"
+      - name: Render cinematic visual QA in landscape and portrait
+        run: python scripts/cinematic_visual_e2e.py
       - name: Render full story and run media QA
         env:
           RENDER_WORKERS: "2"
