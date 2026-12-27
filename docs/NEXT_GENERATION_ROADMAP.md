@@ -70,12 +70,19 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Kept background characters separate from dialogue speaker ownership and lip-sync.
 - Remaining: inspect actual background-reaction renders for composition and occlusion; this is not autonomous crowd simulation or collision avoidance.
 
-### NG-27 — Advanced crowd intelligence and natural background motion (feature branch; validation pending)
+### NG-27 — Advanced crowd intelligence and natural background motion (merged to main)
 - Add stable per-character procedural micro-acting profiles selected from character IDs and an explicit seed.
 - Vary nods, blinks, and brief gaze shifts while keeping supporting actors oriented toward the focal speaker.
 - Use renderer-supported action cues, deterministic timing, and scene-level behavior metadata.
 - Preserve stage positions, dialogue ownership, lip-sync, and ordinary-scene behavior.
 - Remaining: verify variation and visual subtlety in rendered samples; this is not learned crowd intelligence, path planning, physics, or occlusion avoidance.
+
+### NG-28 — Advanced character emotion and reaction intelligence (feature branch; validation pending)
+- Add conservative Bengali/English dialogue emotion cues for conversational listener reactions.
+- Give the listener a timed, restrained response (empathy, caution, surprise, or shared joy) using existing renderer-supported expression, pose, and gaze controls.
+- Preserve explicit author-directed emotion priority, dialogue ownership, voice, lip-sync, and ordinary scenes without clear emotion cues.
+- Expose scene-level reaction metadata and add planner/compiler regression tests.
+- Remaining: render and visually review representative emotional exchanges; this is rule-based text inference, not learned social or multimodal emotion understanding.
 
 ### NG-5 — Environment and asset continuity
 - Build reusable environment layouts and layered parallax assets.
