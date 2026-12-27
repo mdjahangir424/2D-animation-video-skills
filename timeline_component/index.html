@@ -17,7 +17,7 @@ button:disabled{opacity:.35;cursor:not-allowed}.viewport{overflow-x:auto;overflo
 <div class="toolbar"><button id="undo">↶ Undo</button><button id="redo">↷ Redo</button><button id="minus">− Zoom</button><button id="plus">+ Zoom</button><button id="fit">Fit</button><span id="scale"></span></div>
 <div class="viewport" id="viewport"><div id="timeline"></div></div><div class="note">ক্লিপ টেনে Move করুন; দুই পাশের হ্যান্ডেল টেনে Trim/Resize করুন। Shift + Wheel = Horizontal Scroll।</div>
 <script>
-const data=__DATA__;
+let data={duration:1,tracks:{},trackState:{},canUndo:false,canRedo:false};
 const root=document.getElementById('timeline'), viewport=document.getElementById('viewport');
 let pps=48, duration=Math.max(.1,data.duration), drag=null, state=data.trackState||{};
 const tracks=data.tracks;
@@ -44,5 +44,6 @@ document.getElementById('undo').onclick=()=>send({type:'undo'});document.getElem
 document.getElementById('plus').onclick=()=>{pps=Math.min(240,pps*1.25);render()};document.getElementById('minus').onclick=()=>{pps=Math.max(12,pps/1.25);render()};
 document.getElementById('fit').onclick=()=>{pps=Math.max(12,Math.min(160,(viewport.clientWidth-110)/duration));render()};
 viewport.addEventListener('wheel',e=>{if(e.shiftKey){viewport.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
-render();window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1},'*');
+window.addEventListener('message',event=>{const msg=event.data||{};if(msg.type==='streamlit:render'){data=msg.args||data;state=data.trackState||{};duration=Math.max(.1,data.duration||1);render();window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:Math.min(760,Math.max(240,root.scrollHeight+65))},'*')}});
+window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1},'*');
 </script></body></html>
