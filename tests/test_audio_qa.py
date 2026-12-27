@@ -44,3 +44,11 @@ def test_audit_rejects_media_without_audio(tmp_path):
     report = audit_audio(video)
     assert not report["passed"]
     assert "No audio stream found." in report["errors"]
+
+
+def test_audit_flags_high_quiet_window_noise_risk(tmp_path):
+    audio = _make_audio(tmp_path / "noise.wav", "anoisesrc=color=white:amplitude=0.03:sample_rate=44100")
+    report = audit_audio(audio)
+    assert report["passed"], report["errors"]
+    assert report["measurements"]["quiet_window_rms_dbfs_p10"] is not None
+    assert any("background-noise review threshold" in warning for warning in report["warnings"])
