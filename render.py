@@ -16,6 +16,7 @@ from animals import draw_animal, NAMES as ANIMALS
 import sfx
 import audio_timeline
 import audio_mastering
+import audio_intelligence
 from weather import draw_weather, grade, time_tint, darkness, WEATHER, TIMES
 
 BUNDLED_FONT = ROOT / "assets" / "fonts" / "NotoSansBengali.ttf"
@@ -660,6 +661,19 @@ def loudness_gain(path):
         return 0.0
     return min(MAX_GAIN_DB, TARGET_LUFS - float(found.group(1)))
 
+
+def _voice_track_filter(cfg, length):
+    base = audio_timeline.ffmpeg_audio_filter("voice", cfg, length)
+    enhancement = audio_intelligence.dialogue_filter(cfg)
+    return base + ("," + enhancement if enhancement else "")
+
+
+def _music_track_filter(cfg, length):
+    base = audio_timeline.ffmpeg_audio_filter("music", cfg, length)
+    scene_gain = audio_intelligence.scene_music_filter(cfg)
+    return base + "," + scene_gain
+
+
 def mux_audio(video, cfg, length, out, effects=None):
     """Add narration and optional looping music that ducks under the voice."""
     voice, music = cfg.get("audio"), cfg.get("music")
@@ -674,13 +688,13 @@ def mux_audio(video, cfg, length, out, effects=None):
         volume=float(cfg.get("music_volume",0.18))
         fade=f"afade=t=out:st={max(0,length-1.5)}:d=1.5"
         if voice:
-            graph=(f"[1:a]{audio_timeline.ffmpeg_audio_filter('voice', cfg, length)},apad,asplit=2[v1][v2];"
-                   f"[2:a]{audio_timeline.ffmpeg_audio_filter('music', cfg, length)},apad[m];[m][v1]{audio_mastering.ducking_filter(cfg)}[duck];"
+            graph=(f"[1:a]{_voice_track_filter(cfg, length)},apad,asplit=2[v1][v2];"
+                   f"[2:a]{_music_track_filter(cfg, length)},apad[m];[m][v1]{audio_mastering.ducking_filter(cfg)}[duck];"
                    f"[duck][v2]amix=inputs=2:duration=first:normalize=0,{fade}[a]")
         else:
-            graph=f"[1:a]{audio_timeline.ffmpeg_audio_filter('music', cfg, length)},apad,{fade}[a]"
+            graph=f"[1:a]{_music_track_filter(cfg, length)},apad,{fade}[a]"
     else:
-        graph=f"[1:a]{audio_timeline.ffmpeg_audio_filter('voice', cfg, length)},apad[a]"
+        graph=f"[1:a]{_voice_track_filter(cfg, length)},apad[a]"
     if effects and voice and not music:  # music and ambience step back while someone speaks
         cmd+=["-i",str(effects)]
         graph=(f"[1:a]{audio_timeline.ffmpeg_audio_filter('voice', cfg, length)},apad,asplit=2[v1][v2];"
