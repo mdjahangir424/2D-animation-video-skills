@@ -63,7 +63,7 @@ def inspect_assets(config: dict, base_dir: str | Path = ".") -> dict:
 
 def _safe_archive_name(name: str) -> str:
     """Reject absolute paths, traversal and platform-specific separators."""
-    if not isinstance(name, str) or not name or "\\\\" in name:
+    if not isinstance(name, str) or not name or "\\" in name:
         raise ValueError("Asset archive contains an unsafe path.")
     path = PurePosixPath(name)
     if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
@@ -139,6 +139,8 @@ def load_bundle(payload: bytes, destination_dir: str | Path) -> tuple[dict, str]
             name = _safe_archive_name(info.filename)
             if name in names:
                 raise ValueError("Project bundle contains duplicate paths.")
+            if name not in ("project.json", "asset_manifest.json") and not name.startswith(ASSET_DIR + "/"):
+                raise ValueError("Asset archive contains an unexpected file.")
             names.add(name)
             expanded += info.file_size
             if info.file_size > MAX_ASSET_BYTES or expanded > MAX_BUNDLE_BYTES:
