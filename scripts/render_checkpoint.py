@@ -70,10 +70,13 @@ def initialize_checkpoint(directory: Path, fingerprint: str, total_frames: int, 
             raise ValueError("Project or assets changed since checkpoint; use --reset to start over")
         if state.get("total_frames") != total_frames:
             raise ValueError("Project frame count changed; use --reset to start over")
-        next_frame = int(state.get("next_frame", 0))
-        # Recover safely if power loss happened between a frame write and manifest update.
-        while next_frame > 0 and not (directory / f"frame-{next_frame - 1:08d}.png").is_file():
-            next_frame -= 1
+        next_frame = max(0, min(int(state.get("next_frame", 0)), total_frames))
+        # Roll back to the first missing frame, not merely the last one: a user may
+        # have manually removed or partially copied an older checkpoint file.
+        for index in range(next_frame):
+            if not (directory / f"frame-{index:08d}.png").is_file():
+                next_frame = index
+                break
         state["next_frame"] = next_frame
         return state
     state = {
