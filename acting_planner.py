@@ -66,4 +66,4 @@ def infer_scene_mood(texts, explicit_mood: str | None = None) -> str:
         return explicit_mood
     combined = " ".join(map(str, texts))
     emotion = infer_emotion(combined)
-    return {"sad": "sad", "angry": "tense", "surprised": "happy", "happy": "happy"}.get(emotion, "calm")
+    return {"sad": "sad", "angry": "calm", "surprised": "happy", "happy": "happy"}.get(emotion, "calm")
