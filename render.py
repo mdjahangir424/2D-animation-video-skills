@@ -661,6 +661,9 @@ def loudness_gain(path):
 def mux_audio(video, cfg, length, out, effects=None):
     """Add narration and optional looping music that ducks under the voice."""
     voice, music = cfg.get("audio"), cfg.get("music")
+    voice_volume = float(cfg.get("voice_volume", 1.0))
+    if not 0.0 <= voice_volume <= 2.0:
+        raise ValueError("voice_volume must be between 0.0 and 2.0")
     cmd=["ffmpeg","-y","-loglevel","error","-i",str(video)]
     if voice:
         cmd+=["-i",voice]
