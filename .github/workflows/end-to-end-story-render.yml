@@ -48,6 +48,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: story-render-${{ matrix.duration }}s
-          path: |\n            e2e-output/${{ matrix.duration }}s/\n            e2e-output/cinematic/
+          path: |
+            e2e-output/${{ matrix.duration }}s/
+            e2e-output/cinematic/
           if-no-files-found: error
           retention-days: 14
