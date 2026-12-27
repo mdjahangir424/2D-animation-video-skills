@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 import asset_manager
+import audio_timeline
 import project_store
 import render
 import sfx
@@ -180,6 +181,35 @@ def render_timeline(st, project: dict, config: dict) -> dict:
             gain = st.slider(f"{label} Volume", 0.0, 2.0, current, 0.05, key=f"timeline_gain_{project['id']}_{key}")
             if abs(gain-current)>1e-6:
                 config = timeline_editor.set_track_volume(config, track_name, gain)
+            settings = dict((config.get("audio_timeline") or {}).get(track_name.lower(), {}))
+            with st.expander(f"{label} Advanced Audio Controls", expanded=False):
+                duration = max(0.1, float(timeline["duration"]))
+                trim_start = st.number_input("Trim start (seconds)", min_value=0.0,
+                    max_value=duration, value=min(duration, float(settings.get("trim_start", 0))),
+                    step=0.1, key=f"ng17_{project['id']}_{track_name}_trim_start")
+                trim_end = st.number_input("Trim end (seconds)", min_value=0.1,
+                    max_value=duration, value=min(duration, float(settings.get("trim_end") or duration)),
+                    step=0.1, key=f"ng17_{project['id']}_{track_name}_trim_end")
+                fade_in = st.number_input("Fade in (seconds)", min_value=0.0,
+                    max_value=duration, value=float(settings.get("fade_in", 0)),
+                    step=0.1, key=f"ng17_{project['id']}_{track_name}_fade_in")
+                fade_out = st.number_input("Fade out (seconds)", min_value=0.0,
+                    max_value=duration, value=float(settings.get("fade_out", 0)),
+                    step=0.1, key=f"ng17_{project['id']}_{track_name}_fade_out")
+                automation_text = st.text_area("Volume automation keyframes (JSON)",
+                    value=json.dumps(settings.get("automation", []), ensure_ascii=False),
+                    help='উদাহরণ: [{"at":0,"gain":0.5},{"at":5,"gain":1.0}]',
+                    key=f"ng17_{project['id']}_{track_name}_automation")
+                try:
+                    automation = json.loads(automation_text or "[]")
+                    normalized = audio_timeline.normalize_track({
+                        "trim_start": trim_start, "trim_end": trim_end,
+                        "fade_in": fade_in, "fade_out": fade_out,
+                        "automation": automation,
+                    }, duration)
+                    config.setdefault("audio_timeline", {})[track_name.lower()] = normalized
+                except (ValueError, TypeError, json.JSONDecodeError) as exc:
+                    st.error(f"Audio settings: {exc}")
             try:
                 media_path=Path(media)
                 if not media_path.is_file(): media_path=Path(project.get("asset_base_dir","."))/media
