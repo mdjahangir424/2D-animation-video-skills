@@ -1,0 +1,46 @@
+"""Print character continuity and approximate pose-overlap diagnostics for a scene JSON file."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from motion_diagnostics import (
+    approximate_pose_overlaps,
+    character_continuity_warnings,
+    validate_motion_timeline,
+)
+
+
+def audit_project(config):
+    scenes = config.get("scenes", [])
+    timeline_count = 0
+    overlaps = []
+    for scene_index, scene in enumerate(scenes, 1):
+        for obj in scene.get("objects", []):
+            if obj.get("type") != "person":
+                continue
+            validate_motion_timeline(obj.get("actions", []), float(scene.get("duration", 0)))
+            timeline_count += 1
+        overlaps.extend(
+            {"scene": scene_index, **item}
+            for item in approximate_pose_overlaps(scene.get("objects", []))
+        )
+    return {
+        "character_timelines_checked": timeline_count,
+        "continuity_warnings": character_continuity_warnings(scenes),
+        "approximate_pose_overlap_hints": overlaps,
+        "note": "Overlap hints are broad-phase estimates; review rendered frames before changing blocking.",
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("project", type=Path, help="Scene JSON project to audit")
+    args = parser.parse_args()
+    config = json.loads(args.project.read_text(encoding="utf-8"))
+    print(json.dumps(audit_project(config), ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

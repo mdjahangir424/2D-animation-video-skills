@@ -40,6 +40,10 @@ Dialogue scripts infer conservative Bengali/English facial expressions and gestu
 
 Each built-in character preset now has a deterministic performance profile for blink cadence, walk/run rhythm, and subtle idle breathing. Scene JSON can override these values per character with a `performance` object (`blink_period`, `blink_offset`, `walk_speed`, `run_speed`, `idle_breath`); unsupported keys and unsafe values are rejected. Existing explicit character fields continue to take priority. The `performance.py` module also exposes reusable `greeting`, `celebrate`, `reassure`, `thinking`, and `surprise` action primitives that expand into the existing renderer action timeline. These are procedural templates, not learned motion capture.
 
+The action timeline also supports reusable `walk_start`, `walk_stop`, `run_start`, `run_stop`, `turn_left`, `turn_right`, `wave`, `point`, `clap`, `happy_reaction`, `sad_reaction`, `hold_book`, and `release_item` primitives through `performance.expand_primitive(name, at)`. Walk/run state changes are applied by the character timeline rather than requiring a static object flag.
+
+Run `python motion_audit.py project.json` to check action timing and review recurring-character identity/wardrobe changes and approximate character silhouette overlaps. Overlap hints are conservative broad-phase estimates, not pixel-accurate limb collision detection; inspect the rendered frames before accepting a composition.
+
 ### Automatic story-driven camera shots
 Script rendering now selects framing from the story beats automatically:
 - Narration uses a wide shot to establish or re-establish the environment.

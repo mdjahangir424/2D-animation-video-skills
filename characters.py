@@ -68,9 +68,10 @@ def state_at(obj, t):
 def acting_at(obj, t):
     """Body state from the `actions` timeline: view, facing, gait, sit, jump, hold."""
     act = {"view": obj.get("view", "front"), "facing": int(obj.get("facing", 1)),
-           "gait": obj.get("gait", "walk"), "hold": obj.get("hold"),
-           "sit": 1.0 if obj.get("sit") else 0.0, "jump": 0.0, "turn": 1.0,
-           "look": float(obj.get("look", 0.0)), "blink": 0.0, "head_nod": 0.0}
+           "gait": obj.get("gait", "walk"), "walk": bool(obj.get("walk")),
+           "hold": obj.get("hold"), "sit": 1.0 if obj.get("sit") else 0.0,
+           "jump": 0.0, "turn": 1.0, "look": float(obj.get("look", 0.0)),
+           "blink": 0.0, "head_nod": 0.0}
     for action in sorted(obj.get("actions", []), key=lambda a: float(a.get("at", 0))):
         at = float(action.get("at", 0))
         if "view" in action or "facing" in action:
@@ -78,7 +79,7 @@ def acting_at(obj, t):
             act["turn"] = min(act["turn"], 0.2 + 0.8 * min(1.0, abs(t - at) / TURN))
         if t < at:
             continue
-        for key in ("view", "facing", "gait", "hold"):
+        for key in ("view", "facing", "gait", "walk", "hold"):
             if key in action:
                 act[key] = action[key]
         if "sit" in action:
@@ -158,6 +159,7 @@ def draw_person(layer, obj, t):
     look_cfg = {**PRESETS.get(preset, PRESETS["boy"]), **resolve_profile(preset, obj.get("performance")), **obj}
     act = acting_at(look_cfg, t)
     look_cfg["look"] = act["look"]
+    look_cfg["walk"] = act["walk"]
     look_cfg["_blink"] = act["blink"]
     size = float(obj.get("size", 180))
     headroom = max([float(a.get("jump", 0)) for a in obj.get("actions", [])] + [0.0])

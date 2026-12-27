@@ -77,7 +77,8 @@ def test_parallel_render_matches_serial(tmp_path, monkeypatch):
     config = story.build("রাহিম = boy\n@ park\nরাহিম: হাই!\n@ river | rain\nবৃষ্টি।\n")
     config.update(width=320, height=180)
     for scene in config["scenes"]:
-        scene["duration"] = 1.0
+        # Keep Story Builder action timestamps inside their generated scene duration.
+        # This test compares serial and parallel output, not duration truncation.
         scene["sounds"] = []
     source = tmp_path / "scene.json"
     source.write_text(json.dumps(config), encoding="utf-8")

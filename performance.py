@@ -28,6 +28,19 @@ PRIMITIVES = {
                  {"look": -0.035, "at_offset": 0.12, "blend": 0.2}),
     "surprise": ({"arm_pose": "shrug", "expression": "surprised", "blend": 0.16},
                  {"blink": True, "at_offset": 0.12, "duration": 0.14}),
+    "walk_start": ({"walk": True, "gait": "walk"}, {"arm_pose": "swing", "at_offset": 0.05, "blend": 0.2}),
+    "walk_stop": ({"walk": False}, {"arm_pose": "idle", "at_offset": 0.05, "blend": 0.25}),
+    "run_start": ({"walk": True, "gait": "run"}, {"arm_pose": "swing", "at_offset": 0.04, "blend": 0.16}),
+    "run_stop": ({"walk": False, "gait": "walk"}, {"arm_pose": "idle", "at_offset": 0.06, "blend": 0.24}),
+    "turn_left": ({"view": "side", "facing": -1}, {"look": -0.035, "at_offset": 0.14, "blend": 0.18}),
+    "turn_right": ({"view": "side", "facing": 1}, {"look": 0.035, "at_offset": 0.14, "blend": 0.18}),
+    "wave": ({"arm_pose": "wave", "expression": "smile", "blend": 0.2}, {"head_nod": 0.025, "at_offset": 0.18, "duration": 0.32}),
+    "point": ({"arm_pose": "point", "expression": "neutral", "blend": 0.18}, {"look": 0.04, "at_offset": 0.12, "blend": 0.2}),
+    "clap": ({"arm_pose": "clap", "expression": "happy", "blend": 0.18}, {"head_nod": 0.025, "at_offset": 0.16, "duration": 0.3}),
+    "happy_reaction": ({"expression": "happy", "arm_pose": "cheer", "blend": 0.16}, {"jump": 0.08, "at_offset": 0.08, "duration": 0.42}),
+    "sad_reaction": ({"expression": "sad", "arm_pose": "shrug", "blend": 0.24}, {"look": -0.025, "at_offset": 0.1, "blend": 0.28}),
+    "hold_book": ({"hold": "book", "arm_pose": "explain", "blend": 0.2}, {"expression": "smile", "at_offset": 0.08}),
+    "release_item": ({"hold": None}, {"arm_pose": "idle", "at_offset": 0.08, "blend": 0.2}),
 }
 
 
