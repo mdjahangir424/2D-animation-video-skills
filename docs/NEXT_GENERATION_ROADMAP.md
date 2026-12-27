@@ -63,12 +63,19 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Added planner and compiler regression tests plus usage/limitation documentation.
 - Remaining: inspect actual multi-character rendered samples for visual staging, overlapping limbs, and timing quality; this planner does not perform crowd simulation or collision avoidance.
 
-### NG-26 — Intelligent crowd behavior and background character acting (feature branch; validation pending)
-- Add opt-in staging for silent cast members so ordinary scenes retain their existing composition.
-- Add conservative Bengali/English phrase inference for background attention, surprise, applause, cheering, and concern.
-- Add deterministic staggered pose, expression, and focal-gaze cues plus scene-level background-reaction metadata.
-- Keep background characters separate from dialogue speaker ownership and lip-sync.
-- Remaining: validate composition and occlusion with rendered samples; this is not autonomous crowd simulation or collision avoidance.
+### NG-26 — Intelligent crowd behavior and background character acting (merged to main)
+- Added opt-in staging for silent cast members so ordinary scenes retain their existing composition.
+- Added conservative Bengali/English phrase inference for background attention, surprise, applause, cheering, and concern.
+- Added deterministic staggered pose, expression, and focal-gaze cues plus scene-level background-reaction metadata.
+- Kept background characters separate from dialogue speaker ownership and lip-sync.
+- Remaining: inspect actual background-reaction renders for composition and occlusion; this is not autonomous crowd simulation or collision avoidance.
+
+### NG-27 — Advanced crowd intelligence and natural background motion (feature branch; validation pending)
+- Add stable per-character procedural micro-acting profiles selected from character IDs and an explicit seed.
+- Vary nods, blinks, and brief gaze shifts while keeping supporting actors oriented toward the focal speaker.
+- Use renderer-supported action cues, deterministic timing, and scene-level behavior metadata.
+- Preserve stage positions, dialogue ownership, lip-sync, and ordinary-scene behavior.
+- Remaining: verify variation and visual subtlety in rendered samples; this is not learned crowd intelligence, path planning, physics, or occlusion avoidance.
 
 ### NG-5 — Environment and asset continuity
 - Build reusable environment layouts and layered parallax assets.
