@@ -35,8 +35,8 @@ def load_profile() -> dict | None:
         raise VoiceError(f"Invalid voice profile: {path}")
     return profile
 
-def _synthesize_elevenlabs(text: str, path: Path, profile: dict) -> Path:
-    api_key = os.environ.get("ELEVENLABS_API_KEY")
+def _synthesize_elevenlabs(text: str, path: Path, profile: dict, api_key: str | None = None) -> Path:
+    api_key = api_key or os.environ.get("ELEVENLABS_API_KEY")
     if not api_key:
         raise VoiceError("Set ELEVENLABS_API_KEY to use your enrolled personal voice.")
     try:
@@ -67,11 +67,11 @@ def _synthesize_elevenlabs(text: str, path: Path, profile: dict) -> Path:
         raise VoiceError(f"ElevenLabs personal voice generation failed: {detail or exc}") from exc
     return path
 
-def synthesize(text: str, preset: str | None, path: Path) -> Path:
+def synthesize(text: str, preset: str | None, path: Path, api_key: str | None = None) -> Path:
     """Use the enrolled personal voice when configured; otherwise use built-in Bangla voices."""
     profile = load_profile()
     if profile:
-        return _synthesize_elevenlabs(text, path, profile)
+        return _synthesize_elevenlabs(text, path, profile, api_key=api_key)
     try:
         import edge_tts
     except ImportError as exc:
