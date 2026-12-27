@@ -247,20 +247,20 @@ def render_timeline(st, project: dict, config: dict) -> dict:
                 start = st.number_input(
                     "শুরু (সেকেন্ড)", min_value=0.0, max_value=float(timeline["duration"]),
                     value=float(clip["start"]), step=0.1, format="%.3f",
-                    key=f"timeline_start_{project['id']}",
+                    key=f"timeline_start_{project['id']}_{selected}",
                 )
             with right:
                 end = st.number_input(
                     "শেষ (সেকেন্ড)", min_value=0.0, max_value=float(timeline["duration"]),
                     value=float(clip["end"]), step=0.1, format="%.3f",
-                    key=f"timeline_end_{project['id']}",
+                    key=f"timeline_end_{project['id']}_{selected}",
                 )
         elif action == "Split":
             split_at = st.number_input(
                 "যেখানে Split করবেন (সেকেন্ড)", min_value=float(clip["start"] + 0.001),
                 max_value=float(clip["end"] - 0.001),
                 value=float((clip["start"] + clip["end"]) / 2), step=0.1,
-                key=f"timeline_split_{project['id']}",
+                key=f"timeline_split_{project['id']}_{selected}",
             )
         submitted = st.button(
             "প্রয়োগ করুন", key=f"timeline_apply_{project['id']}",
