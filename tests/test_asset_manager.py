@@ -98,4 +98,6 @@ def test_duplicate_assets_are_stored_once(tmp_path):
     payload = asset_manager.create_bundle(cfg, "story.mp4", tmp_path)
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
         asset_files = [name for name in archive.namelist() if name.startswith("assets/")]
-    assert len(asset_files) == 1
+        bundled = json.loads(archive.read("project.json"))
+    assert len(asset_files) == 2  # one shared WAV plus the distinct scene image
+    assert bundled["audio"] == bundled["music"]
