@@ -8,7 +8,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, features
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from lip_sync import viseme_at\nfrom motion_diagnostics import validate_motion_timeline
+from lip_sync import viseme_at
+from motion_diagnostics import validate_motion_timeline
 from characters import draw_person, acting_at, PRESETS, POSES, EXPRESSIONS, VIEWS, GAITS, HOLDABLE, SIT_DROP
 from environments import draw_environment, draw_prop, NAMES as ENVIRONMENTS, PROPS, OUTDOOR
 from animals import draw_animal, NAMES as ANIMALS
@@ -63,7 +64,8 @@ def text_rendering_diagnostics():
 def wrap_text(draw, text, font, max_width):
     """Word-wrap, keeping explicit line breaks."""
     lines = []
-    for paragraph in str(text).split("\n"):
+    for paragraph in str(text).split("
+"):
         line = ""
         for word in paragraph.split():
             test = (line + " " + word).strip()
@@ -72,7 +74,8 @@ def wrap_text(draw, text, font, max_width):
             else:
                 line = test
         lines.append(line)
-    return "\n".join(lines)
+    return "
+".join(lines)
 
 def ease(p, mode="smooth"):
     p=max(0.0,min(1.0,p))
@@ -273,7 +276,8 @@ def draw_captions(frame, captions, t, font_path, at_top=False):
     font = load_font(font_path, size, "Bold")
     layer = Image.new("RGBA", frame.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    lines = [line.split() for line in wrap_text(d, cap["text"], font, w * 0.84).split("\n")]
+    lines = [line.split() for line in wrap_text(d, cap["text"], font, w * 0.84).split("
+")]
     total = sum(len(line) for line in lines)
     progress = (t - float(cap["start"])) / max(1e-6, float(cap["end"]) - float(cap["start"]))
     active = min(total - 1, int(progress * total))
