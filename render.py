@@ -81,6 +81,7 @@ def ease(p, mode="smooth"):
     if mode=="ease_in": return p*p
     if mode=="ease_out": return 1-(1-p)*(1-p)
     if mode in ("ease_in_out", "smooth", "smoothstep"): return p*p*(3-2*p)
+    if mode in ("ease_in_out_cubic", "cubic"): return 4*p*p*p if p < 0.5 else 1-((-2*p+2)**3)/2
     raise ValueError(f"Unsupported easing mode: {mode}")
 
 def value_at(obj, t, duration):
@@ -299,7 +300,8 @@ def pan_offset(sc, t):
     """How far the camera has moved sideways at `t`, in pixels."""
     pan=sc.get("pan") or {}
     start=float(pan.get("start",0)); end=float(pan.get("end",sc["duration"]))
-    return float(pan.get("from",0))+(float(pan.get("to",0))-float(pan.get("from",0)))*ease((t-start)/max(end-start,1e-6))
+    progress=ease((t-start)/max(end-start,1e-6),pan.get("easing","smooth"))
+    return float(pan.get("from",0))+(float(pan.get("to",0))-float(pan.get("from",0)))*progress
 
 def caption_at_top(sc, size, t):
     """True when the caption shown at `t` would cover an animal at the bottom of the frame.
