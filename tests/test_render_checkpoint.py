@@ -50,3 +50,13 @@ def test_project_fingerprint_includes_referenced_asset_content(tmp_path):
     asset.write_bytes(b"second")
     second = checkpoint.project_fingerprint(cfg)
     assert first != second
+
+def test_checkpoint_rolls_back_to_first_missing_older_frame(tmp_path):
+    state = checkpoint.initialize_checkpoint(tmp_path, "abc123", 12)
+    state["next_frame"] = 3
+    (tmp_path / "frame-00000000.png").write_bytes(b"frame")
+    (tmp_path / "frame-00000002.png").write_bytes(b"frame")
+    checkpoint.atomic_json(tmp_path / "checkpoint.json", state)
+
+    resumed = checkpoint.initialize_checkpoint(tmp_path, "abc123", 12)
+    assert resumed["next_frame"] == 1
