@@ -45,13 +45,14 @@ def _synthesize_elevenlabs(text: str, path: Path, profile: dict, api_key: str | 
     except ImportError as exc:
         raise VoiceError("Personal voice needs requests: pip install -r requirements-voice.txt") from exc
     from voice_acting import elevenlabs_text
+    from voice_performance import elevenlabs_delivery_text
     model_id = profile.get("model_id", "eleven_v3")
     try:
         response = requests.post(
             f"https://api.elevenlabs.io/v1/text-to-speech/{profile['voice_id']}",
             params={"output_format": "mp3_44100_128"},
             headers={"xi-api-key": api_key, "Content-Type": "application/json"},
-            json={"text": elevenlabs_text(text, emotion, model_id), "model_id": model_id,
+            json={"text": elevenlabs_text(elevenlabs_delivery_text(text, model_id), emotion, model_id), "model_id": model_id,
                   "voice_settings": {"stability": float(profile.get("stability", 0.5)),
                                      "similarity_boost": float(profile.get("similarity_boost", 0.85)),
                                      "use_speaker_boost": True}},
@@ -95,9 +96,10 @@ def synthesize(text: str, preset: str | None, path: Path, api_key: str | None = 
     try:
         voice, pitch, rate = VOICES[preset]
         from voice_acting import edge_prosody
+        from voice_performance import edge_delivery_text
         emotion_rate, emotion_pitch = edge_prosody(emotion)
         asyncio.run(edge_tts.Communicate(
-            text, voice=voice, pitch=emotion_pitch if emotion else pitch,
+            edge_delivery_text(text), voice=voice, pitch=emotion_pitch if emotion else pitch,
             rate=emotion_rate if emotion else rate,
         ).save(str(path)))
     except Exception as exc:

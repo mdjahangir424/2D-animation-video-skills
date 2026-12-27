@@ -83,3 +83,22 @@ or ambiguous emotions remain neutral.
 This is a first deterministic delivery layer: it does not yet provide phoneme-level
 prosody control, word-level emphasis, measured pauses, or guarantee that every voice
 model will render an emotion identically. Review generated audio before publishing.
+
+
+## Advanced dialogue delivery controls (NG-6)
+
+Add optional markers directly to Bengali dialogue text:
+
+```text
+রাহিম (happy): দাঁড়াও [[pause:short]] একটা কথা বলি!
+মা: [[emphasis]]সাবধানে[[/emphasis]] যেও।
+```
+
+- `[[pause:short]]` and `[[pause:long]]` request a pause.
+- `[[emphasis]]...[[/emphasis]]` marks a phrase for emphasis.
+
+Eleven v3 receives pause and strong-emphasis audio tags. Other ElevenLabs models
+strip unsupported controls while retaining the words. Edge-TTS uses punctuation
+and capitalization as an approximation. Provider behavior varies; inspect the
+generated narration before publishing. This layer does not claim phoneme-level
+prosody or acoustically measured pause duration.
