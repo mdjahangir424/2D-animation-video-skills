@@ -231,13 +231,15 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
             slot = stage_order.index(name)
             x = width * (slot + 1) / (len(stage_order) + 1)
             is_background = name in background_people
-            actors[name] = {"type": "person", "name": name, "character_id": name,
-                            "speaker_id": None if is_background else name,
-                            "role": "background" if is_background else "speaking",
-                            "preset": cast[name], "x": x,
-                            "y": floor - (height * 0.012 if is_background else 0),
-                            "size": size * (0.72 if is_background else 1.0),
-                            "facing": 1 if x <= width / 2 else -1, "speaking": [], "actions": []}
+            actor = {"type": "person", "name": name, "character_id": name,
+                     "speaker_id": None if is_background else name,
+                     "preset": cast[name], "x": x,
+                     "y": floor - (height * 0.012 if is_background else 0),
+                     "size": size * (0.72 if is_background else 1.0),
+                     "facing": 1 if x <= width / 2 else -1, "speaking": [], "actions": []}
+            if is_background:
+                actor["role"] = "background"
+            actors[name] = actor
         objects = list(actors.values())
         for i, animal in enumerate(source["animals"]):
             side = 0.09 + 0.14 * (i // 2)
