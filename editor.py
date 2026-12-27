@@ -320,6 +320,7 @@ def show(st, render_video) -> None:
 
     config = apply_edits(base, edits)
     config = render_timeline(st, project, config)
+    project["config"] = config
     if st.button("ভিডিও তৈরি করুন", type="primary", key="render_button"):
         output = Path(project["work"]) / "video.mp4"
         try:
