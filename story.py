@@ -288,10 +288,12 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
                 actor["speaking"].append([start, end])
                 cues = plan_beat(beat["text"], mods)
                 action = {"at": start, "arm_pose": cues["arm_pose"], "expression": cues["expression"]}
-                reaction_emotion = next(
-                    (mod for mod in mods if mod in SUPPORTED_EMOTIONS),
-                    None,
-                ) or infer_emotion(beat["text"])
+                explicit_emotion = next((mod for mod in mods if mod in EXPRESSIONS), None)
+                reaction_emotion = (
+                    explicit_emotion if explicit_emotion in SUPPORTED_EMOTIONS
+                    else None if explicit_emotion
+                    else infer_emotion(beat["text"])
+                )
                 if partner and reaction_emotion in SUPPORTED_EMOTIONS:
                     reaction = plan_character_reaction(
                         partner, speaker, reaction_emotion, start,
