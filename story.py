@@ -28,7 +28,7 @@ from animals import NAMES as ANIMALS
 from characters import EXPRESSIONS, HOLDABLE, POSES, PRESETS
 from environments import NAMES as ENVIRONMENTS, OUTDOOR
 from weather import TIMES, WEATHER
-from acting_planner import infer_scene_mood, plan_beat
+from acting_planner import infer_emotion, infer_scene_mood, plan_beat
 from cinematography import choose_shot, classify_beat, conversation_partner, gaze_offset
 
 FPS = 24
@@ -185,8 +185,9 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
         folder = Path(tempfile.mkdtemp(prefix="voices_"))
         for beat in (b for s in parsed for b in s["beats"] if "text" in b and not b["voice"]):
             path = folder / f"line{len(made)}.mp3"
-            cues = plan_beat(beat["text"], beat.get("mods", []))
-            emotion = cues.get("expression", "neutral") if beat.get("speaker") else "neutral"
+            mods = beat.get("mods", [])
+            explicit_emotion = next((m for m in mods if m in ("happy", "sad", "angry", "surprised")), None)
+            emotion = (explicit_emotion or infer_emotion(beat["text"]) or "neutral") if beat.get("speaker") else "neutral"
             if voice_for_beat:
                 voice_for_beat(beat["text"], cast.get(beat["speaker"]), path,
                                beat.get("speaker"), emotion)
