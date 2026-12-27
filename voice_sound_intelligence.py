@@ -58,7 +58,7 @@ def analyze_voice_continuity(config, assignments=None):
             speakers.setdefault(speaker, []).append({
                 "scene": scene_index, "start": span[0], "end": span[1],
             })
-            selected = assignments.get(speaker)
+            selected = caption.get("voice_profile_id") or caption.get("voice_id") or assignments.get(speaker)
             if selected:
                 voice_for.setdefault(speaker, set()).add(str(selected))
     for speaker, voices in sorted(voice_for.items()):
