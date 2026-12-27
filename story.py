@@ -28,6 +28,7 @@ from animals import NAMES as ANIMALS
 from characters import EXPRESSIONS, HOLDABLE, POSES, PRESETS
 from environments import NAMES as ENVIRONMENTS, OUTDOOR
 from weather import TIMES, WEATHER
+from acting_planner import infer_scene_mood, plan_beat
 
 FPS = 24
 NARRATORS = ("বর্ণনা", "narrator")
@@ -255,7 +256,10 @@ def build(text, portrait=False, base=None, workdir=None, speak=None):
             if speaker:
                 actor = actors[speaker]
                 actor["speaking"].append([start, end])
-                action = {"at": start, "arm_pose": "explain", "expression": "smile"}
+                cues = plan_beat(beat["text"], mods)
+                action = {"at": start, "arm_pose": cues["arm_pose"], "expression": cues["expression"]}
+                if "head_nod" in cues:
+                    action["head_nod"] = cues["head_nod"]
                 for mod in mods:
                     if mod in EXPRESSIONS:
                         action["expression"] = mod
@@ -277,10 +281,10 @@ def build(text, portrait=False, base=None, workdir=None, speak=None):
         duration = math.ceil((t - GAP + TAIL) * FPS) / FPS
         sounds += scene_sounds(source["env"], source["time"], source["weather"], duration,
                                {sound["name"] for sound in sounds})
-        mood = source.get("mood")
-        if not mood:
-            felt = {mod for beat in source["beats"] for mod in beat.get("mods", ())}
-            mood = "sad" if "sad" in felt else "happy" if "happy" in felt else "calm"
+        mood = infer_scene_mood(
+            [beat.get("text", "") for beat in source["beats"] if "text" in beat],
+            source.get("mood"),
+        )
         scene = {"duration": duration, "mood": mood, "environment": source["env"], "time": source["time"],
                  "transition": {"type": "fade" if index == 0 else "crossfade", "duration": 0.4},
                  "objects": objects, "captions": captions, "shots": shots, "sounds": sounds}
