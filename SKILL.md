@@ -446,3 +446,15 @@ The report records platform, CPU count, Python/FFmpeg versions, elapsed time,
 end-to-end FPS, output/checkpoint sizes, resume cursor, and media QA. Follow
 `docs/NG11_REAL_FFMPEG_WINDOWS_VALIDATION.md` for the Windows interruption checklist
 and the required hardware details. CI does not replace a real Windows hardware test.
+
+
+## Windows Animation Studio project files and scene timeline
+
+The Streamlit studio editor includes a scene-level timeline and portable project save/open controls.
+
+- Use **প্রজেক্ট সেভ করুন (.json)** to export the current scene configuration in UTF-8 JSON.
+- Use **আগের প্রজেক্ট খুলুন** to reopen a saved Studio project.
+- The project container records its format identifier and schema version; unsupported versions and invalid dimensions, frame rates, scene counts, or durations are rejected.
+- The timeline shows each scene's cumulative start/end time and duration.
+
+Project files currently preserve scene configuration, not uploaded audio/font/image binaries. Keep referenced media available separately. A later asset-management increment will package and relink media. The current timeline is a scene overview, not yet a drag-and-drop multi-track/keyframe editor.

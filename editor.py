@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import project_store
 import render
 import sfx
 import story
@@ -52,7 +53,7 @@ def apply_edits(config: dict, edits: list[dict]) -> dict:
             else:
                 scene["weather"] = edit["weather"]
         after = (scene.get("environment"), scene.get("time", "day"), scene.get("weather") or "none")
-        if after != before and "sounds" in scene:  # script videos carry natural sound
+        if after != before and "sounds" in scene:
             written = [s for s in scene["sounds"] if not s.get("auto")]
             scene["sounds"] = written + story.scene_sounds(*after, scene["duration"],
                                                            {s["name"] for s in written})
@@ -61,7 +62,7 @@ def apply_edits(config: dict, edits: list[dict]) -> dict:
         shot = edit.get("shot", "auto")
         if shot != "auto":
             scene["shots"] = [] if shot == "wide" else [{"at": 0, "shot": shot}]
-        if shot in ("medium", "closeup"):  # a bubble would leave a close frame
+        if shot in ("medium", "closeup"):
             bubbles = [o for o in scene["objects"] if o.get("type") == "bubble"]
             scene["objects"] = [o for o in scene["objects"] if o.get("type") != "bubble"]
             scene["captions"] = scene.get("captions", []) + [
@@ -84,6 +85,7 @@ def thumbnail(config: dict, index: int, width: int = 480):
 
 
 def new_project(st, config: dict, filename: str) -> None:
+    project_store.validate_config(config)
     number = st.session_state.get("project_number", 0) + 1
     st.session_state["project_number"] = number
     st.session_state["project"] = {"id": number, "config": config, "filename": filename,
@@ -91,12 +93,54 @@ def new_project(st, config: dict, filename: str) -> None:
     st.session_state.pop("video", None)
 
 
+def project_panel(st, project: dict) -> None:
+    """Save/open the portable project document; media files remain external."""
+    with st.expander("প্রজেক্ট সংরক্ষণ / খুলুন", expanded=False):
+        payload = project_store.dumps(project["config"], project["filename"])
+        download_name = project_store.safe_project_filename(project["filename"])
+        st.download_button(
+            "প্রজেক্ট সেভ করুন (.json)", payload, file_name=download_name,
+            mime="application/json", key=f"save_project_{project['id']}",
+        )
+        with st.form(f"open_project_form_{project['id']}"):
+            uploaded = st.file_uploader("আগের প্রজেক্ট খুলুন", type=["json"],
+                                        key=f"open_project_file_{project['id']}")
+            opened = st.form_submit_button("প্রজেক্ট লোড করুন", disabled=uploaded is None)
+        if opened and uploaded is not None:
+            try:
+                config, filename = project_store.loads(uploaded.getvalue())
+                new_project(st, config, filename)
+                audio_path = config.get("audio")
+                if audio_path and not Path(audio_path).is_file():
+                    st.warning("প্রজেক্টের অডিও ফাইলের পুরোনো লোকেশন পাওয়া যায়নি। মিডিয়া রিলিংক সুবিধা পরবর্তী ধাপে যোগ হবে।")
+                st.success("প্রজেক্ট লোড হয়েছে।")
+                st.rerun()
+            except ValueError as exc:
+                st.error(f"প্রজেক্ট খোলা যায়নি: {exc}")
+
+
+def render_timeline(st, config: dict) -> None:
+    """Render a proportional scene-level timeline with cumulative timecodes."""
+    segments = project_store.timeline_segments(config)
+    st.subheader("টাইমলাইন")
+    st.caption(f"মোট সময়: {segments[-1]['end']:.1f} সেকেন্ড · {len(segments)}টি দৃশ্য")
+    columns = st.columns([max(0.5, item["duration"]) for item in segments])
+    for column, item in zip(columns, segments):
+        with column:
+            with st.container(border=True):
+                st.markdown(f"**দৃশ্য {item['index'] + 1}**")
+                st.caption(f"{item['start']:.1f}s — {item['end']:.1f}s")
+                st.caption(item["label"])
+
+
 def show(st, render_video) -> None:
-    """Scene-by-scene preview with controls, then the final render."""
+    """Scene-by-scene preview with a scene timeline, project save/open and render."""
     project = st.session_state.get("project")
     if not project:
         return
     base = project["config"]
+    project_panel(st, project)
+    render_timeline(st, base)
     st.subheader("প্রিভিউ ও সিন এডিটর")
     edits = []
     for i, scene in enumerate(base["scenes"]):
