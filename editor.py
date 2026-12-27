@@ -399,6 +399,8 @@ def show(st, render_video) -> None:
                 render_video(render_config, str(output))
             sync_report = audio_qa.audit_av_sync(output)
             st.session_state[f"ng18_sync_{project['id']}"] = sync_report
+            mastering_report = audio_qa.audit_audio(output)
+            st.session_state[f"ng19_audio_{project['id']}"] = mastering_report
             st.session_state["video"] = (project["id"], str(output), json.dumps(config, sort_keys=True))
         except FileNotFoundError as exc:
             st.error(f"{exc}\nFFmpeg ও FFprobe ইনস্টল করে PATH-এ যোগ করুন।")
@@ -413,6 +415,18 @@ def show(st, render_video) -> None:
         path = Path(video[1])
         st.video(str(path))
         sync_report = st.session_state.get(f"ng18_sync_{project['id']}")
+        audio_report = st.session_state.get(f"ng19_audio_{project['id']}")
+        if audio_report:
+            measurements = audio_report.get("measurements", {})
+            st.caption("Audio Mastering QA · " + ", ".join(
+                f"{label}: {measurements.get(key)}" for label, key in (
+                    ("LUFS", "integrated_loudness_lufs"),
+                    ("True Peak dBFS", "true_peak_dbfs"),
+                    ("Sample Peak dBFS", "sample_peak_dbfs"))))
+            for warning in audio_report.get("warnings", []):
+                st.warning(warning)
+            for error in audio_report.get("errors", []):
+                st.error(error)
         if sync_report:
             if sync_report["passed"]:
                 st.success(f"A/V Sync QA PASS · offset {sync_report['start_offset_seconds']:.3f}s · drift {sync_report['duration_drift_seconds']:.3f}s")
