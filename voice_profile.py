@@ -33,13 +33,8 @@ def enroll(sample: Path, name: str, confirmed: bool, api_key: str | None = None)
         raise RuntimeError("ElevenLabs did not return a voice_id.")
     profile = {"provider": "elevenlabs", "voice_id": voice_id, "voice_name": name,
                "model_id": "eleven_v3", "stability": 0.5, "similarity_boost": 0.85}
-    destination = profile_path()
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    try:
-        destination.chmod(0o600)
-    except OSError:
-        pass
+    import voice_profiles
+    voice_profiles.save_profile(profile, activate=True)
     return profile
 
 def main(argv=None) -> int:
@@ -65,10 +60,9 @@ def main(argv=None) -> int:
             else:
                 print("No personal voice configured; built-in Bangla voices will be used.")
         else:
-            path = profile_path()
-            if path.exists():
-                path.unlink()
-            print("Local personal voice profile removed.")
+            import voice_profiles
+            voice_profiles.remove_profile()
+            print("Local personal voice profile removed. Provider-side clones are unchanged.")
         return 0
     except Exception as exc:
         print(f"Voice profile error: {exc}", file=sys.stderr)

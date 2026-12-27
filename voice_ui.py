@@ -6,6 +6,7 @@ from pathlib import Path
 
 import tts
 import voice_profile
+import voice_profiles
 
 
 def get_profile_status() -> dict:
@@ -38,9 +39,26 @@ def render_voice_settings(st) -> None:
         if status["error"]:
             st.error(f"ভয়েস প্রোফাইল পড়া যায়নি: {status['error']}")
         elif status["configured"]:
-            st.success(f"নিজস্ব ভয়েস সক্রিয়: {status['name']} ({status['voice_id_hint']})")
+            st.success(f"সক্রিয় ভয়েস: {status['name']} ({status['voice_id_hint']})")
         else:
             st.info("এখনো ব্যক্তিগত ভয়েস যুক্ত করা হয়নি।")
+
+        profiles = voice_profiles.list_profiles()
+        if profiles:
+            labels = {p["voice_id"]: f"{p['name']} ({p['voice_id_hint']})" for p in profiles}
+            active_id = next((p["voice_id"] for p in profiles if p["active"]), profiles[0]["voice_id"])
+            selected_id = st.selectbox(
+                "সংরক্ষিত ভয়েস প্রোফাইল", options=list(labels),
+                index=list(labels).index(active_id), format_func=lambda value: labels[value],
+                key="personal_voice_profile_select",
+            )
+            if selected_id != active_id and st.button("নির্বাচিত ভয়েস সক্রিয় করুন", key="personal_voice_activate"):
+                try:
+                    voice_profiles.activate_profile(selected_id)
+                    st.success("নির্বাচিত ভয়েস সক্রিয় হয়েছে।")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"ভয়েস পরিবর্তন করা যায়নি: {exc}")
 
         api_key = st.text_input(
             "ElevenLabs API Key",
@@ -115,9 +133,9 @@ def render_voice_settings(st) -> None:
             disabled=not (status["configured"] and remove_confirm),
         ):
             try:
-                path = tts.profile_path()
-                path.unlink(missing_ok=True)
-                st.success("এই ডিভাইসের ব্যক্তিগত ভয়েস প্রোফাইল সরানো হয়েছে।")
-                st.info("এতে ElevenLabs অ্যাকাউন্ট থেকে ক্লোন করা ভয়েস মুছে যায় না।")
+                voice_profiles.remove_profile()
+                st.success("সক্রিয় ভয়েসটি স্থানীয় তালিকা থেকে সরানো হয়েছে।")
+                st.info("অন্য সংরক্ষিত ভয়েস থাকলে সেটি সক্রিয় হয়েছে। ElevenLabs অ্যাকাউন্টের ক্লোন মুছে যায়নি।")
+                st.rerun()
             except OSError as exc:
                 st.error(f"প্রোফাইল সরানো যায়নি: {exc}")
