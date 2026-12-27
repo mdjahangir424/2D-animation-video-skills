@@ -7,6 +7,8 @@ import random
 import sys
 import wave
 
+import audio_timeline
+
 RATE = 22050
 NAMES = ("rain", "thunder", "wind", "birds", "footsteps", "pop", "whoosh", "applause", "water", "cow", "dog", "cat", "goat", "duck", "crickets")
 AMBIENT = ("rain", "wind", "water", "birds", "crickets")  # these fill whatever length is asked for
@@ -184,12 +186,26 @@ def write_track(path, events, length):
     mix = [0.0] * max(1, int(length * RATE))
     for event in events:
         start = int(float(event.get("at", 0)) * RATE)
-        volume = float(event.get("volume", 0.6))
-        sound = (music(event["mood"], event["duration"]) if event["name"] == "music"
-                 else synth(event["name"], event.get("duration")))
+        duration = float(event.get("duration") or LENGTHS.get(event.get("name"), 3.0))
+        settings = audio_timeline.normalize_sfx_event(event, duration)
+        volume = settings["volume"]
+        sound = (music(event["mood"], duration) if event["name"] == "music"
+                 else synth(event["name"], duration))
+        fade_in_samples = int(settings["fade_in"] * RATE)
+        fade_out_samples = int(settings["fade_out"] * RATE)
+        total = len(sound)
+        points = settings["automation"]
         for i, x in enumerate(sound):
-            if 0 <= start + i < len(mix):
-                mix[start + i] += x * volume
+            target = start + i
+            if 0 <= target < len(mix):
+                t = i / RATE
+                envelope = 1.0
+                if fade_in_samples and i < fade_in_samples:
+                    envelope *= i / max(1, fade_in_samples)
+                if fade_out_samples and i >= total - fade_out_samples:
+                    envelope *= max(0.0, (total - i - 1) / max(1, fade_out_samples))
+                envelope *= audio_timeline.gain_at(points, t)
+                mix[target] += x * volume * envelope
     peak = max(map(abs, mix))
     scale = 32000 * (0.95 / peak if peak > 0.95 else 1.0)  # quieter as a whole instead of clipping
     samples = array.array("h", (int(x * scale) for x in mix))
