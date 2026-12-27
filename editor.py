@@ -230,8 +230,6 @@ def project_panel(st, project: dict) -> None:
             st.error(f"টাইমলাইন পরিবর্তন করা যায়নি: {exc}")
     return config
 
-c))
-    return config
 
 
 def show(st, render_video) -> None:
