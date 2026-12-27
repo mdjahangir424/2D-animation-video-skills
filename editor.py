@@ -355,6 +355,8 @@ def show(st, render_video) -> None:
             render.validate(render_config)
             with st.spinner("ভিডিও render হচ্ছে..."):
                 render_video(render_config, str(output))
+            sync_report = audio_qa.audit_av_sync(output)
+            st.session_state[f"ng18_sync_{project['id']}"] = sync_report
             st.session_state["video"] = (project["id"], str(output), json.dumps(config, sort_keys=True))
         except FileNotFoundError as exc:
             st.error(f"{exc}\nFFmpeg ও FFprobe ইনস্টল করে PATH-এ যোগ করুন।")
@@ -368,6 +370,12 @@ def show(st, render_video) -> None:
             st.info("এডিট বদলেছে। নতুন ভিডিও পেতে আবার তৈরি করুন।")
         path = Path(video[1])
         st.video(str(path))
+        sync_report = st.session_state.get(f"ng18_sync_{project['id']}")
+        if sync_report:
+            if sync_report["passed"]:
+                st.success(f"A/V Sync QA PASS · offset {sync_report['start_offset_seconds']:.3f}s · drift {sync_report['duration_drift_seconds']:.3f}s")
+            else:
+                st.warning("A/V Sync QA: " + " ".join(sync_report["errors"]))
         st.download_button("MP4 ডাউনলোড করুন", path.read_bytes(), file_name=project["filename"], mime="video/mp4")
     with st.expander("scene JSON দেখুন"):
         st.code(json.dumps(config, ensure_ascii=False, indent=2), language="json")
