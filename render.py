@@ -684,13 +684,13 @@ def mux_audio(video, cfg, length, out, effects=None):
     if effects and voice and not music:  # music and ambience step back while someone speaks
         cmd+=["-i",str(effects)]
         graph=(f"[1:a]{audio_timeline.ffmpeg_audio_filter('voice', cfg, length)},apad,asplit=2[v1][v2];"
-               f"[2:a]apad[fx];[fx][v1]{audio_mastering.ducking_filter(cfg)}[duck];"
+               ff"[2:a]{audio_mastering.sfx_bus_filter(cfg)},apad[fx];[fx][v1]{audio_mastering.ducking_filter(cfg)}[duck];"
                "[duck][v2]amix=inputs=2:duration=first:normalize=0[a]")
     elif effects:
         index=cmd.count("-i")
         cmd+=["-i",str(effects)]
         head,_,tail=graph.rpartition("[a]")
-        graph=(f"{head}[base]{tail};[{index}:a]apad[fx];" if voice or music else f"[{index}:a]apad[a]")
+        graph=(f"{head}[base]{tail};[{index}:a]{audio_mastering.sfx_bus_filter(cfg)},apad[fx];" if voice or music else f"[{index}:a]{audio_mastering.sfx_bus_filter(cfg)},apad[a]")
         if voice or music:
             graph+="[base][fx]amix=inputs=2:duration=first:normalize=0[a]"
     # Audio is padded and cut to the video length, so scenes are never truncated.
