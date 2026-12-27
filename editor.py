@@ -206,7 +206,8 @@ def project_panel(st, project: dict) -> None:
     except Exception as exc:
         st.warning(f"ইন্টারেক্টিভ টাইমলাইন লোড করা যায়নি: {exc}")
         event=None
-    if isinstance(event,dict):
+    if isinstance(event,dict) and event.get("eventId") != st.session_state.get(key+"_last_event"):
+        st.session_state[key+"_last_event"] = event.get("eventId")
         try:
             if event.get("type")=="gesture":
                 before=copy.deepcopy(config)
