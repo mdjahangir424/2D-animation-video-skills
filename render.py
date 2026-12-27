@@ -692,9 +692,9 @@ def mux_audio(video, cfg, length, out, effects=None):
                    f"[2:a]{_music_track_filter(cfg, length)},apad[m];[m][v1]{audio_mastering.ducking_filter(cfg)}[duck];"
                    f"[duck][v2]amix=inputs=2:duration=first:normalize=0,{fade}[a]")
         else:
-            graph=f"[1:a]{audio_timeline.ffmpeg_audio_filter('music', cfg, length)},apad,{fade}[a]"
+            graph=f"[1:a]{_music_track_filter(cfg, length)},apad,{fade}[a]"
     else:
-        graph=f"[1:a]{audio_timeline.ffmpeg_audio_filter('voice', cfg, length)},apad[a]"
+        graph=f"[1:a]{_voice_track_filter(cfg, length)},apad[a]"
     if effects and voice and not music:  # music and ambience step back while someone speaks
         cmd+=["-i",str(effects)]
         graph=(f"[1:a]{audio_timeline.ffmpeg_audio_filter('voice', cfg, length)},apad,asplit=2[v1][v2];"
