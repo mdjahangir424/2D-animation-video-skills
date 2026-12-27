@@ -46,10 +46,12 @@ def test_voice_assignment_missing_profile_is_advisory():
 
 
 def test_multiple_profiles_for_same_speaker_fail():
-    report = analyze_voice_continuity(
-        project(), {"রাহিম": "voice-a", "মা": "voice-b", "রাহিম_alt": "voice-c"}
-    )
-    assert report["result"] == "PASS"
+    data = project()
+    data["scenes"][0]["captions"][0]["voice_profile_id"] = "voice-a"
+    data["scenes"][1]["captions"][0]["voice_profile_id"] = "voice-c"
+    report = analyze_voice_continuity(data)
+    assert report["result"] == "FAIL"
+    assert any("multiple voice profiles" in error for error in report["errors"])
 
 
 def test_invalid_caption_timing_fails():
