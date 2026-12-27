@@ -30,6 +30,7 @@ from environments import NAMES as ENVIRONMENTS, OUTDOOR
 from weather import TIMES, WEATHER
 from acting_planner import infer_emotion, infer_scene_mood, plan_beat
 from cinematography import choose_shot, classify_beat, conversation_partner, gaze_offset
+from interaction_planner import KINDS as INTERACTION_KINDS, infer_interaction, plan_interaction
 
 FPS = 24
 NARRATORS = ("বর্ণনা", "narrator")
@@ -111,6 +112,7 @@ def parse(text):
                 words = line
             for mod in mods:
                 if not (mod in EXPRESSIONS or mod in POSES or mod in ("closeup", "medium", "two_shot", "over_shoulder", "jump", "sit", "stand", "reaction", "insert", "closing")
+                        or mod in INTERACTION_KINDS
                         or (mod.startswith("hold ") and mod[5:] in HOLDABLE)):
                     fail(number, f"unknown direction '{mod}'")
             scene()["beats"].append({"speaker": speaker, "text": words, "mods": mods, "voice": voice, "line": number})
@@ -232,7 +234,7 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
             x = min(max(x, size_of * 0.66), width - size_of * 0.66)  # never cut off at the edge
             objects.append({"type": "animal", "name": animal, "x": x, "y": height * 0.93,
                             "size": size_of, "facing": 1 if x < width / 2 else -1})
-        captions, shots, sounds = [], [], []
+        captions, shots, sounds, interactions = [], [], [], []
         t = LEAD
         for beat_index, beat in enumerate(source["beats"]):
             if "sound" in beat:
@@ -276,6 +278,24 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
                         "at": start,
                         "look": gaze_offset(actors[partner]["x"], actor["x"]),
                     })
+                interaction_kind = next((mod for mod in mods if mod in INTERACTION_KINDS), None)
+                interaction_kind = interaction_kind or infer_interaction(beat["text"])
+                if interaction_kind:
+                    if not partner:
+                        raise ScriptError(
+                            f"Line {beat['line']}: {interaction_kind} requires another character in the scene."
+                        )
+                    event = plan_interaction(
+                        interaction_kind, speaker, partner, start,
+                        duration=min(2.0, max(0.4, end - start)),
+                        initiator_x=actor["x"], partner_x=actors[partner]["x"],
+                    )
+                    interactions.append(event)
+                    action.update(event["actions"][speaker])
+                    actors[partner]["actions"] += [
+                        event["actions"][partner],
+                        {"at": event["end"], "arm_pose": "swing"},
+                    ]
                 if "head_nod" in cues:
                     action["head_nod"] = cues["head_nod"]
                 for mod in mods:
@@ -316,7 +336,8 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
         )
         scene = {"duration": duration, "mood": mood, "environment": source["env"], "time": source["time"],
                  "transition": {"type": "fade" if index == 0 else "crossfade", "duration": 0.4},
-                 "objects": objects, "captions": captions, "shots": shots, "sounds": sounds}
+                 "objects": objects, "captions": captions, "shots": shots, "sounds": sounds,
+                 "interactions": interactions}
         if source["weather"]:
             scene["weather"] = source["weather"]
         scenes.append(scene)
