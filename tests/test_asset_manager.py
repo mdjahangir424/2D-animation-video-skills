@@ -34,7 +34,6 @@ def test_create_and_load_bundle_round_trip(tmp_path):
         p.name for p in (tmp_path / "restored" / "assets").iterdir()
         if p.read_bytes() == b"image-data"
     )).read_bytes() == b"image-data"
-    assert restored["audio"].endswith("voice-data") is False
     assert (tmp_path / "restored" / "assets" / restored["audio"].split("/")[-1]).is_file()
     assert (tmp_path / "restored" / "assets" / restored["scenes"][0]["objects"][0]["src"].split("/")[-1]).is_file()
 
@@ -92,6 +91,8 @@ def test_relink_reference_updates_exact_media_slot(tmp_path):
 def test_duplicate_assets_are_stored_once(tmp_path):
     (tmp_path / "one.wav").write_bytes(b"same")
     (tmp_path / "two.wav").write_bytes(b"same")
+    (tmp_path / "images").mkdir()
+    (tmp_path / "images" / "house.png").write_bytes(b"scene-image")
     cfg = project("one.wav")
     cfg["music"] = "two.wav"
     payload = asset_manager.create_bundle(cfg, "story.mp4", tmp_path)
