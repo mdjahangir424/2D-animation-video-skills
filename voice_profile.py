@@ -65,10 +65,9 @@ def main(argv=None) -> int:
             else:
                 print("No personal voice configured; built-in Bangla voices will be used.")
         else:
-            path = profile_path()
-            if path.exists():
-                path.unlink()
-            print("Local personal voice profile removed.")
+            import voice_profiles
+            voice_profiles.remove_profile()
+            print("Local personal voice profile removed. Provider-side clones are unchanged.")
         return 0
     except Exception as exc:
         print(f"Voice profile error: {exc}", file=sys.stderr)
