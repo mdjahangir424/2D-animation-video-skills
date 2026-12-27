@@ -172,7 +172,8 @@ def _append_shot(shots, at, shot, target=None, target2=None, beat_type=None):
     shots.append(item)
 
 
-def build(text, portrait=False, base=None, workdir=None, speak=None, voice_for_speaker=None):
+def build(text, portrait=False, base=None, workdir=None, speak=None,
+          voice_for_speaker=None, voice_for_beat=None):
     """Compile a script to a renderer config. Voice files are read relative to `base`.
 
     `speak(text, preset, path)` creates voice files; `voice_for_speaker` may
@@ -180,11 +181,16 @@ def build(text, portrait=False, base=None, workdir=None, speak=None, voice_for_s
     """
     cast, parsed = parse(text)
     made = set()
-    if speak or voice_for_speaker:
+    if speak or voice_for_speaker or voice_for_beat:
         folder = Path(tempfile.mkdtemp(prefix="voices_"))
         for beat in (b for s in parsed for b in s["beats"] if "text" in b and not b["voice"]):
             path = folder / f"line{len(made)}.mp3"
-            if voice_for_speaker:
+            cues = plan_beat(beat["text"], beat.get("mods", []))
+            emotion = cues.get("expression", "neutral") if beat.get("speaker") else "neutral"
+            if voice_for_beat:
+                voice_for_beat(beat["text"], cast.get(beat["speaker"]), path,
+                               beat.get("speaker"), emotion)
+            elif voice_for_speaker:
                 voice_for_speaker(beat["text"], cast.get(beat["speaker"]), path, beat.get("speaker"))
             else:
                 speak(beat["text"], cast.get(beat["speaker"]), path)
@@ -345,14 +351,15 @@ def main(argv=None):
         keep = output.suffix == ".json"
         voice_router = None
         if args.voice:
-            def voice_router(line, preset, path, speaker):
+            def voice_router(line, preset, path, speaker, emotion):
                 import voice_profiles
                 profile = voice_profiles.profile_for_speaker(speaker)
-                return tts.synthesize_with_profile(line, preset, path, profile=profile)
+                return tts.synthesize_with_profile(
+                    line, preset, path, profile=profile, emotion=emotion)
         cfg = build(script.read_text(encoding="utf-8-sig"), args.portrait, script.resolve().parent,
                     output.resolve().parent if keep else work,
                     tts.synthesize if args.voice else None,
-                    voice_for_speaker=voice_router)
+                    voice_for_beat=voice_router)
         if args.music:
             cfg["music"] = str(Path(args.music).resolve())
         config = output if keep else work / "scene.json"
