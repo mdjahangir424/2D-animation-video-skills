@@ -27,7 +27,7 @@ _POSES = {
 
 
 def _has(text: str, phrases: tuple[str, ...]) -> bool:
-    folded = re.sub(r"\\s+", " ", str(text).casefold())
+    folded = re.sub(r"\s+", " ", str(text).casefold())
     return any(phrase.casefold() in folded for phrase in phrases)
 
 
