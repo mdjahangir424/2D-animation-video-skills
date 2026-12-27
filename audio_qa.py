@@ -77,7 +77,7 @@ def _quiet_window_rms_dbfs(path: Path, sample_rate=8000, window_seconds=0.25):
 def audit_audio(path, *, silence_threshold_db=-45.0, min_silence_duration=0.5,
                 clipping_threshold_db=-1.0, min_loudness_lufs=-30.0,
                 max_loudness_lufs=-9.0, max_true_peak_db=-1.0,
-                noise_threshold_dbfs=-40.0):
+                noise_threshold_dbfs=-45.0):
     """Return audio diagnostics; warnings are advisory and do not alter source media."""
     media = Path(path)
     report = {"file": str(media), "passed": False, "errors": [], "warnings": [],
@@ -190,7 +190,7 @@ def main(argv=None):
     parser.add_argument("--silence-threshold-db", type=float, default=-45.0)
     parser.add_argument("--min-silence-duration", type=float, default=0.5)
     parser.add_argument("--max-true-peak-db", type=float, default=-1.0)
-    parser.add_argument("--noise-threshold-dbfs", type=float, default=-40.0)
+    parser.add_argument("--noise-threshold-dbfs", type=float, default=-45.0)
     args = parser.parse_args(argv)
     if args.min_silence_duration <= 0:
         parser.error("--min-silence-duration must be positive")
