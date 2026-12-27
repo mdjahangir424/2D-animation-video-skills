@@ -64,8 +64,7 @@ def text_rendering_diagnostics():
 def wrap_text(draw, text, font, max_width):
     """Word-wrap, keeping explicit line breaks."""
     lines = []
-    for paragraph in str(text).split("
-"):
+    for paragraph in str(text).split("\n"):
         line = ""
         for word in paragraph.split():
             test = (line + " " + word).strip()
@@ -276,8 +275,7 @@ def draw_captions(frame, captions, t, font_path, at_top=False):
     font = load_font(font_path, size, "Bold")
     layer = Image.new("RGBA", frame.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    lines = [line.split() for line in wrap_text(d, cap["text"], font, w * 0.84).split("
-")]
+    lines = [line.split() for line in wrap_text(d, cap["text"], font, w * 0.84).split("\n")]
     total = sum(len(line) for line in lines)
     progress = (t - float(cap["start"])) / max(1e-6, float(cap["end"]) - float(cap["start"]))
     active = min(total - 1, int(progress * total))
