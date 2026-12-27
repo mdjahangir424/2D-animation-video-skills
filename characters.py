@@ -222,7 +222,7 @@ def _held(pen, item, x, y, line):
 def _motion(o, t, act):
     walking = bool(o.get("walk"))
     running = walking and act["gait"] == "run"
-    phase = t * float(o.get("walk_speed", 12 if running else 8))
+    phase = t * float(o.get("run_speed", 12) if running else o.get("walk_speed", 8))
     gait = math.sin(phase) if walking else 0.0
     if running:
         bob = -abs(math.cos(phase)) * 0.045
