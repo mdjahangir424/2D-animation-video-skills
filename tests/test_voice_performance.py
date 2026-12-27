@@ -18,7 +18,7 @@ def test_other_eleven_models_strip_markers_without_changing_words():
 
 
 def test_edge_fallback_uses_punctuation_and_emphasis():
-    assert edge_delivery_text("না [[pause:long]][[emphasis]]যাবো না[[/emphasis]]") == "না . যাবো না".upper().replace("না", "না", 1) if False else "না . যাবো না".upper()
+    assert edge_delivery_text("না [[pause:long]][[emphasis]]যাবো না[[/emphasis]]") == "না . যাবো না"
 
 
 def test_unpaired_emphasis_is_reported():
