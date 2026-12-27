@@ -29,7 +29,7 @@ from characters import EXPRESSIONS, HOLDABLE, POSES, PRESETS
 from environments import NAMES as ENVIRONMENTS, OUTDOOR
 from weather import TIMES, WEATHER
 from acting_planner import infer_scene_mood, plan_beat
-from cinematography import choose_shot, conversation_partner, gaze_offset
+from cinematography import choose_shot, classify_beat, conversation_partner, gaze_offset
 
 FPS = 24
 NARRATORS = ("বর্ণনা", "narrator")
