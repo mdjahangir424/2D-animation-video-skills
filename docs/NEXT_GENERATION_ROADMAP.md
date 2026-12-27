@@ -51,6 +51,9 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Added an optional adapter for an externally installed Bengali MFA `align.py` backend. It invokes the aligner, parses Praat long-format word/phone tiers, and exports normalized JSON for the benchmark evaluator.
 - Added mocked-backend tests for TextGrid parsing, phone-to-word ownership, malformed timing, output serialization, and missing audio.
 - Backend selection: the Bengali MFA model package is an optional, separately installed candidate (CC BY-SA 4.0, gated access, Linux/macOS/WSL2 path); no model weights or third-party code are downloaded or bundled by this project. Review license terms before use.
+- Added alignment_goldset.py to validate documented license/permission, explicit recording consent and permitted use, manually verified Bengali transcript, independent annotation review, local audio SHA-256, bounded word/phoneme intervals, and speaker-to-word ownership. Audio is read locally only for checksum verification; it is never uploaded.
+- Added a gold-set manifest contract and regression tests for consent, approval, path traversal, checksum mismatch, invalid word ownership, speaker mismatch, and CLI reporting.
+- Remaining: assemble a genuinely licensed/consented recording set, obtain independent Bengali phonetics review of word/phone boundaries, then run the optional MFA adapter and benchmark. No real acoustic alignment accuracy is claimed yet.
 - Remaining: run the adapter against the real model on reviewed Bengali recordings; build a licensed manually reviewed gold set; measure real alignment accuracy; connect accepted phone timings to per-speaker mouth animation; validate multi-speaker voice consistency and inspect rendered mouth poses.
 
 ### NG-5 — Environment and asset continuity

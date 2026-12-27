@@ -289,3 +289,12 @@ published installation path requires Linux/macOS or WSL2 because a native Window
 Kaldi build is not provided. Keep it optional and separately installed. Alignment
 output is still a hypothesis: manually inspect TextGrid boundaries and compare
 against reviewed gold audio before using phone timings for character mouth motion.
+
+
+### Curated Bengali alignment gold sets
+
+Before comparing forced aligners, validate recording provenance, consent, transcript, independent annotation review, audio checksum, word/phoneme intervals and speaker ownership:
+
+    python alignment_goldset.py datasets/bn-rural-001/manifest.json -o validation.json
+
+See docs/BENGALI_ALIGNMENT_GOLDSET.md for the manifest contract. Keep private audio out of Git; the validator reads it locally only to verify SHA-256 and never uploads it. A passing report is structural validation, not proof of linguistic annotation accuracy.
