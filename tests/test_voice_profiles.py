@@ -41,7 +41,7 @@ def test_registry_migrates_legacy_single_profile(monkeypatch, tmp_path):
         "voice_id": "legacy-id",
         "name": "Legacy",
         "active": True,
-        "voice_id_hint": "••••-id",
+        "voice_id_hint": "••••y-id",
     }]
 
 
