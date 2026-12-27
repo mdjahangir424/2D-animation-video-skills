@@ -180,7 +180,7 @@ def build(text, portrait=False, base=None, workdir=None, speak=None, voice_for_s
     """
     cast, parsed = parse(text)
     made = set()
-    if speak:
+    if speak or voice_for_speaker:
         folder = Path(tempfile.mkdtemp(prefix="voices_"))
         for beat in (b for s in parsed for b in s["beats"] if "text" in b and not b["voice"]):
             path = folder / f"line{len(made)}.mp3"
