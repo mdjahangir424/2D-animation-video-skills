@@ -8,7 +8,7 @@ def test_eleven_v3_converts_pause_and_emphasis_markers():
         "আচ্ছা [[pause:short]] [[emphasis]]এখনই[[/emphasis]] আসছি।", "eleven_v3"
     )
     assert "[short pause]" in result
-    assert "[strong emphasis]এখনই[/strong emphasis]" in result
+    assert "[strong]এখনই[/strong]" in result
 
 
 def test_other_eleven_models_strip_markers_without_changing_words():
