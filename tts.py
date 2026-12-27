@@ -1,17 +1,13 @@
-"""Optional spoken Bangla voices for dialogue scripts, through the edge-tts package.
-
-edge-tts is an unofficial client for Microsoft Edge's online read-aloud voices: it needs
-the internet, the text of every line is sent to Microsoft, and the service may change.
-"""
+"""Bangla speech synthesis with optional private ElevenLabs voice profile."""
 from __future__ import annotations
-
 import asyncio
+import json
+import os
 from pathlib import Path
 
 FEMALE, MALE = "bn-BD-NabanitaNeural", "bn-BD-PradeepNeural"
-# There are only two Bangladeshi voices, so pitch and speed tell the characters apart.
 VOICES = {
-    None: (FEMALE, "+0Hz", "-5%"),  # narrator
+    None: (FEMALE, "+0Hz", "-5%"),
     "girl": (FEMALE, "+28Hz", "+0%"),
     "woman": (FEMALE, "+0Hz", "+0%"),
     "boy": (MALE, "+28Hz", "+0%"),
@@ -20,20 +16,64 @@ VOICES = {
     "elder": (MALE, "-18Hz", "-12%"),
 }
 
-
 class VoiceError(ValueError):
     pass
 
+def profile_path() -> Path:
+    configured = os.environ.get("ANIMATION_VOICE_PROFILE")
+    return Path(configured).expanduser() if configured else Path.home() / ".2d_animation_voice" / "profile.json"
+
+def load_profile() -> dict | None:
+    path = profile_path()
+    if not path.is_file():
+        return None
+    try:
+        profile = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise VoiceError(f"Could not read voice profile {path}: {exc}") from exc
+    if profile.get("provider") != "elevenlabs" or not profile.get("voice_id"):
+        raise VoiceError(f"Invalid voice profile: {path}")
+    return profile
+
+def _synthesize_elevenlabs(text: str, path: Path, profile: dict) -> Path:
+    api_key = os.environ.get("ELEVENLABS_API_KEY")
+    if not api_key:
+        raise VoiceError("Set ELEVENLABS_API_KEY to use your enrolled personal voice.")
+    try:
+        import requests
+    except ImportError as exc:
+        raise VoiceError("Personal voice needs requests: pip install -r requirements-voice.txt") from exc
+    try:
+        response = requests.post(
+            f"https://api.elevenlabs.io/v1/text-to-speech/{profile['voice_id']}",
+            params={"output_format": "mp3_44100_128"},
+            headers={"xi-api-key": api_key, "Content-Type": "application/json"},
+            json={"text": text, "model_id": profile.get("model_id", "eleven_v3"),
+                  "voice_settings": {"stability": float(profile.get("stability", 0.5)),
+                                     "similarity_boost": float(profile.get("similarity_boost", 0.85)),
+                                     "use_speaker_boost": True}},
+            timeout=120,
+        )
+        response.raise_for_status()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(response.content)
+    except Exception as exc:
+        detail = getattr(getattr(exc, "response", None), "text", "")
+        raise VoiceError(f"ElevenLabs personal voice generation failed: {detail or exc}") from exc
+    return path
 
 def synthesize(text: str, preset: str | None, path: Path) -> Path:
-    """Write `text`, spoken as a character of type `preset` (None: narrator), to `path`."""
+    """Use the enrolled personal voice when configured; otherwise use built-in Bangla voices."""
+    profile = load_profile()
+    if profile:
+        return _synthesize_elevenlabs(text, path, profile)
     try:
         import edge_tts
     except ImportError as exc:
         raise VoiceError("Voices need edge-tts: python -m pip install -r requirements-voice.txt") from exc
-    voice, pitch, rate = VOICES[preset]
     try:
+        voice, pitch, rate = VOICES[preset]
         asyncio.run(edge_tts.Communicate(text, voice=voice, pitch=pitch, rate=rate).save(str(path)))
-    except Exception as exc:  # network and service errors come in many types
+    except Exception as exc:
         raise VoiceError(f"Could not create the voice (is the internet connected?): {exc}") from exc
     return Path(path)
