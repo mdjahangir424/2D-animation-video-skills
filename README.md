@@ -27,7 +27,7 @@ python story.py examples/story.txt story.mp4
 - Word-highlight captions, speech bubbles for hand-written JSON, typewriter titles, bundled Bangla font
 - Story-driven wide, medium and emotional close-up shot selection; two-character and over-shoulder compositions; camera moves and scene transitions (fade, crossfade, slide, wipe, iris)
 - Narration plus looping background music with ducking
-- Professional audio mixing and mastering: Voice/Music/SFX buses, configurable voice ducking, LUFS normalization, true-peak limiting and post-render audio QA (see [NG-19](docs/NG19_AUDIO_MIXING_MASTERING.md))
+- Professional audio mixing and mastering: Voice/Music/SFX buses, configurable voice ducking, LUFS normalization, true-peak limiting, background-noise risk screening and post-render audio QA (see [NG-19](docs/NG19_AUDIO_MIXING_MASTERING.md))
 - Audio-energy and phoneme-timed lip-sync
 - Character identity, scale and stage-position continuity across script scenes; deterministic environment layouts
 - Contact-sheet preview before rendering
