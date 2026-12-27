@@ -157,3 +157,48 @@ def test_story_build_uses_personal_voice_for_narration_and_dialogue(
     rahim = next(obj for obj in config["scenes"][0]["objects"] if obj.get("name") == "রাহিম")
     assert rahim["lip_sync"] is True
     assert len(rahim["speaking"]) == 1
+
+
+def test_synthesize_accepts_scoped_api_key_without_environment(monkeypatch, tmp_path):
+    profile_file = tmp_path / "profile.json"
+    profile_file.write_text(json.dumps({
+        "provider": "elevenlabs", "voice_id": "voice-scoped",
+    }), encoding="utf-8")
+    monkeypatch.setenv("ANIMATION_VOICE_PROFILE", str(profile_file))
+    monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
+    captured = {}
+    response = types.SimpleNamespace(content=b"scoped-mp3", raise_for_status=lambda: None)
+
+    def fake_post(url, **kwargs):
+        captured.update(kwargs)
+        return response
+
+    monkeypatch.setitem(sys.modules, "requests", types.SimpleNamespace(post=fake_post))
+    output = tmp_path / "scoped.mp3"
+    tts.synthesize("পরীক্ষা", None, output, api_key="session-only-key")
+    assert captured["headers"]["xi-api-key"] == "session-only-key"
+    assert output.read_bytes() == b"scoped-mp3"
+
+
+def test_enroll_accepts_scoped_api_key_without_environment(monkeypatch, tmp_path):
+    import voice_profile
+
+    sample = tmp_path / "sample.mp3"
+    sample.write_bytes(b"voice-sample")
+    destination = tmp_path / "profile.json"
+    monkeypatch.setenv("ANIMATION_VOICE_PROFILE", str(destination))
+    monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
+    captured = {}
+    response = types.SimpleNamespace(
+        raise_for_status=lambda: None, json=lambda: {"voice_id": "enrolled-123"})
+
+    def fake_post(url, **kwargs):
+        captured.update(kwargs)
+        return response
+
+    monkeypatch.setitem(sys.modules, "requests", types.SimpleNamespace(post=fake_post))
+    profile = voice_profile.enroll(
+        sample, "My Voice", confirmed=True, api_key="session-only-key")
+    assert captured["headers"]["xi-api-key"] == "session-only-key"
+    assert profile["voice_id"] == "enrolled-123"
+    assert json.loads(destination.read_text(encoding="utf-8"))["voice_id"] == "enrolled-123"
