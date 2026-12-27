@@ -31,7 +31,7 @@ def load_profile() -> dict | None:
         profile = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise VoiceError(f"Could not read voice profile {path}: {exc}") from exc
-    if profile.get("provider") != "elevenlabs" or not profile.get("voice_id"):
+    if not isinstance(profile, dict) or profile.get("provider") != "elevenlabs" or not profile.get("voice_id"):
         raise VoiceError(f"Invalid voice profile: {path}")
     return profile
 
@@ -55,8 +55,13 @@ def _synthesize_elevenlabs(text: str, path: Path, profile: dict) -> Path:
             timeout=120,
         )
         response.raise_for_status()
+        audio = response.content
+        if not audio:
+            raise VoiceError("ElevenLabs returned empty audio.")
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(response.content)
+        path.write_bytes(audio)
+    except VoiceError:
+        raise
     except Exception as exc:
         detail = getattr(getattr(exc, "response", None), "text", "")
         raise VoiceError(f"ElevenLabs personal voice generation failed: {detail or exc}") from exc
