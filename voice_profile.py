@@ -7,12 +7,12 @@ import sys
 from pathlib import Path
 from tts import profile_path
 
-def enroll(sample: Path, name: str, confirmed: bool) -> dict:
+def enroll(sample: Path, name: str, confirmed: bool, api_key: str | None = None) -> dict:
     if not confirmed:
         raise ValueError("Confirm this is your own voice with --confirm-own-voice.")
     if not sample.is_file() or sample.stat().st_size == 0:
         raise ValueError(f"Voice sample not found or empty: {sample}")
-    api_key = os.environ.get("ELEVENLABS_API_KEY")
+    api_key = api_key or os.environ.get("ELEVENLABS_API_KEY")
     if not api_key:
         raise ValueError("Set ELEVENLABS_API_KEY before enrolling a voice.")
     try:
