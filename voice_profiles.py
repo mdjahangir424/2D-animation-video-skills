@@ -105,6 +105,14 @@ def remove_profile(voice_id: str | None = None) -> list[dict[str, Any]]:
     target = str(voice_id or data.get("active_voice_id") or "")
     if target:
         entries[:] = [p for p in entries if str(p.get("voice_id")) != target]
+        assignments = list_assignments()
+        cleaned = {speaker: assigned for speaker, assigned in assignments.items() if assigned != target}
+        if cleaned != assignments:
+            path = assignment_path()
+            if cleaned:
+                _write_json(path, cleaned)
+            else:
+                path.unlink(missing_ok=True)
     if data.get("active_voice_id") == target:
         data["active_voice_id"] = str(entries[-1]["voice_id"]) if entries else None
     if data.get("active_voice_id"):
