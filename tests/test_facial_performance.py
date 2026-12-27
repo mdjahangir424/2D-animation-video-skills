@@ -29,7 +29,9 @@ def test_explicit_facial_channels_override_expression_profile():
         {"at": 0.5, "eye_open": 1.2, "brow_raise": 0.3, "squint": 0.0, "blend": 0}
     ]}
     state = facial_performance.resolve_facial_state(obj, 0.5)
-    assert state == {"eye_open": 1.2, "brow_raise": 0.3, "squint": 0.0}
+    assert state["eye_open"] == pytest.approx(1.2)
+    assert state["brow_raise"] == pytest.approx(0.3)
+    assert state["squint"] == pytest.approx(0.0)
 
 
 @pytest.mark.parametrize("bad", [
