@@ -261,6 +261,8 @@ def run_app() -> None:
     st.set_page_config(page_title="Bangla Animation Studio",page_icon="🎬",layout="wide")
     st.title("🎬 Bangla Animation Studio")
     st.caption("আপনার গল্প ও ভয়েস থেকে 2D অ্যানিমেশন ভিডিও তৈরি করুন")
+    import voice_ui
+    voice_ui.render_voice_settings(st)
     import render
     text_diagnostics = render.text_rendering_diagnostics()
     if text_diagnostics["warning"]:
