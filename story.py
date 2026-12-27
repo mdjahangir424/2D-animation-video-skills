@@ -110,7 +110,7 @@ def parse(text):
             else:
                 words = line
             for mod in mods:
-                if not (mod in EXPRESSIONS or mod in POSES or mod in ("closeup", "medium", "two_shot", "over_shoulder", "jump", "sit", "stand")
+                if not (mod in EXPRESSIONS or mod in POSES or mod in ("closeup", "medium", "two_shot", "over_shoulder", "jump", "sit", "stand", "reaction", "insert", "closing")
                         or (mod.startswith("hold ") and mod[5:] in HOLDABLE)):
                     fail(number, f"unknown direction '{mod}'")
             scene()["beats"].append({"speaker": speaker, "text": words, "mods": mods, "voice": voice, "line": number})
@@ -149,21 +149,24 @@ def scene_sounds(env, time, weather, duration, written=()):
     return sounds
 
 
-def _story_shot(beat):
-    """Choose cinematic framing while preserving author-directed shot choices."""
-    return choose_shot(beat)
+def _story_shot(beat, beat_index=0, beat_count=1):
+    """Choose framing while preserving explicit author-directed shot choices."""
+    return choose_shot(beat, beat_index, beat_count)
 
 
-def _append_shot(shots, at, shot, target=None, target2=None):
-    """Add a shot only when framing or subject changes, avoiding redundant cuts."""
+def _append_shot(shots, at, shot, target=None, target2=None, beat_type=None):
+    """Add a shot only when framing, subject, or beat purpose changes."""
     previous = shots[-1] if shots else None
-    if previous and previous.get("shot") == shot and previous.get("target") == target and previous.get("target2") == target2:
+    if (previous and previous.get("shot") == shot and previous.get("target") == target
+            and previous.get("target2") == target2 and previous.get("beat_type") == beat_type):
         return
     item = {"at": round(float(at), 3), "shot": shot}
     if target and shot != "wide":
         item["target"] = target
     if target2:
         item["target2"] = target2
+    if beat_type:
+        item["beat_type"] = beat_type
     if shot == "closeup":
         item["push"] = 0.06
     shots.append(item)
@@ -235,20 +238,25 @@ def build(text, portrait=False, base=None, workdir=None, speak=None):
                 voices.append((offset + t, path))
             start, end = round(t, 3), round(t + seconds, 3)
             speaker, mods = beat["speaker"], beat["mods"]
-            shot = _story_shot(beat)
+            beat_type = classify_beat(beat, beat_index, len(source["beats"]))
+            shot = _story_shot(beat, beat_index, len(source["beats"]))
+            partner = conversation_partner(speaker, beat_index, source["beats"], people)
             target2 = None
+            shot_target = speaker
+            if beat_type == "reaction" and partner and "reaction" not in mods:
+                shot_target = partner
             if shot in ("two_shot", "over_shoulder"):
                 others = [name for name in people if name != speaker]
                 if not others:
                     raise ScriptError(f"Line {beat['line']}: {shot} requires at least two characters in the scene.")
                 target2 = others[0]
-            _append_shot(shots, start, shot, speaker if shot != "wide" else None, target2)
+            _append_shot(shots, start, shot, shot_target if shot != "wide" else None,
+                         target2, beat_type if beat_type in ("reaction", "insert", "closing") else None)
             if speaker:
                 actor = actors[speaker]
                 actor["speaking"].append([start, end])
                 cues = plan_beat(beat["text"], mods)
                 action = {"at": start, "arm_pose": cues["arm_pose"], "expression": cues["expression"]}
-                partner = conversation_partner(speaker, beat_index, source["beats"], people)
                 if partner:
                     action["look"] = gaze_offset(actor["x"], actors[partner]["x"])
                     actors[partner]["actions"].append({
