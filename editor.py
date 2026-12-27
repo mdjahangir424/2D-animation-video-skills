@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 import asset_manager
+import audio_qa
 import audio_timeline
 import project_store
 import render
