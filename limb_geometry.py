@@ -6,6 +6,8 @@ collision truth.
 """
 from __future__ import annotations
 
+import math
+
 from characters import SIT_DROP, _arm_points, _motion, acting_at, state_at
 
 
@@ -36,7 +38,7 @@ def character_limb_segments(obj, t):
             swing = gait * side
             step = 0.13 if running else 0.05
             stride = 0.2 if running else 0.13
-            lift = (max(0.0, __import__("math").cos(phase) * side) * step if walking else 0.0)
+            lift = (max(0.0, math.cos(phase) * side) * step if walking else 0.0)
             lift += act["jump"] * 0.35
             foot = (swing * stride, -0.035 - lift)
             knee = (swing * stride * 0.55 + 0.025 + lift * 0.4, -0.19 - lift * 0.5)
@@ -102,7 +104,16 @@ def _point_segment_distance(point, a, b):
 def _segments_intersect(a, b, c, d):
     def orient(p, q, r):
         return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
-    return orient(a, b, c) * orient(a, b, d) <= 0 and orient(c, d, a) * orient(c, d, b) <= 0
+    def on_segment(p, q, r):
+        return (min(p[0], r[0]) - 1e-9 <= q[0] <= max(p[0], r[0]) + 1e-9
+                and min(p[1], r[1]) - 1e-9 <= q[1] <= max(p[1], r[1]) + 1e-9)
+    o1, o2, o3, o4 = orient(a, b, c), orient(a, b, d), orient(c, d, a), orient(c, d, b)
+    if ((o1 > 0 > o2 or o2 > 0 > o1) and (o3 > 0 > o4 or o4 > 0 > o3)):
+        return True
+    return ((abs(o1) <= 1e-9 and on_segment(a, c, b))
+            or (abs(o2) <= 1e-9 and on_segment(a, d, b))
+            or (abs(o3) <= 1e-9 and on_segment(c, a, d))
+            or (abs(o4) <= 1e-9 and on_segment(c, b, d)))
 
 
 def _segment_distance(left, right):
