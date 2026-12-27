@@ -405,3 +405,18 @@ another location. Checkpoint PNGs require substantial disk space at high resolut
 The final MP4 is assembled and audio muxed only after all frames are available.
 See `docs/NG9_FRAME_CHECKPOINT_RECOVERY.md`.
 
+### NG-10 integrated resumable render and interruption recovery
+
+For a resumable production render, use the checkpoint renderer rather than the
+standard non-resumable `render.py` command:
+
+```bash
+python scripts/render_checkpoint.py project.json output.mp4
+```
+
+If interrupted, rerun the same command to reuse completed frames. The E2E
+workflow now runs a simulated mid-render interruption/resume integration test
+alongside the 1-minute and 5-minute render checks. See
+`docs/NG10_RESUMABLE_RENDER_INTEGRATION.md`.
+
+
