@@ -1,3 +1,8 @@
+import json
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
 from alignment_benchmark import evaluate_alignment, evaluate_tier
@@ -57,6 +62,8 @@ def test_bad_boundaries_are_quantified_not_hidden():
     report = evaluate_alignment(reference, hypothesis, boundary_tolerance=0.05)
     assert report["words"]["boundary_within_tolerance_rate"] < 1.0
     assert report["words"]["boundary_mae_seconds"] > 0.05
+    assert report["result"] == "FAIL"
+    assert any("boundary accuracy" in error for error in report["errors"])
 
 
 def test_label_mismatch_is_reported():
@@ -104,3 +111,18 @@ def test_invalid_gold_reference_fails_benchmark():
     report = evaluate_alignment(reference, hypothesis)
     assert report["result"] == "FAIL"
     assert report["words"]["invalid_reference_ids"] == ["w1"]
+
+
+def test_cli_writes_valid_json_report(tmp_path):
+    reference, hypothesis = fixture()
+    gold = tmp_path / "gold.json"
+    candidate = tmp_path / "candidate.json"
+    report_path = tmp_path / "report.json"
+    gold.write_text(json.dumps(reference, ensure_ascii=False), encoding="utf-8")
+    candidate.write_text(json.dumps(hypothesis, ensure_ascii=False), encoding="utf-8")
+    script = Path(__file__).resolve().parents[1] / "alignment_benchmark.py"
+    subprocess.run(
+        [sys.executable, str(script), str(gold), str(candidate), "-o", str(report_path)],
+        check=True, capture_output=True, text=True,
+    )
+    assert json.loads(report_path.read_text(encoding="utf-8"))["result"] == "PASS"
