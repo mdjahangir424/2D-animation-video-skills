@@ -66,8 +66,8 @@ def test_adapter_runs_external_script_and_writes_json(tmp_path):
     audio.write_bytes(b"test audio placeholder")
     aligner = tmp_path / "align.py"
     aligner.write_text(
-        "import sys\\nfrom pathlib import Path\\n"
-        "Path(sys.argv[3]).write_text(" + repr(TEXTGRID) + ", encoding='utf-8')\\n",
+        "import sys\nfrom pathlib import Path\n"
+        "Path(sys.argv[3]).write_text(" + repr(TEXTGRID) + ", encoding='utf-8')\n",
         encoding="utf-8",
     )
     output = tmp_path / "aligned.json"
