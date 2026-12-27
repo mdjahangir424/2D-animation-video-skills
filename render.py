@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT))
 from lip_sync import viseme_at
 from motion_diagnostics import validate_motion_timeline
 from facial_performance import validate_facial_state
+from body_mechanics import validate_body_state
 from characters import draw_person, acting_at, PRESETS, POSES, EXPRESSIONS, VIEWS, GAITS, HOLDABLE, SIT_DROP
 from environments import draw_environment, draw_prop, NAMES as ENVIRONMENTS, PROPS, OUTDOOR
 from animals import draw_animal, NAMES as ANIMALS
@@ -406,6 +407,7 @@ def validate(cfg):
                 validate_motion_timeline(obj.get("actions", []), float(sc["duration"]))
                 for state in [obj]+obj.get("actions",[]):
                     validate_facial_state(state)
+                    validate_body_state(state)
                     for key,allowed in (("view",VIEWS),("gait",GAITS),("hold",(None,)+HOLDABLE)):
                         if key in state and state[key] not in allowed:
                             raise ValueError(f"Scene {i+1}: unknown {key} {state[key]!r}")
