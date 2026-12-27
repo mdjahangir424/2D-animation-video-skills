@@ -172,10 +172,11 @@ def _append_shot(shots, at, shot, target=None, target2=None, beat_type=None):
     shots.append(item)
 
 
-def build(text, portrait=False, base=None, workdir=None, speak=None):
+def build(text, portrait=False, base=None, workdir=None, speak=None, voice_for_speaker=None):
     """Compile a script to a renderer config. Voice files are read relative to `base`.
 
-    `speak(text, preset, path)` creates a voice file for every line that has no recording.
+    `speak(text, preset, path)` creates voice files; `voice_for_speaker` may
+    additionally route each line by its character speaker ID.
     """
     cast, parsed = parse(text)
     made = set()
@@ -183,7 +184,10 @@ def build(text, portrait=False, base=None, workdir=None, speak=None):
         folder = Path(tempfile.mkdtemp(prefix="voices_"))
         for beat in (b for s in parsed for b in s["beats"] if "text" in b and not b["voice"]):
             path = folder / f"line{len(made)}.mp3"
-            speak(beat["text"], cast.get(beat["speaker"]), path)
+            if voice_for_speaker:
+                voice_for_speaker(beat["text"], cast.get(beat["speaker"]), path, beat.get("speaker"))
+            else:
+                speak(beat["text"], cast.get(beat["speaker"]), path)
             beat["voice"] = str(path)
             made.add(str(path))
     width, height = (720, 1280) if portrait else (1280, 720)
@@ -333,15 +337,22 @@ def main(argv=None):
     parser.add_argument("--portrait", action="store_true", help="9:16 instead of 16:9")
     parser.add_argument("--music", help="background music file")
     parser.add_argument("--voice", action="store_true",
-                        help="speak unrecorded lines with online Bangla voices (sends the text to Microsoft)")
+                        help="speak unrecorded lines with online Bangla voices (uses assigned personal voices when configured)")
     args = parser.parse_args(argv)
     script, output = Path(args.script), Path(args.output)
     with tempfile.TemporaryDirectory(prefix="story_") as work:
         work = Path(work)
         keep = output.suffix == ".json"
+        voice_router = None
+        if args.voice:
+            def voice_router(line, preset, path, speaker):
+                import voice_profiles
+                profile = voice_profiles.profile_for_speaker(speaker)
+                return tts.synthesize_with_profile(line, preset, path, profile=profile)
         cfg = build(script.read_text(encoding="utf-8-sig"), args.portrait, script.resolve().parent,
                     output.resolve().parent if keep else work,
-                    tts.synthesize if args.voice else None)
+                    tts.synthesize if args.voice else None,
+                    voice_for_speaker=voice_router)
         if args.music:
             cfg["music"] = str(Path(args.music).resolve())
         config = output if keep else work / "scene.json"
