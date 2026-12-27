@@ -32,6 +32,10 @@ a recording get a voice that fits the character, with lip movement. It uses edge
 client for Microsoft's online voices: it needs the internet and sends the text to Microsoft, so
 confirm with the person first.
 
+### Automatic dialogue acting cues
+
+Dialogue scripts infer conservative Bengali/English facial expressions and gestures from clear text cues (for example, happiness, sadness, surprise, greetings, pointing and thinking). Explicit directions such as `(sad, think)` always override inference. Affirmative phrases can add a subtle head nod. Ambiguous dialogue keeps the existing safe defaults; this is deterministic local inference, not an LLM or unrestricted semantic story-understanding system.
+
 ### Automatic story-driven camera shots
 Script rendering now selects framing from the story beats automatically:
 - Narration uses a wide shot to establish or re-establish the environment.
