@@ -25,7 +25,9 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Added reusable greeting, celebration, reassurance, thinking, and surprise action primitives for the existing action timeline.
 - Added walk/run start-stop, side turns, wave/point/clap, happy/sad reactions, and hold/release primitives; walk state now changes through the timeline.
 - Added motion timeline validation, recurring-character wardrobe/preset continuity warnings, and conservative silhouette-overlap hints (`motion_audit.py`).
-- Remaining: improve limb-level collision diagnostics, generate visual regression sheets for representative actions/presets, and review real rendered output before marking NG-2 complete.
+- Added articulated front/profile limb-segment geometry and sampled cross-character limb collision hints; these are geometric estimates, not pixel-perfect collision truth.
+- Added a deterministic contact-sheet generator covering all six character presets and idle/wave/point/clap/walk actions; the 1-minute and 5-minute E2E workflows attach the sheet to their artifacts.
+- Remaining acceptance gate: inspect the generated contact sheet and actual MP4 renders, record visual findings, and correct any character continuity or motion defects before marking NG-2 complete.
 
 ### NG-3 — Storyboard and cinematography planner
 - Infer establishing, dialogue, reaction, insert, and closing shots from story beats.
