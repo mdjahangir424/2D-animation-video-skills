@@ -41,6 +41,6 @@ All numeric settings are validated before render. The final mix uses FFmpeg EBU 
 
 ## Quality checks
 
-The editor runs the existing `audio_qa.audit_audio` after rendering and displays integrated LUFS, true peak, sample peak, silence/clipping warnings, and a quiet-window RMS background-noise risk estimate. The noise estimate uses the 10th-percentile 250 ms RMS window; it is a screening heuristic, not a calibrated noise-floor measurement, and intentional music/ambience may trigger it. The pre-export panel validates settings and reports configured tracks; it does not predict the final loudness. The post-render report measures the actual encoded output.
+The editor runs the existing `audio_qa.audit_audio` after rendering and displays integrated LUFS, true peak, sample peak, silence/clipping warnings, and a quiet-window RMS background-noise risk estimate. The noise estimate uses the 10th-percentile 250 ms RMS window and a default -45 dBFS review threshold; it is a screening heuristic, not a calibrated noise-floor measurement, and intentional music/ambience may trigger it. The pre-export panel validates settings and reports configured tracks; it does not predict the final loudness. The post-render report measures the actual encoded output.
 
 Automated signal measurements cannot determine subjective balance, dialogue intelligibility, noise character or artistic mastering quality. Listen to the exported MP4 on headphones and speakers before delivery.
