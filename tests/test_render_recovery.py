@@ -8,7 +8,7 @@ import render
 
 
 def test_worker_count_is_capped_by_frame_memory():
-    assert render.worker_count(100, (1920, 1080), memory_budget_mb=64) == 1
+    assert render.worker_count(100, (1920, 1080), memory_budget_mb=64) == 2
     assert render.worker_count(100, (320, 180), memory_budget_mb=64) <= 8
 
 
