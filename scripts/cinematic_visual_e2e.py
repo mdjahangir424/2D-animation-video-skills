@@ -8,10 +8,15 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+ROOT = Path(__file__).resolve().parents[1]
+# Scripts execute with scripts/ as sys.path[0]; add the repository root so
+# the renderer and story compiler modules at the root can be imported.
+import sys
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 import render
 import story
-
-ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = """Rahim = boy
 Moyna = girl
 @ village | morning
