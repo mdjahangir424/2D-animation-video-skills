@@ -14,6 +14,7 @@ from pathlib import Path
 import asset_manager
 import audio_qa
 import audio_mastering
+import audio_intelligence
 import audio_timeline
 import project_store
 import render
@@ -213,6 +214,40 @@ def render_timeline(st, project: dict, config: dict) -> dict:
                 st.error(error)
         except (ValueError, TypeError) as exc:
             st.error(f"Mastering settings: {exc}")
+    with st.expander("NG-20 Professional Audio Intelligence", expanded=False):
+        try:
+            intelligence = audio_intelligence.normalize_settings(config.get("audio_intelligence"))
+            intelligence["enabled"] = st.checkbox("Enable Audio Intelligence",
+                value=intelligence["enabled"], key=f"ng20_{project['id']}_enabled")
+            intelligence["dialogue_clarity"] = st.checkbox("Dialogue Clarity Enhancement",
+                value=intelligence["dialogue_clarity"], key=f"ng20_{project['id']}_clarity")
+            intelligence["dialogue_highpass_hz"] = st.slider("Dialogue High-pass (Hz)", 40.0, 180.0,
+                float(intelligence["dialogue_highpass_hz"]), 5.0, key=f"ng20_{project['id']}_highpass")
+            intelligence["dialogue_presence_db"] = st.slider("Dialogue Presence EQ (dB)", -3.0, 6.0,
+                float(intelligence["dialogue_presence_db"]), 0.5, key=f"ng20_{project['id']}_presence")
+            intelligence["noise_reduction"] = st.checkbox("Spectral Noise Reduction (audition carefully)",
+                value=intelligence["noise_reduction"], key=f"ng20_{project['id']}_denoise")
+            intelligence["noise_reduction_strength"] = st.slider("Noise Reduction Strength (dB)", 0.0, 30.0,
+                float(intelligence["noise_reduction_strength"]), 1.0, key=f"ng20_{project['id']}_denoise_strength")
+            intelligence["scene_aware_music"] = st.checkbox("Scene-aware Music Intensity",
+                value=intelligence["scene_aware_music"], key=f"ng20_{project['id']}_scene_music")
+            intelligence["music_transition_seconds"] = st.slider("Music Scene Transition (seconds)", 0.0, 5.0,
+                float(intelligence["music_transition_seconds"]), 0.1, key=f"ng20_{project['id']}_transition")
+            config["audio_intelligence"] = audio_intelligence.normalize_settings(intelligence)
+            analysis = audio_intelligence.analyze_audio_balance(config)
+            st.caption("Analysis engine: deterministic signal heuristics (not a trained AI model).")
+            for finding in analysis["findings"]:
+                message = finding["message"] + " — " + finding["recommendation"]
+                if finding["level"] == "review":
+                    st.warning(message)
+                else:
+                    st.info(message)
+            recommendation = audio_intelligence.mastering_recommendation(config)
+            st.caption("Mastering review: " + recommendation["status"].replace("_", " "))
+            st.caption(recommendation["note"])
+        except (ValueError, TypeError) as exc:
+            st.error(f"Audio Intelligence settings: {exc}")
+
     from pathlib import Path
     for track_name, key, label in (("Voice", "audio", "ভয়েস"), ("Music", "music", "মিউজিক")):
         media = config.get(key)
