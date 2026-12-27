@@ -7,10 +7,6 @@ import math
 PROFILES = ("attentive_nod", "curious_glance", "blink_and_nod", "subtle_acknowledgement")
 
 
-def _unit(value: str) -> int:
-    return hashlib.sha256(value.encode("utf-8")).digest()[0]
-
-
 def plan_crowd_behavior(participants, focal, at, duration=1.0, positions=None, seed=0):
     """Create varied, renderer-supported micro-actions for silent supporting cast.
 
