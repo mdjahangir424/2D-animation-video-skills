@@ -298,3 +298,22 @@ Before comparing forced aligners, validate recording provenance, consent, transc
     python alignment_goldset.py datasets/bn-rural-001/manifest.json -o validation.json
 
 See docs/BENGALI_ALIGNMENT_GOLDSET.md for the manifest contract. Keep private audio out of Git; the validator reads it locally only to verify SHA-256 and never uploads it. A passing report is structural validation, not proof of linguistic annotation accuracy.
+
+### Personal voice profile (optional)
+
+The skill can use the project owner's own enrolled ElevenLabs voice for all generated
+narration and dialogue. Install `requirements-voice.txt`, set `ELEVENLABS_API_KEY`,
+then enroll a clean recording of your own voice:
+
+```bash
+python voice_profile.py enroll path/to/my_voice_sample.mp3 --name "My Bengali Voice" --confirm-own-voice
+python story.py script.txt output.mp4 --voice
+```
+
+When enrolled, `--voice` uses the saved personal voice ID automatically. Explicit
+recorded voice files in the script still take precedence. Without a personal profile,
+the existing built-in Bangla voices remain the fallback. The profile is stored outside
+the repository in the user's home directory; neither voice samples nor API keys belong
+in Git. Enrollment uploads the sample and synthesis sends script text to ElevenLabs,
+so internet access, account eligibility, and applicable provider terms are required.
+See `docs/PERSONAL_VOICE_PROFILE.md` for setup, status and removal commands.
