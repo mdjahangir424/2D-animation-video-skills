@@ -38,13 +38,13 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Remaining: improve multi-character blocking and verify safe-frame composition with actual landscape and portrait rendered samples; object-specific insert shots remain future work.
 
 ### NG-4 — Bengali speech and lip-sync (in progress)
-- Added stable `speaker_id` metadata to speaking character objects and dialogue captions; captions carry the acting expression as emotion, while narration is explicitly labeled.
+- Added stable `speaker_id` metadata to speaking character objects and dialogue captions; captions carry the acting expression as emotion, while narration is explicitly labeled.\n- Added speaker-aware lip-sync QA for caption-to-character ownership, speaking-interval coverage, optional phoneme-to-viseme sampling, and wrong-speaker phoneme detection.\n- Updated the Bengali voice-sample workflow to compile a real voiced story, save scene JSON, run speaker-aware QA, render the MP4, and upload the report with the media artifact.
 - Added compiler regression coverage for two-character speaker/emotion attribution and narration metadata.
 - Existing foundation: Whisper Bengali word timestamps, eSpeak NG phonemization, duration-weighted phone intervals, IPA-to-viseme mapping, and character mouth geometry.
 - Added a machine-readable review report for malformed intervals, overlap, word coverage, audio-duration overruns, and speaker attribution.
 - Added CSV export of word/phoneme intervals with mapped visemes and speaker IDs for manual review.
 - Timing remains estimated inside Whisper word boundaries; this is not acoustic forced alignment. Speaker-specific audio attribution must be supplied/verified by the caller.
-- Remaining: evaluate forced-alignment candidates against Bengali recordings; integrate speaker/emotion metadata into dialogue compilation; validate multi-speaker voice consistency and synchronized rendered mouth poses with a representative voiced sample.
+- Current limitation: the CI voice sample uses audio-energy mouth motion; its QA validates speaker timing/ownership but does not prove acoustic phoneme alignment or visually certify mouth-to-audio synchronization.\n- Remaining: evaluate forced-alignment candidates against Bengali recordings; connect reviewed phoneme timelines to each speaker's mouth animation; validate multi-speaker voice consistency and visually inspect rendered mouth poses.
 
 ### NG-5 — Environment and asset continuity
 - Build reusable environment layouts and layered parallax assets.
