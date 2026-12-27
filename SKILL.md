@@ -352,3 +352,14 @@ Eleven v3 receives its supported pause/emphasis audio tags. Other ElevenLabs mod
 remove unsupported markers while preserving the spoken words. Edge-TTS approximates
 pauses with punctuation and emphasis with capitalization; this is not measured timing
 or guaranteed expressive control. Keep markers balanced and review the rendered audio.
+
+
+### Audio quality and synchronization QA (NG-7)
+
+Run `python audio_qa.py output.mp4` to report integrated loudness (LUFS), loudness range,
+true/sample peaks, RMS level and silence intervals. Warnings identify levels that need
+listening review; the tool never changes the audio. Run `python media_qa.py output.mp4
+--require-audio` alongside it to check audio/video stream presence, start offset,
+duration difference and full-file decoding. These checks do not claim perceptual
+mix quality or phoneme-accurate lip-sync; review the rendered result by listening.
+See `docs/NG7_AUDIO_QA.md`.
