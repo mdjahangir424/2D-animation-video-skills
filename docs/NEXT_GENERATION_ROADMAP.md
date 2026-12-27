@@ -14,13 +14,15 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 
 ## Milestones
 
-### NG-1 — Story and acting planner (in progress)
+### NG-1 — Story and acting planner (completed; visual review still required)
 - Add deterministic Bengali/English beat cue inference.
 - Keep explicit author directions higher priority than inferred cues.
 - Add unit/regression tests and connect the planner to dialogue compilation.
 - Later: semantic scene segmentation, character intent, action blocking, and storyboard review.
 
-### NG-2 — Character performance system
+### NG-2 — Character performance system (in progress)
+- Added deterministic per-preset blink, walk/run cadence, and idle-breathing profiles with validated per-character JSON overrides.
+- Added reusable greeting, celebration, reassurance, thinking, and surprise action primitives for the existing action timeline.
 - Expand reusable action primitives: walk cycles, turns, gestures, reactions, holds, and transitions.
 - Add per-character performance profiles and consistent identity/wardrobe metadata.
 - Add motion continuity checks and pose/limb collision diagnostics.
