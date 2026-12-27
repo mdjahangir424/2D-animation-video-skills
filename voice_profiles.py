@@ -117,3 +117,57 @@ def remove_profile(voice_id: str | None = None) -> list[dict[str, Any]]:
     else:
         registry_path().unlink(missing_ok=True)
     return list_profiles()
+
+
+def assignment_path() -> Path:
+    """Return the private local character-to-voice assignment file."""
+    return registry_path().with_name("speaker_assignments.json")
+
+
+def list_assignments() -> dict[str, str]:
+    """Return speaker IDs mapped to registered voice IDs."""
+    path = assignment_path()
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise VoiceError(f"Could not read speaker voice assignments {path}: {exc}") from exc
+    if not isinstance(data, dict) or any(
+            not isinstance(k, str) or not k.strip() or not isinstance(v, str) or not v
+            for k, v in data.items()):
+        raise VoiceError(f"Invalid speaker voice assignments: {path}")
+    return data
+
+
+def assign_speaker(speaker_id: str, voice_id: str | None) -> dict[str, str]:
+    """Assign a registered voice to a character or the reserved 'narrator' speaker."""
+    if not isinstance(speaker_id, str) or not speaker_id.strip():
+        raise ValueError("A non-empty speaker ID is required.")
+    data = _read_registry()
+    if voice_id is not None and not any(str(p["voice_id"]) == str(voice_id) for p in data["profiles"]):
+        raise ValueError("The selected voice profile is not registered.")
+    assignments = list_assignments()
+    if voice_id is None:
+        assignments.pop(speaker_id, None)
+    else:
+        assignments[speaker_id] = str(voice_id)
+    path = assignment_path()
+    if assignments:
+        _write_json(path, assignments)
+    else:
+        path.unlink(missing_ok=True)
+    return assignments
+
+
+def profile_for_speaker(speaker_id: str | None) -> dict[str, Any] | None:
+    """Resolve a character-specific voice, falling back to the active profile."""
+    data = _read_registry()
+    assignments = list_assignments()
+    voice_id = assignments.get(speaker_id or "narrator") or data.get("active_voice_id")
+    if not voice_id:
+        return None
+    profile = next((p for p in data["profiles"] if str(p["voice_id"]) == str(voice_id)), None)
+    if profile is None:
+        raise VoiceError(f"Assigned voice profile '{voice_id}' is no longer registered.")
+    return dict(profile)
