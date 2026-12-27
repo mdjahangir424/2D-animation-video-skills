@@ -28,3 +28,8 @@ def test_explicit_emotion_direction_overrides_text_inference():
 def test_ordinary_neutral_exchange_does_not_add_reaction():
     scene = _build("রহিম: আজ বাজারে যাব।")
     assert scene["character_reactions"] == []
+
+
+def test_explicit_neutral_direction_suppresses_lexical_emotion_inference():
+    scene = _build("রহিম (neutral): আমার খুব মন খারাপ।")
+    assert scene["character_reactions"] == []
