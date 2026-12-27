@@ -130,8 +130,12 @@ def evaluate_alignment(
     for tier_name, tier in (("words", words), ("phonemes", phones)):
         if tier["coverage"] < minimum_coverage:
             errors.append(f"{tier_name} coverage is below {minimum_coverage:.0%}.")
+        if tier["invalid_reference_ids"]:
+            errors.append(f"{tier_name} gold reference contains invalid intervals.")
         if tier["invalid_hypothesis_ids"]:
             errors.append(f"{tier_name} hypothesis contains invalid intervals.")
+        if tier["unexpected_ids"]:
+            errors.append(f"{tier_name} hypothesis contains unexpected intervals.")
         if tier["label_mismatches"]:
             errors.append(f"{tier_name} labels do not match the reviewed reference.")
     return {
