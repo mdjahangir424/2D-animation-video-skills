@@ -40,3 +40,13 @@ The profile is stored outside the repository at
 `~/.2d_animation_voice/profile.json`; override with `ANIMATION_VOICE_PROFILE`.
 Keep samples and credentials private; do not commit them. Enrollment and synthesis
 need internet and send the sample/text to ElevenLabs. This feature is not offline.
+
+
+## Multiple voice profiles
+
+The Studio can keep multiple locally registered voice IDs. Enrolling another voice
+adds it to the local registry and makes it active. Use the **সংরক্ষিত ভয়েস প্রোফাইল**
+selector in the Studio to switch the active voice. Removing a profile removes only
+the local reference; it does not delete a cloned voice from the ElevenLabs account.
+The original single-profile file is migrated into the registry when the registry is
+first read. API keys and uploaded recordings are not stored in the registry.
