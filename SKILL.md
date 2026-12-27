@@ -242,3 +242,25 @@ python visual_regression.py --output artifacts/ng2-character-contact-sheet.png
 The end-to-end GitHub Actions workflow also attaches this sheet to its 1-minute and
 5-minute render artifacts. Automated sheets make regressions easier to compare; they
 do not replace review of the actual MP4 output.
+
+
+## Forced-alignment evaluation (benchmark only)
+
+The optional `alignment_benchmark.py` command compares normalized aligner output
+against a manually reviewed reference JSON. Both files use `words` and `phonemes`
+arrays; each interval should have a stable `id`, a label (`word` or `phoneme`),
+and finite positive `start`/`end` seconds. The hypothesis may include an
+`aligner` name and the reference may include a `reference_id`.
+
+```bash
+python alignment_benchmark.py gold.json candidate.json --tolerance-ms 50 --minimum-coverage 0.95
+```
+
+The report includes missing/unexpected IDs, invalid intervals, label mismatches,
+coverage, start/end/boundary mean absolute error, median and p95 boundary error,
+and the percentage of boundaries inside the tolerance. The default gate requires
+95% interval coverage and exact labels. The default 50 ms boundary tolerance is
+a review threshold, not a claim that all Bengali phonemes can be aligned to that
+accuracy. A trustworthy benchmark needs manually reviewed audio annotations,
+multiple speakers, dialects, speaking rates, and clean/noisy recordings. This
+module scores an aligner; it does not perform forced alignment.
