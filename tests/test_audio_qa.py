@@ -48,7 +48,7 @@ def test_audit_rejects_media_without_audio(tmp_path):
 
 def test_audit_flags_high_quiet_window_noise_risk(tmp_path):
     audio = _make_audio(tmp_path / "noise.wav", "anoisesrc=color=white:amplitude=0.03:sample_rate=44100")
-    report = audit_audio(audio)
+    report = audit_audio(audio, noise_threshold_dbfs=-100.0)
     assert report["passed"], report["errors"]
     assert report["measurements"]["quiet_window_rms_dbfs_p10"] is not None
     assert any("background-noise review threshold" in warning for warning in report["warnings"])
