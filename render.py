@@ -73,8 +73,7 @@ def wrap_text(draw, text, font, max_width):
             else:
                 line = test
         lines.append(line)
-    return "
-".join(lines)
+    return "\n".join(lines)
 
 def ease(p, mode="smooth"):
     p=max(0.0,min(1.0,p))
