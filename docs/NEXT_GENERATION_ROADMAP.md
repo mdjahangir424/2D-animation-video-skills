@@ -84,12 +84,19 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Expose scene-level reaction metadata and add planner/compiler regression tests.
 - Remaining: render and visually review representative emotional exchanges; this is rule-based text inference, not learned social or multimodal emotion understanding.
 
-### NG-29 — Synchronized emotional acting, facial expression and body language (feature branch; validation pending)
+### NG-29 — Synchronized emotional acting, facial expression and body language (merged to main)
 - Add deterministic emotion profiles that coordinate expression channels, body lean, arm pose, and restrained head/blink accents.
 - Apply synchronized acting to the speaking character while retaining NG-28 listener reactions and explicit script-direction priority.
 - Return facial and body controls to a neutral/resting state at the end of each emotional beat.
 - Expose scene-level emotional-performance metadata and add planner/compiler/render regression tests.
 - Remaining: inspect representative rendered samples; this remains procedural cue mapping, not learned emotion recognition or motion capture.
+
+### NG-30 — Cross-scene character and environment continuity audit (feature branch; validation pending)
+- Audit recurring character identity, preset, stage position, scale, and facing across every scene in which the character appears.
+- Report continuity drift with scene and character references; do not silently rewrite authored scene data.
+- Record explicit environment, time-of-day, and weather transitions between adjacent scenes so intentional changes remain distinguishable from character continuity defects.
+- Expose a machine-readable story-level continuity report and add unit/compiler regression tests.
+- Remaining: review representative multi-scene renders visually; this is a deterministic metadata audit, not pixel-level identity recognition or automatic environment matching.
 
 ### NG-5 — Environment and asset continuity
 - Build reusable environment layouts and layered parallax assets.
