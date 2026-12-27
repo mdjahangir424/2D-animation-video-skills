@@ -102,7 +102,7 @@ def loads(payload: bytes | str) -> tuple[dict, str]:
     if version != PROJECT_VERSION:
         raise ValueError(f"Unsupported project version: {version!r}.")
     config = validate_config(document.get("config"))
-    filename = safe_project_filename(document.get("output_filename", "animation_project.mp4"))
-    if filename.lower().endswith(".json"):
-        filename = filename[:-5] + ".mp4"
+    filename = _safe_output_filename(
+        document.get("output_filename", "animation_project.mp4")
+    )
     return config, filename
