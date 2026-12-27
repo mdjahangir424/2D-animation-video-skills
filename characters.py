@@ -5,6 +5,7 @@ import math
 from PIL import Image, ImageDraw
 
 from lip_sync import viseme_geometry
+from performance import resolve_profile
 
 SS = 3  # supersampling factor
 
@@ -153,7 +154,8 @@ class _Pen:
 
 def draw_person(layer, obj, t):
     """Composite one character onto `layer`. obj x/y is the feet position."""
-    look_cfg = {**PRESETS.get(obj.get("preset", "boy"), PRESETS["boy"]), **obj}
+    preset = obj.get("preset", "boy")
+    look_cfg = {**PRESETS.get(preset, PRESETS["boy"]), **resolve_profile(preset, obj.get("performance")), **obj}
     act = acting_at(look_cfg, t)
     look_cfg["look"] = act["look"]
     look_cfg["_blink"] = act["blink"]
@@ -225,7 +227,7 @@ def _motion(o, t, act):
     if running:
         bob = -abs(math.cos(phase)) * 0.045
     else:
-        bob = -abs(math.cos(phase)) * 0.018 if walking else math.sin(t * 2.2) * 0.004
+        bob = -abs(math.cos(phase)) * 0.018 if walking else math.sin(t * 2.2) * float(o.get("idle_breath", 0.004))
     return walking, running, phase, gait, bob + SIT_DROP * act["sit"]
 
 
