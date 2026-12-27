@@ -30,7 +30,9 @@ function render(){
  Object.entries(tracks).forEach(([name,clips])=>{
   const lane=document.createElement('div');lane.className='lane';const head=document.createElement('div');head.className='lanehead';head.innerHTML='<b>'+name+'</b>';
   const btns=document.createElement('div');btns.className='trackbuttons';
-  [['Lock',!!state[name]?.locked,'locked'],['Mute',!!state[name]?.muted,'muted']].forEach(([label,on,kind])=>{const b=document.createElement('button');b.textContent=(on?'● ':'○ ')+label;b.onclick=()=>send({type:'track',track:name,[kind]:!on});btns.append(b)});
+  const controls=[['Lock',!!state[name]?.locked,'locked']];
+  if(['Voice','Music','Dialogue','SFX'].includes(name))controls.push(['Mute',!!state[name]?.muted,'muted']);
+  controls.forEach(([label,on,kind])=>{const b=document.createElement('button');b.textContent=(on?'● ':'○ ')+label;b.onclick=()=>send({type:'track',track:name,[kind]:!on});btns.append(b)});
   head.append(btns);lane.append(head);const canvas=document.createElement('div');canvas.className='canvas';canvas.style.width=width+'px';
   clips.forEach(c=>{const el=document.createElement('div');el.className='clip'+(state[name]?.locked?' locked':'')+(state[name]?.muted?' muted':'');el.style.left=(c.start*pps)+'px';el.style.width=Math.max(12,c.duration*pps)+'px';el.textContent=c.label;el.title=c.start.toFixed(2)+'–'+c.end.toFixed(2)+'s';
    if(c.editable&&!state[name]?.locked){['left','right'].forEach(side=>{const h=document.createElement('span');h.className='handle '+side;h.onpointerdown=e=>begin(e,c,side);el.append(h)});el.onpointerdown=e=>{if(!e.target.classList.contains('handle'))begin(e,c,'move')}}
