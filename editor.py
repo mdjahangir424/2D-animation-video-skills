@@ -226,8 +226,10 @@ def render_timeline(st, project: dict, config: dict) -> dict:
         for sound_index, sound in enumerate(scene.get("sounds", [])):
             if not isinstance(sound, dict):
                 continue
-            sound_duration = max(0.1, float(sound.get("duration") or
-                (scene.get("duration", 1) - float(sound.get("at", 0)))))
+            default_sfx_duration = (scene.get("duration", 1) - float(sound.get("at", 0))
+                                    if sound.get("name") in sfx.AMBIENT
+                                    else sfx.LENGTHS.get(sound.get("name"), 3.0))
+            sound_duration = max(0.1, float(sound.get("duration") or default_sfx_duration))
             sound_key = f"ng18_{project['id']}_{scene_index}_{sound_index}"
             with st.expander(f"SFX · Scene {scene_index + 1} · {sound.get('name', 'Sound effect')}", expanded=False):
                 defaults = audio_timeline.normalize_sfx_event(sound, sound_duration)
