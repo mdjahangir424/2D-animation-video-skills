@@ -13,6 +13,7 @@ from pathlib import Path
 
 import asset_manager
 import audio_qa
+import audio_mastering
 import audio_timeline
 import project_store
 import render
@@ -174,6 +175,42 @@ def render_timeline(st, project: dict, config: dict) -> dict:
     timeline = timeline_editor.build_tracks(config)
     st.subheader("Advanced Multi-track Timeline Studio")
     st.caption(f"মোট সময়: {timeline['duration']:.1f} সেকেন্ড · {len(timeline['clips'])}টি ক্লিপ")
+    with st.expander("NG-19 Professional Audio Mixing & Mastering", expanded=False):
+        try:
+            mastering = audio_mastering.normalize_settings(config.get("audio_mastering"))
+            preset = st.selectbox("Mastering Preset", list(audio_mastering.PRESETS),
+                index=list(audio_mastering.PRESETS).index(mastering["preset"]),
+                format_func=lambda value: value.replace("_", " ").title(),
+                key=f"ng19_{project['id']}_preset")
+            if preset != mastering["preset"]:
+                mastering.update(audio_mastering.PRESETS[preset])
+                mastering["preset"] = preset
+            mastering["master_volume"] = st.slider("Master Volume", 0.0, 2.0,
+                float(mastering["master_volume"]), 0.05, key=f"ng19_{project['id']}_master")
+            mastering["target_lufs"] = st.slider("Target Loudness (LUFS)", -24.0, -9.0,
+                float(mastering["target_lufs"]), 0.5, key=f"ng19_{project['id']}_lufs")
+            mastering["true_peak_dbfs"] = st.slider("True Peak Ceiling (dBFS)", -9.0, -0.1,
+                float(mastering["true_peak_dbfs"]), 0.1, key=f"ng19_{project['id']}_peak")
+            mastering["ducking_enabled"] = st.checkbox("Enable Voice Ducking",
+                value=mastering["ducking_enabled"], key=f"ng19_{project['id']}_duck")
+            mastering["ducking_threshold"] = st.slider("Ducking Threshold", 0.0001, 0.5,
+                float(mastering["ducking_threshold"]), 0.005, format="%.4f",
+                key=f"ng19_{project['id']}_threshold")
+            mastering["ducking_ratio"] = st.slider("Ducking Ratio", 1.0, 20.0,
+                float(mastering["ducking_ratio"]), 0.5, key=f"ng19_{project['id']}_ratio")
+            mastering["ducking_attack_ms"] = st.slider("Ducking Attack (ms)", 1.0, 1000.0,
+                float(mastering["ducking_attack_ms"]), 1.0, key=f"ng19_{project['id']}_attack")
+            mastering["ducking_release_ms"] = st.slider("Ducking Release (ms)", 10.0, 5000.0,
+                float(mastering["ducking_release_ms"]), 10.0, key=f"ng19_{project['id']}_release")
+            config["audio_mastering"] = audio_mastering.normalize_settings(mastering)
+            readiness = audio_mastering.pre_export_report(config)
+            st.caption("Export readiness · " + ", ".join(readiness["tracks"] or ["No audio tracks"]))
+            for warning in readiness["warnings"]:
+                st.warning(warning)
+            for error in readiness["errors"]:
+                st.error(error)
+        except (ValueError, TypeError) as exc:
+            st.error(f"Mastering settings: {exc}")
     from pathlib import Path
     for track_name, key, label in (("Voice", "audio", "ভয়েস"), ("Music", "music", "মিউজিক")):
         media = config.get(key)
