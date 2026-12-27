@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 from lip_sync import viseme_geometry
 from performance import resolve_profile
 from facial_performance import resolve_facial_state
+from body_mechanics import resolve_body_mechanics
 
 SS = 3  # supersampling factor
 
@@ -246,7 +247,10 @@ def _draw(pen, o, t, act):
     previous, pose, mix, expression = state_at(o, t)
 
     walking, running, phase, gait, bob = _motion(o, t, act)
+    mechanics = resolve_body_mechanics(o, t, walking, running, gait)
     stride, step = (0.15, 0.11) if running else (0.11, 0.05)
+    stride *= mechanics["stride_scale"]
+    step *= mechanics["stride_scale"]
     sit = act["sit"]
     hip_y, shoulder_y = -0.36 + bob, -0.62 + bob
     head_cy = -0.66 - hr + bob + act["head_nod"] * hr
@@ -286,9 +290,11 @@ def _draw(pen, o, t, act):
         b = _arm_points(pose, index, side, t)
         ex, ey, hx, hy = (a[i] + (b[i] - a[i]) * mix for i in range(4))
         if walking and pose == "swing":
-            reach = 1.8 if running else 1.0
+            reach = (1.8 if running else 1.0) * mechanics["stride_scale"]
             ex -= gait * side * 0.035 * reach
             hx -= gait * side * 0.08 * reach
+            ex += mechanics["counterbalance"] * 0.08
+            hx += mechanics["counterbalance"] * 0.12
             hy -= 0.1 if running else 0.0
         sx, sy = side * 0.108, shoulder_y + 0.03
         elbow, hand = (sx + ex, sy + ey), (sx + hx, sy + hy)
@@ -324,7 +330,10 @@ def _draw_side(pen, o, t, act):
     previous, pose, mix, expression = state_at(o, t)
     walking, running, phase, gait, bob = _motion(o, t, act)
     stride, step = (0.2, 0.13) if running else (0.13, 0.05)
-    lean = 0.06 if running else 0.0
+    mechanics = resolve_body_mechanics(o, t, walking, running, gait)
+    stride *= mechanics["stride_scale"]
+    step *= mechanics["stride_scale"]
+    lean = mechanics["lean"]
     sit = act["sit"]
     hip_y, shoulder_y = -0.36 + bob, -0.62 + bob
     head_cy = -0.66 - hr + bob + act["head_nod"] * hr
@@ -344,8 +353,10 @@ def _draw_side(pen, o, t, act):
         b = _arm_points(pose, index, 1, t)
         ex, ey, hx, hy = (a[i] + (b[i] - a[i]) * mix for i in range(4))
         if pose in ("swing", "idle"):
-            swing = -gait * way
+            swing = -gait * way * mechanics["stride_scale"]
             ex, hx = swing * (0.13 if running else 0.07), swing * (0.2 if running else 0.13)
+            ex += mechanics["counterbalance"] * 0.08
+            hx += mechanics["counterbalance"] * 0.12
             ey, hy = 0.14, 0.27
             if running:
                 hx, hy = hx + 0.09, 0.13

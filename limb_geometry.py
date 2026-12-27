@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 
 from characters import SIT_DROP, _arm_points, _motion, acting_at, state_at
+from body_mechanics import resolve_body_mechanics
 
 
 def character_limb_segments(obj, t):
@@ -18,6 +19,7 @@ def character_limb_segments(obj, t):
     act = acting_at(obj, t)
     motion_obj = {**obj, "walk": act["walk"], "gait": act["gait"]}
     walking, running, phase, gait, bob = _motion(motion_obj, t, act)
+    mechanics = resolve_body_mechanics(obj, t, walking, running, gait)
     previous, pose, mix, _ = state_at(obj, t)
     segments = []
 
@@ -33,11 +35,11 @@ def character_limb_segments(obj, t):
     shoulder_y = -0.62 + bob
 
     if act["view"] == "side":
-        lean = 0.06 if running else 0.0
+        lean = mechanics["lean"]
         for side, label in ((-1, "rear"), (1, "front")):
             swing = gait * side
-            step = 0.13 if running else 0.05
-            stride = 0.2 if running else 0.13
+            step = (0.13 if running else 0.05) * mechanics["stride_scale"]
+            stride = (0.2 if running else 0.13) * mechanics["stride_scale"]
             lift = (max(0.0, math.cos(phase) * side) * step if walking else 0.0)
             lift += act["jump"] * 0.35
             foot = (swing * stride, -0.035 - lift)
@@ -63,6 +65,8 @@ def character_limb_segments(obj, t):
             add(f"{label}_arm_lower", elbow, hand, 0.023)
     else:
         stride, step = (0.15, 0.11) if running else (0.11, 0.05)
+        stride *= mechanics["stride_scale"]
+        step *= mechanics["stride_scale"]
         for side, label in ((-1, "left"), (1, "right")):
             swing = gait * side
             lift = max(0.0, __import__("math").cos(phase) * side) * step if walking else 0.0
