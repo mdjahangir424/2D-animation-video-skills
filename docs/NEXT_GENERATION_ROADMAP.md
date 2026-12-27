@@ -33,7 +33,9 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Added a deterministic local shot-selection module; narration stays wide, dialogue uses medium, emotional turns use close-up, and explicit author directions override inference.
 - Added conversational gaze targets: speakers look toward the nearest conversational partner, and listeners look back using bounded eye-look offsets.
 - Added unit and story-compiler regression tests for shot precedence, gaze direction, and partner selection.
-- Remaining: add reaction/insert/closing beat classification, improve multi-character blocking and camera easing, and verify safe-frame composition with landscape and portrait rendered samples.
+- Added deterministic reaction, character-insert, and closing beat classification; reaction shots frame the conversational partner and closing cues return to a wide establishing view.
+- Added configurable cubic camera-pan easing and normalized safe-frame geometry checks with landscape/portrait tests.
+- Remaining: improve multi-character blocking and verify safe-frame composition with actual landscape and portrait rendered samples; object-specific insert shots remain future work.
 
 ### NG-4 — Bengali speech and lip-sync
 - Improve word/phoneme alignment diagnostics and provide a reviewable timing timeline.

@@ -243,3 +243,18 @@ def test_environment_background_is_deterministic_for_same_place_and_time():
     draw_environment(first, "village", 1.25)
     draw_environment(second, "village", 1.25)
     assert first.tobytes() == second.tobytes()
+
+
+
+def test_cubic_easing_has_symmetric_endpoints_and_midpoint():
+    assert render.ease(0, "ease_in_out_cubic") == 0
+    assert render.ease(0.5, "ease_in_out_cubic") == pytest.approx(0.5)
+    assert render.ease(1, "ease_in_out_cubic") == 1
+
+
+def test_pan_offset_respects_selected_easing():
+    scene = {"duration": 2, "pan": {"from": 0, "to": 100, "start": 0,
+                                     "end": 2, "easing": "ease_in_out_cubic"}}
+    assert render.pan_offset(scene, 0) == 0
+    assert render.pan_offset(scene, 1) == pytest.approx(50)
+    assert render.pan_offset(scene, 2) == 100
