@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import array
+import math
 import json
 import re
 import subprocess
@@ -41,9 +43,41 @@ def _number(pattern: str, text: str) -> float | None:
     return value if value == value and abs(value) != float("inf") else None
 
 
+
+def _quiet_window_rms_dbfs(path: Path, sample_rate=8000, window_seconds=0.25):
+    """Estimate low-level background risk from the 10th-percentile short-window RMS.
+
+    This is a conservative screening heuristic, not a calibrated acoustic noise-floor
+    measurement; music and intentional ambience can also raise the result.
+    """
+    result = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ac", "1",
+         "-ar", str(sample_rate), "-f", "s16le", "-"],
+        capture_output=True, check=True,
+    )
+    samples = array.array("h")
+    raw = result.stdout[:len(result.stdout) - len(result.stdout) % 2]
+    samples.frombytes(raw)
+    if sys.byteorder != "little":
+        samples.byteswap()
+    window = max(1, int(sample_rate * window_seconds))
+    levels = []
+    for start in range(0, len(samples), window):
+        chunk = samples[start:start + window]
+        if not chunk:
+            continue
+        rms = math.sqrt(sum(value * value for value in chunk) / len(chunk))
+        levels.append(20 * math.log10(max(rms / 32768.0, 1e-6)))
+    if not levels:
+        return None
+    levels.sort()
+    return round(levels[int((len(levels) - 1) * 0.10)], 2)
+
+
 def audit_audio(path, *, silence_threshold_db=-45.0, min_silence_duration=0.5,
                 clipping_threshold_db=-1.0, min_loudness_lufs=-30.0,
-                max_loudness_lufs=-9.0, max_true_peak_db=-1.0):
+                max_loudness_lufs=-9.0, max_true_peak_db=-1.0,
+                noise_threshold_dbfs=-45.0):
     """Return audio diagnostics; warnings are advisory and do not alter source media."""
     media = Path(path)
     report = {"file": str(media), "passed": False, "errors": [], "warnings": [],
@@ -80,6 +114,7 @@ def audit_audio(path, *, silence_threshold_db=-45.0, min_silence_duration=0.5,
         silence_log = _run_filter(
             media, f"silencedetect=noise={silence_threshold_db}dB:d={min_silence_duration}"
         )
+        quiet_window_rms = _quiet_window_rms_dbfs(media)
     except (OSError, subprocess.CalledProcessError) as exc:
         detail = getattr(exc, "stderr", "") or str(exc)
         report["errors"].append(f"FFmpeg audio analysis failed: {detail.strip()}")
@@ -96,6 +131,8 @@ def audit_audio(path, *, silence_threshold_db=-45.0, min_silence_duration=0.5,
         "true_peak_dbfs": true_peak,
         "sample_peak_dbfs": sample_peak,
         "rms_level_dbfs": rms,
+        "quiet_window_rms_dbfs_p10": quiet_window_rms,
+        "noise_risk_threshold_dbfs": float(noise_threshold_dbfs),
         "silence_threshold_db": float(silence_threshold_db),
         "minimum_silence_duration_seconds": float(min_silence_duration),
     }
@@ -112,6 +149,10 @@ def audit_audio(path, *, silence_threshold_db=-45.0, min_silence_duration=0.5,
     if true_peak is not None and true_peak > max_true_peak_db:
         report["warnings"].append(
             f"True peak {true_peak:.1f} dBFS exceeds the {max_true_peak_db:.1f} dBFS ceiling."
+        )
+    if quiet_window_rms is not None and quiet_window_rms > noise_threshold_dbfs:
+        report["warnings"].append(
+            f"Quiet-window RMS {quiet_window_rms:.1f} dBFS is above the {noise_threshold_dbfs:.1f} dBFS background-noise review threshold; inspect for room noise or intentional ambience."
         )
     if sample_peak is not None and sample_peak >= clipping_threshold_db:
         report["warnings"].append(
@@ -149,6 +190,7 @@ def main(argv=None):
     parser.add_argument("--silence-threshold-db", type=float, default=-45.0)
     parser.add_argument("--min-silence-duration", type=float, default=0.5)
     parser.add_argument("--max-true-peak-db", type=float, default=-1.0)
+    parser.add_argument("--noise-threshold-dbfs", type=float, default=-45.0)
     args = parser.parse_args(argv)
     if args.min_silence_duration <= 0:
         parser.error("--min-silence-duration must be positive")
@@ -156,6 +198,7 @@ def main(argv=None):
         args.audio, silence_threshold_db=args.silence_threshold_db,
         min_silence_duration=args.min_silence_duration,
         max_true_peak_db=args.max_true_peak_db,
+        noise_threshold_dbfs=args.noise_threshold_dbfs,
     )
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report["passed"] else 1
