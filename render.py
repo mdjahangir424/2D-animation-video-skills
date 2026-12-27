@@ -14,6 +14,7 @@ from characters import draw_person, acting_at, PRESETS, POSES, EXPRESSIONS, VIEW
 from environments import draw_environment, draw_prop, NAMES as ENVIRONMENTS, PROPS, OUTDOOR
 from animals import draw_animal, NAMES as ANIMALS
 import sfx
+import audio_timeline
 from weather import draw_weather, grade, time_tint, darkness, WEATHER, TIMES
 
 BUNDLED_FONT = ROOT / "assets" / "fonts" / "NotoSansBengali.ttf"
@@ -672,16 +673,16 @@ def mux_audio(video, cfg, length, out, effects=None):
         volume=float(cfg.get("music_volume",0.18))
         fade=f"afade=t=out:st={max(0,length-1.5)}:d=1.5"
         if voice:
-            graph=(f"[1:a]volume={voice_volume},apad,asplit=2[v1][v2];"
-                   f"[2:a]volume={volume}[m];[m][v1]sidechaincompress=threshold=0.03:ratio=6:release=350[duck];"
+            graph=(f"[1:a]{audio_timeline.ffmpeg_audio_filter('voice', cfg, length)},apad,asplit=2[v1][v2];"
+                   f"[2:a]{audio_timeline.ffmpeg_audio_filter('music', cfg, length)},apad[m];[m][v1]sidechaincompress=threshold=0.03:ratio=6:release=350[duck];"
                    f"[duck][v2]amix=inputs=2:duration=first:normalize=0,{fade}[a]")
         else:
-            graph=f"[1:a]volume={volume},{fade}[a]"
+            graph=f"[1:a]{audio_timeline.ffmpeg_audio_filter('music', cfg, length)},apad,{fade}[a]"
     else:
-        graph=f"[1:a]volume={voice_volume},apad[a]"
+        graph=f"[1:a]{audio_timeline.ffmpeg_audio_filter('voice', cfg, length)},apad[a]"
     if effects and voice and not music:  # music and ambience step back while someone speaks
         cmd+=["-i",str(effects)]
-        graph=(f"[1:a]volume={voice_volume},apad,asplit=2[v1][v2];"
+        graph=(f"[1:a]{audio_timeline.ffmpeg_audio_filter('voice', cfg, length)},apad,asplit=2[v1][v2];"
                "[2:a]apad[fx];[fx][v1]sidechaincompress=threshold=0.03:ratio=5:release=400[duck];"
                "[duck][v2]amix=inputs=2:duration=first:normalize=0[a]")
     elif effects:
