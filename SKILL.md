@@ -363,3 +363,28 @@ listening review; the tool never changes the audio. Run `python media_qa.py outp
 duration difference and full-file decoding. These checks do not claim perceptual
 mix quality or phoneme-accurate lip-sync; review the rendered result by listening.
 See `docs/NG7_AUDIO_QA.md`.
+
+### NG-8 render performance and failure-safe recovery
+
+The renderer selects process workers using CPU availability and a bounded RGBA
+frame-buffer memory budget. `RENDER_WORKERS=1` disables multiprocessing;
+`RENDER_WORKERS=4` requests up to four workers; and
+`RENDER_MEMORY_BUDGET_MB=512` sets the memory budget (default is conservative
+and capped at 512 MB). High-resolution frames may reduce the selected worker count.
+
+The final MP4 is encoded and muxed to temporary files in the destination directory.
+Only a completed output replaces the requested destination, so a failed render does
+not destroy an earlier completed video. Temporary files are cleaned after failure.
+
+Benchmark CPU frame drawing at landscape HD and Full HD sizes:
+
+```bash
+python scripts/render_benchmark.py --resolutions 1280x720,1920x1080 --seconds 2 --fps 24
+```
+
+The benchmark reports rendered FPS, selected workers and estimated in-flight frame
+memory. It excludes FFmpeg encoding and audio muxing. Failure-safe finalization is
+not frame-level resume; interrupted renders must currently be restarted. Run the
+full 1-minute and 5-minute E2E tests and perform a real Windows hardware benchmark
+before accepting performance claims.
+See `docs/NG8_RENDER_PERFORMANCE_RECOVERY.md`.
