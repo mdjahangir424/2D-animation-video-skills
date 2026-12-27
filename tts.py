@@ -67,6 +67,17 @@ def _synthesize_elevenlabs(text: str, path: Path, profile: dict, api_key: str | 
         raise VoiceError(f"ElevenLabs personal voice generation failed: {detail or exc}") from exc
     return path
 
+def synthesize_with_profile(text: str, preset: str | None, path: Path,
+                            profile: dict | None = None,
+                            api_key: str | None = None) -> Path:
+    """Synthesize with an explicitly selected profile, or the active/default voice."""
+    if profile is not None:
+        if not isinstance(profile, dict) or profile.get("provider") != "elevenlabs" or not profile.get("voice_id"):
+            raise VoiceError("Invalid speaker voice profile.")
+        return _synthesize_elevenlabs(text, path, profile, api_key=api_key)
+    return synthesize(text, preset, path, api_key=api_key)
+
+
 def synthesize(text: str, preset: str | None, path: Path, api_key: str | None = None) -> Path:
     """Use the enrolled personal voice when configured; otherwise use built-in Bangla voices."""
     profile = load_profile()

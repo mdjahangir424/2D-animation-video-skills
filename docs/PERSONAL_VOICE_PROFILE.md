@@ -50,3 +50,22 @@ selector in the Studio to switch the active voice. Removing a profile removes on
 the local reference; it does not delete a cloned voice from the ElevenLabs account.
 The original single-profile file is migrated into the registry when the registry is
 first read. API keys and uploaded recordings are not stored in the registry.
+
+
+## Character-wise voice assignment
+
+The local Studio voice settings can assign a saved profile to each exact character
+name used in the story cast, and can assign a separate profile to the reserved
+speaker ID `narrator`. For example, assign `রাহিম` to one voice, `মা` to another,
+and `narrator` to a third. When rendering with `--voice`, each unrecorded line
+uses its speaker's assigned profile. Lines without an explicit assignment use
+the currently active profile; if no personal profile exists, the built-in
+Bangla voice fallback is retained. Explicit `{voice/file.wav}` recordings
+continue to take precedence.
+
+Assignments are stored locally in
+`~/.2d_animation_voice/speaker_assignments.json` (or beside the overridden
+profile path). The file contains speaker IDs and local provider voice IDs only;
+it does not contain API keys or audio samples. Removing a profile also clears
+assignments that refer to it. Use the Studio's **চরিত্র অনুযায়ী ভয়েস নির্ধারণ**
+section to save or clear an assignment by selecting the active default voice.
