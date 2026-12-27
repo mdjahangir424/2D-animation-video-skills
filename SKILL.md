@@ -59,6 +59,10 @@ This automatic shot selection applies to scripts. Hand-authored JSON can continu
 
 The dialogue compiler uses a deterministic local cinematography planner. Narration establishes the environment with a wide shot, ordinary dialogue uses a medium shot, and clear emotional turns use a close-up. Explicit `(medium)`, `(closeup)`, `(two_shot)`, and `(over_shoulder)` directions remain authoritative. During dialogue, characters look toward the nearest conversational partner; the listener looks back. Eye-look offsets are bounded and use the existing character action timeline. This is rule-based shot planning, not semantic understanding of arbitrary prose.
 
+The planner also recognizes explicit `(reaction)`, `(insert)`, and `(closing)` beat directions, plus conservative closing phrases such as `দিনের শেষে`. Reaction beats cut to the conversational partner, character inserts use a close-up of the speaking character, and closing beats return to a wide establishing view. These insert shots are character-focused; object-specific insert framing is not yet supported. Explicit camera framing directions still take precedence.
+
+Camera pans accept an `easing` value, including `linear`, `ease_in`, `ease_out`, `smooth`, and `ease_in_out_cubic`. The local `safe_frame_contains` helper checks subject bounds against configurable normalized margins for both landscape and portrait dimensions; automated geometry checks do not replace reviewing rendered samples.
+
 ### Character and environment continuity
 - A named character keeps a stable `character_id`, preset, stage slot, and scale across script scenes, even when the set of speaking characters changes.
 - Declare the full cast before the scenes (for example, `রাহিম = boy`, `মা = woman`, `দাদু = elder`). Characters keep their cast-order positions; characters who do not speak in a scene are not drawn in that scene.
