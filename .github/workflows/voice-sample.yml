@@ -7,6 +7,9 @@ on:
     paths:
       - tts.py
       - story.py
+      - lip_sync.py
+      - lip_sync_qa.py
+      - tests/test_lip_sync_qa.py
       - .github/workflows/voice-sample.yml
   workflow_dispatch:
 
@@ -26,10 +29,24 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install dependencies
         run: python -m pip install -r requirements.txt -r requirements-voice.txt
-      - name: Render the example story with voices
+      - name: Compile Bengali story with voices
         run: |
           mkdir -p voice-sample
-          python story.py examples/story.txt voice-sample/story_voice.mp4 --voice
+          python story.py examples/story.txt voice-sample/scene.json --voice
+      - name: Audit speaker-to-mouth timelines
+        run: |
+          python lip_sync_qa.py voice-sample/scene.json -o voice-sample/lip-sync-qa.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("voice-sample/lip-sync-qa.json").read_text(encoding="utf-8"))
+          assert report["result"] != "FAIL", report
+          assert report["scene_count"] > 0, report
+          print("Lip-sync QA:", report["result"])
+          PY
+      - name: Render voiced story and run media QA
+        run: |
+          python render.py voice-sample/scene.json voice-sample/story_voice.mp4
           python media_qa.py voice-sample/story_voice.mp4 --require-audio
       - uses: actions/upload-artifact@v4
         with:
