@@ -56,7 +56,7 @@ def automation_expression(points: list[dict], base_gain: float) -> str:
     base = _finite(base_gain, "base gain")
     if not 0 <= base <= 2:
         raise ValueError("Base gain must be between 0 and 2.")
-    expression = f"{base:.4f}"
+    expression = f"{float(points[-1]['gain']):.4f}" if points else f"{base:.4f}"
     for left, right in reversed(list(zip(points, points[1:]))):
         t0, t1 = float(left["at"]), float(right["at"])
         g0, g1 = float(left["gain"]), float(right["gain"])
