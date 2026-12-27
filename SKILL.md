@@ -317,3 +317,17 @@ the repository in the user's home directory; neither voice samples nor API keys 
 in Git. Enrollment uploads the sample and synthesis sends script text to ElevenLabs,
 so internet access, account eligibility, and applicable provider terms are required.
 See `docs/PERSONAL_VOICE_PROFILE.md` for setup, status and removal commands.
+
+
+### Character-wise personal voice assignment
+
+In the Studio's **চরিত্র অনুযায়ী ভয়েস নির্ধারণ** section, assign a saved personal
+voice to the exact character name declared in the script cast. Use the reserved
+speaker name `narrator` to set a separate narration voice. Render with
+`python story.py script.txt output.mp4 --voice`; each unrecorded line is routed
+to its assigned voice, while unassigned speakers use the active profile. If no
+personal profile is available, the existing built-in Bangla voice fallback is
+used. Explicit recorded voice files still take precedence.
+
+Assignments are private local settings in
+`~/.2d_animation_voice/speaker_assignments.json`, not repository content.
