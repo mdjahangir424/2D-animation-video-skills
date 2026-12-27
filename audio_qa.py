@@ -163,3 +163,61 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def audit_av_sync(path, *, tolerance_seconds=0.12):
+    """Check audio/video stream start offsets and duration drift with ffprobe."""
+    media = Path(path)
+    report = {"file": str(media), "passed": False, "errors": [],
+              "video_duration": None, "audio_duration": None,
+              "start_offset_seconds": None, "duration_drift_seconds": None}
+    try:
+        tolerance = float(tolerance_seconds)
+    except (TypeError, ValueError):
+        report["errors"].append("Sync tolerance must be a positive finite number.")
+        return report
+    if not (tolerance > 0 and tolerance < float("inf")):
+        report["errors"].append("Sync tolerance must be a positive finite number.")
+        return report
+    if not media.is_file():
+        report["errors"].append("Media file does not exist.")
+        return report
+    try:
+        result = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries",
+             "stream=codec_type,duration,start_time", "-of", "json", str(media)],
+            capture_output=True, text=True, check=True,
+        )
+        streams = json.loads(result.stdout).get("streams", [])
+    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
+        report["errors"].append(f"ffprobe could not inspect media streams: {exc}")
+        return report
+    video = next((item for item in streams if item.get("codec_type") == "video"), None)
+    audio = next((item for item in streams if item.get("codec_type") == "audio"), None)
+    if video is None or audio is None:
+        report["errors"].append("Both video and audio streams are required for A/V sync validation.")
+        return report
+    try:
+        video_duration = float(video["duration"])
+        audio_duration = float(audio["duration"])
+        video_start = float(video.get("start_time", 0) or 0)
+        audio_start = float(audio.get("start_time", 0) or 0)
+    except (KeyError, TypeError, ValueError):
+        report["errors"].append("A/V stream timing metadata is incomplete.")
+        return report
+    offset = audio_start - video_start
+    drift = audio_duration - video_duration
+    report.update(video_duration=round(video_duration, 4),
+                  audio_duration=round(audio_duration, 4),
+                  start_offset_seconds=round(offset, 4),
+                  duration_drift_seconds=round(drift, 4))
+    if abs(offset) > tolerance:
+        report["errors"].append(
+            f"Audio/video start offset {offset:.3f}s exceeds {tolerance:.3f}s."
+        )
+    if abs(drift) > tolerance:
+        report["errors"].append(
+            f"Audio/video duration drift {drift:.3f}s exceeds {tolerance:.3f}s."
+        )
+    report["passed"] = not report["errors"]
+    return report
