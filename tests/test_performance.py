@@ -1,5 +1,6 @@
 import pytest
 
+from characters import acting_at
 from performance import PROFILES, expand_primitive, resolve_profile
 
 
@@ -27,7 +28,7 @@ def test_invalid_profile_overrides_are_rejected(overrides):
         resolve_profile("boy", overrides)
 
 
-@pytest.mark.parametrize("name", ["greeting", "celebrate", "reassure", "thinking", "surprise"])
+@pytest.mark.parametrize("name", [\n    "greeting", "celebrate", "reassure", "thinking", "surprise",\n    "walk_start", "walk_stop", "run_start", "run_stop", "turn_left", "turn_right",\n    "wave", "point", "clap", "happy_reaction", "sad_reaction", "hold_book", "release_item",\n])
 def test_action_primitives_expand_to_supported_timeline_actions(name):
     actions = expand_primitive(name, 2.0)
     assert len(actions) == 2
@@ -38,3 +39,17 @@ def test_action_primitives_expand_to_supported_timeline_actions(name):
 def test_unknown_action_primitive_is_rejected():
     with pytest.raises(ValueError, match="unknown action primitive"):
         expand_primitive("teleport", 0)
+
+
+def test_walk_and_run_primitives_change_the_live_character_state():
+    obj = {"walk": False, "gait": "walk", "actions": [{"at": 1.0, "walk": True, "gait": "run"}]}
+    assert acting_at(obj, 0.5)["walk"] is False
+    state = acting_at(obj, 1.1)
+    assert state["walk"] is True
+    assert state["gait"] == "run"
+
+
+def test_walk_stop_primitive_can_return_character_to_idle():
+    obj = {"walk": True, "actions": [{"at": 2.0, "walk": False}]}
+    assert acting_at(obj, 1.0)["walk"] is True
+    assert acting_at(obj, 2.1)["walk"] is False
