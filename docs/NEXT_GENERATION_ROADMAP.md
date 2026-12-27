@@ -2,8 +2,8 @@
 
 ## Operating rules
 
-- All development happens on `feature/next-gen-animation-engine`.
-- `main` is a protected baseline for this project; do not merge or push changes to it as part of this roadmap.
+- Develop each roadmap increment on a dedicated feature branch created from the latest `main`.
+- Keep `main` protected; never merge or push roadmap changes to it without the user's explicit approval.
 - Preserve existing script syntax, JSON scene format, Bengali font support, Windows packaging, and current rendering behavior unless a tested additive change is explicitly approved.
 - Every milestone must include unit tests, regression tests, a rendered sample, and a review of the actual output. Passing CI alone is not a visual-quality sign-off.
 - Keep optional network services optional. Offline/local rendering must remain possible.
@@ -23,10 +23,9 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 ### NG-2 — Character performance system (in progress)
 - Added deterministic per-preset blink, walk/run cadence, and idle-breathing profiles with validated per-character JSON overrides.
 - Added reusable greeting, celebration, reassurance, thinking, and surprise action primitives for the existing action timeline.
-- Expand reusable action primitives: walk cycles, turns, gestures, reactions, holds, and transitions.
-- Add per-character performance profiles and consistent identity/wardrobe metadata.
-- Add motion continuity checks and pose/limb collision diagnostics.
-- Require visual regression sheets for representative actions and character presets.
+- Added walk/run start-stop, side turns, wave/point/clap, happy/sad reactions, and hold/release primitives; walk state now changes through the timeline.
+- Added motion timeline validation, recurring-character wardrobe/preset continuity warnings, and conservative silhouette-overlap hints (`motion_audit.py`).
+- Remaining: improve limb-level collision diagnostics, generate visual regression sheets for representative actions/presets, and review real rendered output before marking NG-2 complete.
 
 ### NG-3 — Storyboard and cinematography planner
 - Infer establishing, dialogue, reaction, insert, and closing shots from story beats.
