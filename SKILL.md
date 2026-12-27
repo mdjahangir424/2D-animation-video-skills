@@ -36,7 +36,7 @@ confirm with the person first.
 
 Dialogue scripts infer conservative Bengali/English facial expressions and gestures from clear text cues (for example, happiness, sadness, surprise, greetings, pointing and thinking). Explicit directions such as `(sad, think)` always override inference. Affirmative phrases can add a subtle head nod. Ambiguous dialogue keeps the existing safe defaults; this is deterministic local inference, not an LLM or unrestricted semantic story-understanding system.
 
-### Automatic story-driven camera shots
+### Character performance profiles and action primitives\n\nEach built-in character preset now has a deterministic performance profile for blink cadence, walk/run rhythm, and subtle idle breathing. Scene JSON can override these values per character with a `performance` object (`blink_period`, `blink_offset`, `walk_speed`, `run_speed`, `idle_breath`); unsupported keys and unsafe values are rejected. Existing explicit character fields continue to take priority. The `performance.py` module also exposes reusable `greeting`, `celebrate`, `reassure`, `thinking`, and `surprise` action primitives that expand into the existing renderer action timeline. These are procedural templates, not learned motion capture.\n\n### Automatic story-driven camera shots
 Script rendering now selects framing from the story beats automatically:
 - Narration uses a wide shot to establish or re-establish the environment.
 - Ordinary dialogue uses a medium shot focused on the speaking character.
