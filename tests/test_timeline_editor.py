@@ -62,3 +62,66 @@ def test_locked_video_character_voice_and_music_tracks_cannot_be_edited():
 def test_unknown_clip_is_rejected():
     with pytest.raises(ValueError, match="not found"):
         timeline_editor.edit_clip(sample(), "missing", 0, 1)
+
+
+def test_split_caption_preserves_text_and_creates_two_adjacent_clips():
+    edited = timeline_editor.split_clip(sample(), "scene:0:caption:0", 2)
+    clips = edited["scenes"][0]["captions"]
+    assert [(item["start"], item["end"]) for item in clips] == [(1, 2), (2, 3)]
+    assert clips[0]["text"] == clips[1]["text"] == "আসছি!"
+
+
+def test_split_sfx_preserves_event_and_splits_duration():
+    edited = timeline_editor.split_clip(sample(), "scene:0:sound:0", 3.7)
+    sounds = edited["scenes"][0]["sounds"]
+    assert [(item["at"], item["duration"]) for item in sounds] == [(3.5, 0.2), (3.7, 0.3)]
+
+
+def test_split_rejects_clip_boundaries():
+    with pytest.raises(ValueError, match="strictly inside"):
+        timeline_editor.split_clip(sample(), "scene:0:caption:0", 1)
+
+
+def test_duplicate_caption_is_placed_after_original():
+    edited = timeline_editor.duplicate_clip(sample(), "scene:0:caption:0")
+    clips = edited["scenes"][0]["captions"]
+    assert [(item["start"], item["end"]) for item in clips] == [(1, 3), (3, 5)]
+    assert clips[0] == clips[1]
+
+
+def test_duplicate_rejects_copy_outside_scene():
+    with pytest.raises(ValueError, match="inside its original scene"):
+        timeline_editor.duplicate_clip(sample(), "scene:1:caption:0")
+
+
+def test_delete_caption_and_sfx():
+    caption = timeline_editor.delete_clip(sample(), "scene:0:caption:0")
+    sound = timeline_editor.delete_clip(sample(), "scene:0:sound:0")
+    assert caption["scenes"][0]["captions"] == []
+    assert sound["scenes"][0]["sounds"] == []
+
+
+@pytest.mark.parametrize(("track", "volume", "key"), [
+    ("Voice", 0.75, "voice_volume"), ("Music", 0.35, "music_volume"),
+])
+def test_track_volume_is_saved_without_mutating_original(track, volume, key):
+    config = sample()
+    edited = timeline_editor.set_track_volume(config, track, volume)
+    assert edited[key] == volume
+    assert key not in config
+
+
+@pytest.mark.parametrize("volume", [-0.1, 2.1, float("nan")])
+def test_track_volume_rejects_invalid_values(volume):
+    with pytest.raises(ValueError):
+        timeline_editor.set_track_volume(sample(), "Voice", volume)
+
+
+def test_only_voice_and_music_accept_project_level_volume():
+    with pytest.raises(ValueError, match="Only Voice and Music"):
+        timeline_editor.set_track_volume(sample(), "SFX", 0.5)
+
+
+def test_waveform_sample_count_is_validated():
+    with pytest.raises(ValueError, match="sample_count"):
+        timeline_editor.waveform_samples("unused.wav", 2)
