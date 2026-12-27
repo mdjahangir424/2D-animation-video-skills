@@ -29,6 +29,7 @@ def normalize_settings(settings=None):
         raise ValueError(f"Unknown mastering preset: {preset}")
     defaults = PRESETS[preset]
     master_volume = _number(source.get("master_volume", 1.0), "master_volume")
+    sfx_bus_volume = _number(source.get("sfx_bus_volume", 1.0), "sfx_bus_volume")
     target_lufs = _number(source.get("target_lufs", defaults["target_lufs"]), "target_lufs")
     true_peak = _number(source.get("true_peak_dbfs", defaults["true_peak_dbfs"]), "true_peak_dbfs")
     lra = _number(source.get("lra", defaults["lra"]), "lra")
@@ -38,6 +39,8 @@ def normalize_settings(settings=None):
     release = _number(source.get("ducking_release_ms", 350.0), "ducking_release_ms")
     if not 0 <= master_volume <= 2:
         raise ValueError("master_volume must be between 0 and 2.")
+    if not 0 <= sfx_bus_volume <= 2:
+        raise ValueError("sfx_bus_volume must be between 0 and 2.")
     if not -24 <= target_lufs <= -9:
         raise ValueError("target_lufs must be between -24 and -9 LUFS.")
     if not -9 <= true_peak <= -0.1:
@@ -52,6 +55,7 @@ def normalize_settings(settings=None):
         raise ValueError("Ducking attack must be 1–1000 ms and release 10–5000 ms.")
     return {
         "preset": preset, "master_volume": round(master_volume, 4),
+        "sfx_bus_volume": round(sfx_bus_volume, 4),
         "target_lufs": round(target_lufs, 2), "true_peak_dbfs": round(true_peak, 2),
         "lra": round(lra, 2), "ducking_enabled": bool(source.get("ducking_enabled", True)),
         "ducking_threshold": round(threshold, 5), "ducking_ratio": round(ratio, 3),
@@ -109,3 +113,9 @@ def pre_export_report(config):
         report["warnings"].append("Voice ducking is disabled while both voice and music are present.")
     report["tracks"] = list(dict.fromkeys(report["tracks"]))
     return report
+
+
+def sfx_bus_filter(config):
+    """Return the global SFX bus gain filter."""
+    settings = normalize_settings((config or {}).get("audio_mastering"))
+    return f"volume={settings['sfx_bus_volume']:.4f}"
