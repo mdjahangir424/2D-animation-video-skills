@@ -16,6 +16,7 @@ import project_store
 import render
 import sfx
 import story
+import timeline_editor
 from environments import NAMES as ENVIRONMENTS
 from weather import TIMES, WEATHER
 
@@ -164,18 +165,58 @@ def project_panel(st, project: dict) -> None:
         asset_panel(st, project)
 
 
-def render_timeline(st, config: dict) -> None:
-    """Render a proportional scene-level timeline with cumulative timecodes."""
-    segments = project_store.timeline_segments(config)
-    st.subheader("টাইমলাইন")
-    st.caption(f"মোট সময়: {segments[-1]['end']:.1f} সেকেন্ড · {len(segments)}টি দৃশ্য")
-    columns = st.columns([max(0.5, item["duration"]) for item in segments])
-    for column, item in zip(columns, segments):
-        with column:
-            with st.container(border=True):
-                st.markdown(f"**দৃশ্য {item['index'] + 1}**")
-                st.caption(f"{item['start']:.1f}s — {item['end']:.1f}s")
-                st.caption(item["label"])
+def render_timeline(st, project: dict, config: dict) -> dict:
+    """Show six synchronized tracks and allow safe dialogue/SFX move and trim."""
+    timeline = timeline_editor.build_tracks(config)
+    st.subheader("মাল্টি-ট্র্যাক টাইমলাইন")
+    st.caption(
+        f"মোট সময়: {timeline['duration']:.1f} সেকেন্ড · "
+        f"{sum(len(items) for items in timeline['tracks'].values())}টি ক্লিপ · "
+        "সময় সেকেন্ডে"
+    )
+    rows = [
+        {"Track": clip["track"], "Scene": clip["scene"],
+         "Start": clip["start"], "End": clip["end"], "Duration": clip["duration"],
+         "Clip": clip["label"], "Edit": "হ্যাঁ" if clip["editable"] else "লক"}
+        for clip in timeline["clips"]
+    ]
+    if rows:
+        st.dataframe(rows, hide_index=True, use_container_width=True)
+    else:
+        st.info("এই প্রজেক্টে এখনো টাইমলাইনে দেখানোর মতো ক্লিপ নেই।")
+        return config
+    editable = [clip for clip in timeline["clips"] if clip["editable"]]
+    if not editable:
+        st.caption("এই প্রজেক্টে সরাসরি সরানো/Trim করার মতো Dialogue বা SFX ক্লিপ নেই।")
+        return config
+    labels = {clip["id"]: f"{clip['track']} · Scene {clip['scene']} · {clip['label'][:48]} "
+                           f"({clip['start']:.2f}–{clip['end']:.2f}s)" for clip in editable}
+    with st.expander("ক্লিপ Move / Trim করুন", expanded=False):
+        selected = st.selectbox(
+            "এডিট করার ক্লিপ", [clip["id"] for clip in editable],
+            format_func=lambda value: labels[value],
+            key=f"timeline_clip_{project['id']}",
+        )
+        clip = next(item for item in editable if item["id"] == selected)
+        with st.form(f"timeline_edit_{project['id']}"):
+            left, right = st.columns(2)
+            with left:
+                start = st.number_input("শুরু (সেকেন্ড)", min_value=0.0,
+                                        max_value=float(timeline["duration"]),
+                                        value=float(clip["start"]), step=0.1, format="%.3f")
+            with right:
+                end = st.number_input("শেষ (সেকেন্ড)", min_value=0.0,
+                                      max_value=float(timeline["duration"]),
+                                      value=float(clip["end"]), step=0.1, format="%.3f")
+            submitted = st.form_submit_button("ক্লিপের সময় প্রয়োগ করুন")
+        if submitted:
+            try:
+                project["config"] = timeline_editor.edit_clip(config, selected, start, end)
+                st.success("ক্লিপের সময় আপডেট হয়েছে।")
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+    return config
 
 
 def show(st, render_video) -> None:
@@ -185,7 +226,6 @@ def show(st, render_video) -> None:
         return
     base = project["config"]
     project_panel(st, project)
-    render_timeline(st, base)
     st.subheader("প্রিভিউ ও সিন এডিটর")
     edits = []
     for i, scene in enumerate(base["scenes"]):
@@ -214,6 +254,7 @@ def show(st, render_video) -> None:
                 st.image(thumbnail(apply_edits(base, edits), i), width="content")
 
     config = apply_edits(base, edits)
+    config = render_timeline(st, project, config)
     if st.button("ভিডিও তৈরি করুন", type="primary", key="render_button"):
         output = Path(project["work"]) / "video.mp4"
         try:
