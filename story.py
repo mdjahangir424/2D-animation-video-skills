@@ -32,6 +32,7 @@ from acting_planner import infer_emotion, infer_scene_mood, plan_beat
 from cinematography import choose_shot, classify_beat, conversation_partner, gaze_offset
 from interaction_planner import KINDS as INTERACTION_KINDS, infer_interaction, plan_interaction
 from group_acting import GROUP_KINDS, infer_group_action, plan_group_action
+from background_acting import infer_background_reaction, plan_background_reaction
 
 FPS = 24
 NARRATORS = ("বর্ণনা", "narrator")
@@ -113,7 +114,7 @@ def parse(text):
                 words = line
             for mod in mods:
                 if not (mod in EXPRESSIONS or mod in POSES or mod in ("closeup", "medium", "two_shot", "over_shoulder", "jump", "sit", "stand", "reaction", "insert", "closing")
-                        or mod in INTERACTION_KINDS or mod in GROUP_KINDS
+                        or mod in INTERACTION_KINDS or mod in GROUP_KINDS or mod == "background_react"
                         or (mod.startswith("hold ") and mod[5:] in HOLDABLE)):
                     fail(number, f"unknown direction '{mod}'")
             scene()["beats"].append({"speaker": speaker, "text": words, "mods": mods, "voice": voice, "line": number})
@@ -220,12 +221,22 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
         size = min(height * (0.46 if portrait else 0.55),
                    width / ((len(stage_order) + 1) * 0.5))
         floor = height * (0.80 if portrait else 0.84)
+        # Silent cast members are opt-in: only stage them when a beat explicitly
+        # requests background reactions, preserving legacy scene composition otherwise.
+        background_people = ([name for name in cast if name not in people]
+                             if any("background_react" in beat.get("mods", []) for beat in source["beats"])
+                             else [])
         actors = {}
-        for name in people:
+        for name in people + background_people:
             slot = stage_order.index(name)
             x = width * (slot + 1) / (len(stage_order) + 1)
+            is_background = name in background_people
             actors[name] = {"type": "person", "name": name, "character_id": name,
-                            "speaker_id": name, "preset": cast[name], "x": x, "y": floor, "size": size,
+                            "speaker_id": None if is_background else name,
+                            "role": "background" if is_background else "speaking",
+                            "preset": cast[name], "x": x,
+                            "y": floor - (height * 0.012 if is_background else 0),
+                            "size": size * (0.72 if is_background else 1.0),
                             "facing": 1 if x <= width / 2 else -1, "speaking": [], "actions": []}
         objects = list(actors.values())
         for i, animal in enumerate(source["animals"]):
@@ -235,7 +246,7 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
             x = min(max(x, size_of * 0.66), width - size_of * 0.66)  # never cut off at the edge
             objects.append({"type": "animal", "name": animal, "x": x, "y": height * 0.93,
                             "size": size_of, "facing": 1 if x < width / 2 else -1})
-        captions, shots, sounds, interactions, group_actions = [], [], [], [], []
+        captions, shots, sounds, interactions, group_actions, background_reactions = [], [], [], [], [], []
         t = LEAD
         for beat_index, beat in enumerate(source["beats"]):
             if "sound" in beat:
@@ -318,6 +329,23 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
                             group_event["actions"][participant],
                             {"at": group_event["end"], "arm_pose": "swing"},
                         ]
+                if "background_react" in mods:
+                    if not background_people:
+                        raise ScriptError(
+                            f"Line {beat['line']}: background_react requires at least one silent cast member in the scene."
+                        )
+                    reaction_kind = infer_background_reaction(beat["text"]) or "attention"
+                    event = plan_background_reaction(
+                        reaction_kind, background_people, speaker, start,
+                        duration=min(2.5, max(0.5, end - start)),
+                        positions={name: actors[name]["x"] for name in background_people + [speaker]},
+                    )
+                    background_reactions.append(event)
+                    for participant in background_people:
+                        actors[participant]["actions"] += [
+                            event["actions"][participant],
+                            {"at": event["end"], "arm_pose": "swing", "expression": "neutral"},
+                        ]
                 if "head_nod" in cues:
                     action["head_nod"] = cues["head_nod"]
                 for mod in mods:
@@ -359,7 +387,8 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
         scene = {"duration": duration, "mood": mood, "environment": source["env"], "time": source["time"],
                  "transition": {"type": "fade" if index == 0 else "crossfade", "duration": 0.4},
                  "objects": objects, "captions": captions, "shots": shots, "sounds": sounds,
-                 "interactions": interactions, "group_actions": group_actions}
+                 "interactions": interactions, "group_actions": group_actions,
+                 "background_reactions": background_reactions}
         if source["weather"]:
             scene["weather"] = source["weather"]
         scenes.append(scene)
