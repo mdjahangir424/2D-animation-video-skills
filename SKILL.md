@@ -55,6 +55,10 @@ Script rendering now selects framing from the story beats automatically:
 
 This automatic shot selection applies to scripts. Hand-authored JSON can continue to define its own `shots` timeline.
 
+### Storyboard and conversational gaze planner
+
+The dialogue compiler uses a deterministic local cinematography planner. Narration establishes the environment with a wide shot, ordinary dialogue uses a medium shot, and clear emotional turns use a close-up. Explicit `(medium)`, `(closeup)`, `(two_shot)`, and `(over_shoulder)` directions remain authoritative. During dialogue, characters look toward the nearest conversational partner; the listener looks back. Eye-look offsets are bounded and use the existing character action timeline. This is rule-based shot planning, not semantic understanding of arbitrary prose.
+
 ### Character and environment continuity
 - A named character keeps a stable `character_id`, preset, stage slot, and scale across script scenes, even when the set of speaking characters changes.
 - Declare the full cast before the scenes (for example, `রাহিম = boy`, `মা = woman`, `দাদু = elder`). Characters keep their cast-order positions; characters who do not speak in a scene are not drawn in that scene.
