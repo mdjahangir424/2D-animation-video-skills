@@ -35,7 +35,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pytest
       - name: Run configuration and checkpoint interruption/resume tests
-        run: pytest -q tests/test_render_duration_e2e.py tests/test_render_checkpoint.py tests/test_render_checkpoint_resume.py
+        run: pytest -q tests/test_render_duration_e2e.py tests/test_render_checkpoint.py tests/test_render_checkpoint_resume.py tests/test_render_checkpoint_ffmpeg.py
       - name: Generate NG-2 character visual regression sheet
         run: python visual_regression.py --output "e2e-output/${{ matrix.duration }}s/ng2-character-contact-sheet.png"
       - name: Render cinematic visual QA in landscape and portrait
