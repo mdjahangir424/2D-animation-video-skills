@@ -35,6 +35,27 @@ def validate_config(config: Any) -> dict:
     return config
 
 
+def timeline_segments(config: dict) -> list[dict]:
+    """Return ordered scene blocks with cumulative timeline positions in seconds."""
+    validate_config(config)
+    cursor = 0.0
+    segments = []
+    for index, scene in enumerate(config["scenes"]):
+        duration = float(scene["duration"])
+        captions = [str(item.get("text", "")).strip()
+                    for item in scene.get("captions", []) if isinstance(item, dict)]
+        label = " ".join(captions)[:72] or str(scene.get("environment", "Scene"))
+        segments.append({
+            "index": index,
+            "start": cursor,
+            "end": cursor + duration,
+            "duration": duration,
+            "label": label,
+        })
+        cursor += duration
+    return segments
+
+
 def safe_project_filename(name: str) -> str:
     """Return a safe download name; never use it as a filesystem path."""
     stem = re.sub(r"[^A-Za-z0-9._-]+", "_", str(name or "animation_project"))
