@@ -1,0 +1,75 @@
+# Next-Generation Animation Engine Roadmap
+
+## Operating rules
+
+- All development happens on `feature/next-gen-animation-engine`.
+- `main` is a protected baseline for this project; do not merge or push changes to it as part of this roadmap.
+- Preserve existing script syntax, JSON scene format, Bengali font support, Windows packaging, and current rendering behavior unless a tested additive change is explicitly approved.
+- Every milestone must include unit tests, regression tests, a rendered sample, and a review of the actual output. Passing CI alone is not a visual-quality sign-off.
+- Keep optional network services optional. Offline/local rendering must remain possible.
+
+## Baseline observed before development
+
+The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compiler, six character presets, gesture and expression timelines, story-driven camera shots, recurring-character stage continuity, Bengali voice generation, estimated phoneme timelines, scene ambience, media decode QA, and 1/5-minute render tests. Current phoneme timing is estimated rather than forced alignment. The local Streamlit MVP is template-driven and does not semantically understand arbitrary stories or generate custom artwork.
+
+## Milestones
+
+### NG-1 — Story and acting planner (completed; visual review still required)
+- Add deterministic Bengali/English beat cue inference.
+- Keep explicit author directions higher priority than inferred cues.
+- Add unit/regression tests and connect the planner to dialogue compilation.
+- Later: semantic scene segmentation, character intent, action blocking, and storyboard review.
+
+### NG-2 — Character performance system (in progress)
+- Added deterministic per-preset blink, walk/run cadence, and idle-breathing profiles with validated per-character JSON overrides.
+- Added reusable greeting, celebration, reassurance, thinking, and surprise action primitives for the existing action timeline.
+- Expand reusable action primitives: walk cycles, turns, gestures, reactions, holds, and transitions.
+- Add per-character performance profiles and consistent identity/wardrobe metadata.
+- Add motion continuity checks and pose/limb collision diagnostics.
+- Require visual regression sheets for representative actions and character presets.
+
+### NG-3 — Storyboard and cinematography planner
+- Infer establishing, dialogue, reaction, insert, and closing shots from story beats.
+- Improve multi-character blocking, gaze targets, shot/reverse-shot, camera easing, and safe-frame composition.
+- Keep explicit camera directives authoritative.
+
+### NG-4 — Bengali speech and lip-sync
+- Improve word/phoneme alignment diagnostics and provide a reviewable timing timeline.
+- Evaluate forced-alignment options before adopting them; preserve a dependency-light fallback.
+- Add voice profiles, emotional delivery metadata, and per-speaker consistency tests.
+- Never claim phoneme-perfect sync without measured validation.
+
+### NG-5 — Environment and asset continuity
+- Build reusable environment layouts and layered parallax assets.
+- Add asset manifests, deterministic seeds, lighting/weather continuity, and safe placement checks.
+- Expand rural Bangladesh locations and props without changing existing presets.
+
+### NG-6 — Audio post-production
+- Add dialogue/music/SFX bus controls, loudness targets, ducking diagnostics, clipping checks, and scene ambience transitions.
+- Test sync and loudness over short and long renders.
+
+### NG-7 — Render reliability and quality assurance
+- Add frame sampling, black/frozen-frame checks, caption-safe-area checks, visual regression artifacts, memory/performance benchmarks, and resumable rendering.
+- Keep 1/5-minute E2E tests; add a longer benchmark only when CI runtime and artifact storage permit.
+- Separate structural QA from human visual review.
+
+### NG-8 — Windows Studio productization
+- Validate clean installation, launch, rendering, updates, logs, and recovery on a real Windows machine.
+- Improve project save/open, scene timeline, preview, asset management, and accessible error messages.
+- Do not change installer release/version policy without a dedicated tested change.
+
+### NG-9 — Android hybrid application
+- First define a shared project format and capability matrix.
+- Use native/local rendering only where device performance allows; use cloud rendering as an optional path.
+- Define offline queueing, upload/download recovery, privacy, storage, and cost controls before implementation.
+- Android app work is a separate product milestone, not a claim that the current Python skill is already Android-compatible.
+
+## Acceptance gates
+
+A milestone is complete only when:
+1. Existing tests pass.
+2. New tests cover normal, edge, and invalid input.
+3. A representative render is generated and media QA passes.
+4. Visual output is reviewed; CI success is not substituted for this.
+5. The branch diff is reviewed for compatibility and scope.
+6. A draft PR may be opened for review, but no merge to `main` occurs without explicit user approval.
