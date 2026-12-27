@@ -182,7 +182,7 @@ def main() -> None:
         minimum_coverage=args.minimum_coverage,
         minimum_boundary_accuracy=args.minimum_boundary_accuracy,
     )
-    Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Alignment benchmark: {report['result']} ({args.output})")
     if report["errors"]:
         raise SystemExit(1)
