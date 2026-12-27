@@ -9,7 +9,7 @@ import math
 
 REACTION_PROFILES = {
     "sad": {"name": "empathetic", "expression": "sad", "arm_pose": "explain"},
-    "angry": {"name": "cautious", "expression": "concerned", "arm_pose": "shrug"},
+    "angry": {"name": "cautious", "expression": "sad", "arm_pose": "shrug"},
     "surprised": {"name": "startled", "expression": "surprised", "arm_pose": "shrug"},
     "happy": {"name": "shared_joy", "expression": "happy", "arm_pose": "cheer"},
 }
