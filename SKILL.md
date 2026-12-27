@@ -154,6 +154,28 @@ Needs FFmpeg. eSpeak NG comes with `espeakng-loader` when none is installed. Cop
 character, converting times to scene-relative. Timings are estimates from Whisper word
 timestamps, **not forced alignment**; review them and do not promise phoneme-perfect lip-sync.
 
+
+For a structured review report and editable CSV timeline, call the diagnostic helpers after
+alignment (for example, from a Python script):
+
+```python
+from speech_diagnostics import diagnose_timeline, export_review_timeline
+
+report = diagnose_timeline(result["words"], result["phonemes"], duration=audio_seconds)
+Path("speech_review.json").write_text(
+    json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+)
+Path("speech_timeline.csv").write_text(
+    export_review_timeline(result["words"], result["phonemes"]), encoding="utf-8"
+)
+```
+
+The report flags invalid intervals, overlapping phones, low word coverage and phones
+past the audio duration. CSV rows include the mapped viseme and optional `speaker_id`
+(or `speaker`) when the source timeline provides it. These are structural review tools,
+not acoustic forced alignment or automatic diarization; verify speaker attribution and
+mouth timing against the actual recording.
+
 ## Render speed
 
 Frames are drawn on up to 8 CPU cores. Set `RENDER_WORKERS` to change the number (`1` turns it off).

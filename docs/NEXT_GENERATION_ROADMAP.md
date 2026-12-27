@@ -37,11 +37,12 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Added configurable cubic camera-pan easing and normalized safe-frame geometry checks with landscape/portrait tests.
 - Remaining: improve multi-character blocking and verify safe-frame composition with actual landscape and portrait rendered samples; object-specific insert shots remain future work.
 
-### NG-4 — Bengali speech and lip-sync
-- Improve word/phoneme alignment diagnostics and provide a reviewable timing timeline.
-- Evaluate forced-alignment options before adopting them; preserve a dependency-light fallback.
-- Add voice profiles, emotional delivery metadata, and per-speaker consistency tests.
-- Never claim phoneme-perfect sync without measured validation.
+### NG-4 — Bengali speech and lip-sync (in progress)
+- Existing foundation: Whisper Bengali word timestamps, eSpeak NG phonemization, duration-weighted phone intervals, IPA-to-viseme mapping, and character mouth geometry.
+- Added a machine-readable review report for malformed intervals, overlap, word coverage, audio-duration overruns, and speaker attribution.
+- Added CSV export of word/phoneme intervals with mapped visemes and speaker IDs for manual review.
+- Timing remains estimated inside Whisper word boundaries; this is not acoustic forced alignment. Speaker-specific audio attribution must be supplied/verified by the caller.
+- Remaining: evaluate forced-alignment candidates against Bengali recordings; integrate speaker/emotion metadata into dialogue compilation; validate multi-speaker voice consistency and synchronized rendered mouth poses with a representative voiced sample.
 
 ### NG-5 — Environment and asset continuity
 - Build reusable environment layouts and layered parallax assets.
