@@ -36,13 +36,13 @@ def load_profile() -> dict | None:
     return profile
 
 def _synthesize_elevenlabs(text: str, path: Path, profile: dict) -> Path:
+    api_key = os.environ.get("ELEVENLABS_API_KEY")
+    if not api_key:
+        raise VoiceError("Set ELEVENLABS_API_KEY to use your enrolled personal voice.")
     try:
         import requests
     except ImportError as exc:
         raise VoiceError("Personal voice needs requests: pip install -r requirements-voice.txt") from exc
-    api_key = os.environ.get("ELEVENLABS_API_KEY")
-    if not api_key:
-        raise VoiceError("Set ELEVENLABS_API_KEY to use your enrolled personal voice.")
     try:
         response = requests.post(
             f"https://api.elevenlabs.io/v1/text-to-speech/{profile['voice_id']}",
