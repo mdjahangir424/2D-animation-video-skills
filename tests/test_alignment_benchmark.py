@@ -86,3 +86,21 @@ def test_empty_reference_has_zero_coverage():
     report = evaluate_tier([], [])
     assert report["coverage"] == 0.0
     assert report["boundary_mae_seconds"] is None
+
+
+def test_unexpected_hypothesis_interval_fails():
+    reference, hypothesis = fixture()
+    hypothesis["phonemes"].append(
+        {"id": "p-extra", "phoneme": "s", "start": 0.83, "end": 0.90}
+    )
+    report = evaluate_alignment(reference, hypothesis)
+    assert report["result"] == "FAIL"
+    assert report["phonemes"]["unexpected_ids"] == ["p-extra"]
+
+
+def test_invalid_gold_reference_fails_benchmark():
+    reference, hypothesis = fixture()
+    reference["words"][0]["end"] = reference["words"][0]["start"]
+    report = evaluate_alignment(reference, hypothesis)
+    assert report["result"] == "FAIL"
+    assert report["words"]["invalid_reference_ids"] == ["w1"]
