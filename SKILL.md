@@ -388,3 +388,20 @@ not frame-level resume; interrupted renders must currently be restarted. Run the
 full 1-minute and 5-minute E2E tests and perform a real Windows hardware benchmark
 before accepting performance claims.
 See `docs/NG8_RENDER_PERFORMANCE_RECOVERY.md`.
+
+### NG-9 frame-level checkpoint recovery
+
+For long renders that must resume after interruption, use:
+
+```bash
+python scripts/render_checkpoint.py project.json output.mp4
+```
+
+The renderer stores each completed lossless frame and an atomic manifest in
+`output.checkpoint/`. Rerun the same command after interruption to reuse verified
+frames. The checkpoint fingerprint includes project settings and referenced asset
+content; changed inputs require `--reset`. Use `--checkpoint-dir PATH` to choose
+another location. Checkpoint PNGs require substantial disk space at high resolutions.
+The final MP4 is assembled and audio muxed only after all frames are available.
+See `docs/NG9_FRAME_CHECKPOINT_RECOVERY.md`.
+
