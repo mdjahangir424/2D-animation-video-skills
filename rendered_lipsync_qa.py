@@ -814,6 +814,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                 turn_sample_candidates = []
                 phoneme_sample_candidates = []
                 viseme_shape_samples = []
+                viseme_transition_samples = []
                 phonemes = obj.get("phonemes") or []
                 if phonemes:
                     from lip_sync import viseme_at
