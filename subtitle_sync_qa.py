@@ -294,7 +294,7 @@ def audit_config(config: dict, **options) -> dict:
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scene", help="Compiled scene JSON or story config JSON")
-    parser.add_argument("-o", "--output", default="subtitle-sync-qa.json")
+    parser.add_argument("-o", "--output", "--report", dest="output", default="subtitle-sync-qa.json")
     parser.add_argument("--boundary-tolerance", type=float, default=0.08)
     parser.add_argument("--max-chars-per-second", type=float, default=22.0)
     parser.add_argument("--min-chars-per-second", type=float, default=2.0)
