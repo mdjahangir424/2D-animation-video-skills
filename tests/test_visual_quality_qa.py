@@ -6,9 +6,13 @@ from visual_quality_qa import audit_visual_quality
 
 
 def _make_video(path, source, duration=4):
+    if source == "testsrc":
+        lavfi_source = f"testsrc=size=160x90:rate=2:duration={duration}"
+    else:
+        lavfi_source = f"{source}:size=160x90:rate=2:duration={duration}"
     subprocess.run([
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-        "-f", "lavfi", "-i", f"{source}:s=160x90:r=2:d={duration}",
+        "-f", "lavfi", "-i", lavfi_source,
         "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path),
     ], check=True)
     return path
