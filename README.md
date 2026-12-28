@@ -168,3 +168,10 @@ This is a threshold-based temporal heuristic, not phoneme recognition. Intention
 The decoded lip-sync report compares each character's visibility-normalized mouth-pixel activity inside and outside authored speaking intervals. It reports speaking/off-turn sample counts and mouth-active rates, and flags excessive mouth activity outside the character's assigned dialogue turns. Missing interval metadata or insufficient visible samples receive explicit review statuses.
 
 This is a read-only heuristic based on authored timing and renderer palette pixels. It does not perform speaker diarization or speech recognition; intentional idle motion and incomplete timing metadata can affect the result. See [NG-43](docs/NG43_TURN_TAKING_LIPSYNC_QA.md).
+
+
+## Phoneme-to-viseme decoded activity QA (NG-44)
+
+When a character has an authored `phonemes` timeline, the decoded lip-sync report groups sampled visemes into open-mouth classes and closed classes (`REST` and `MBP`). It compares visibility-normalized mouth-pixel activity between the two groups and reports sample counts, active rates, threshold and review status. The check is read-only and does not change the timeline or render.
+
+This is an activity-contrast heuristic, not exact mouth-shape recognition, phoneme recognition, forced alignment or perceptual certification. It requires enough visible samples in both classes; see [NG-44](docs/NG44_PHONEME_VISEME_ACTIVITY_QA.md).
