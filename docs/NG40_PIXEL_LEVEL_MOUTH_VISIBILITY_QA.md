@@ -14,7 +14,7 @@ Advance NG-39 from rectangle-only visibility estimates by inspecting decoded pix
 
 ## Validation
 
-Regression tests cover fully visible and partially covered palette masks and recognition of the renderer mouth palette. Exact-head Python and 1-minute/5-minute E2E CI must pass before merge.
+Regression tests cover fully visible and partially covered palette masks and recognition of the renderer mouth palette. Exact-head Python CI and 1-minute E2E rendering must pass before merge; 5-minute MP4 generation is disabled by the storage policy.
 
 ## Limitations
 
