@@ -42,3 +42,16 @@ A passing manifest validates metadata, permissions, checksum and annotation stru
 - Existing Python tests pass.
 - The 1-minute E2E render and media QA pass on the exact PR head.
 - The PR remains draft until reports and limitations are reviewed; no merge to `main` without explicit user approval.
+
+
+## Local evaluation runner
+
+Use the local runner only with a manifest that adds a `scene_binding` object containing `character_name`, `speaker_id`, `timeline_source=reviewed_human_reference`, and the SHA-256 of the verified Bengali transcript in `transcript_sha256`. The scene must reference the same local recording in its top-level `audio` field, and exactly one matching character must carry a phoneme timeline identical to the reviewed reference.
+
+Run:
+
+```bash
+python human_voice_evaluation.py path/to/manifest.json --scene path/to/scene.json -o evaluation.json
+```
+
+Optional `--hypothesis alignment.json` adds the existing word/phoneme timing benchmark. Optional `--video sample.mp4` runs decoded mouth/audio QA against the exact scene JSON, only after the human-audio and timeline binding checks pass. The report is local; do not commit personal recordings, manifests containing identifying information, or evaluation outputs. CI tests use synthetic WAV fixtures only.
