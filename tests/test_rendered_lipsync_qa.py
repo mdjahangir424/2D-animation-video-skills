@@ -694,9 +694,9 @@ def test_viseme_response_timing_observes_immediate_and_delayed_shape_response():
     result = viseme_response_timing_diagnostics([
         (0.0, "REST", {"width_ratio": rest[0], "height_ratio": rest[1]}, 1.0),
         (0.1, "AA", {"width_ratio": aa[0], "height_ratio": aa[1]}, 1.0),
-        (0.2, "REST", {"width_ratio": rest[0], "height_ratio": rest[1]}, 1.0),
-        (0.3, "AA", {"width_ratio": rest[0], "height_ratio": rest[1]}, 1.0),
-        (0.4, "AA", {"width_ratio": aa[0], "height_ratio": aa[1]}, 1.0),
+        (0.2, "AA", {"width_ratio": aa[0], "height_ratio": aa[1]}, 1.0),
+        (0.3, "REST", {"width_ratio": aa[0], "height_ratio": aa[1]}, 1.0),
+        (0.4, "REST", {"width_ratio": rest[0], "height_ratio": rest[1]}, 1.0),
     ], min_transitions=2)
     assert result["status"] == "VISEME_RESPONSE_TIMING_OBSERVED"
     assert result["evaluated_transition_count"] == 2
