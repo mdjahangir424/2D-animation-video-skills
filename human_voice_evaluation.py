@@ -35,6 +35,71 @@ def _probe_audio(path: Path) -> dict:
     }
 
 
+def _decoded_audio_samples(path: Path, *, video: bool) -> list[float]:
+    command = ["ffmpeg", "-v", "error", "-i", str(path)]
+    if video:
+        command += ["-map", "0:a:0"]
+    command += ["-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"]
+    raw = subprocess.run(command, capture_output=True, check=True).stdout
+    usable = raw[:len(raw) - len(raw) % 2]
+    samples = [int.from_bytes(usable[i:i + 2], byteorder="little", signed=True)
+               for i in range(0, len(usable), 2)]
+    return [sample / 32768.0 for sample in samples]
+
+
+def _audio_identity_diagnostics(recording: Path, video: Path) -> dict:
+    """Compare decoded video audio with the consented source, allowing codec delay/gain."""
+    source = _decoded_audio_samples(recording, video=False)
+    rendered = _decoded_audio_samples(video, video=True)
+    sample_rate = 8000
+    if len(source) < sample_rate // 2 or len(rendered) < sample_rate // 2:
+        raise ValueError("Source or rendered audio is too short for identity comparison.")
+    if min(len(source), len(rendered)) / max(len(source), len(rendered)) < 0.90:
+        raise ValueError("Rendered video audio duration does not sufficiently cover the consented recording.")
+
+    # Search a bounded offset window for encoder priming or a small render delay.
+    max_lag = round(0.25 * sample_rate)
+    best = None
+    for lag in range(-max_lag, max_lag + 1, 80):
+        source_start = max(0, lag)
+        rendered_start = max(0, -lag)
+        count = min(len(source) - source_start, len(rendered) - rendered_start)
+        if count < sample_rate // 2:
+            continue
+        # Subsample for a fast, deterministic Pearson correlation calculation.
+        a = source[source_start:source_start + count:8]
+        b = rendered[rendered_start:rendered_start + count:8]
+        if len(a) < 100:
+            continue
+        mean_a, mean_b = sum(a) / len(a), sum(b) / len(b)
+        centered_a = [v - mean_a for v in a]
+        centered_b = [v - mean_b for v in b]
+        energy_a = sum(v * v for v in centered_a)
+        energy_b = sum(v * v for v in centered_b)
+        if energy_a <= 1e-8 or energy_b <= 1e-8:
+            continue
+        correlation = sum(x * y for x, y in zip(centered_a, centered_b)) / math.sqrt(energy_a * energy_b)
+        if best is None or correlation > best["correlation"]:
+            best = {"correlation": correlation, "lag_samples": lag, "compared_samples": len(a)}
+    if best is None:
+        raise ValueError("Audio identity comparison has insufficient non-silent signal.")
+    result = {
+        "method": "decoded_mono_8khz_pearson_correlation",
+        "correlation": round(best["correlation"], 6),
+        "best_offset_seconds": round(best["lag_samples"] / sample_rate, 4),
+        "compared_samples": best["compared_samples"],
+        "threshold": 0.90,
+        "source_duration_seconds": round(len(source) / sample_rate, 4),
+        "rendered_duration_seconds": round(len(rendered) / sample_rate, 4),
+    }
+    if best["correlation"] < 0.90:
+        raise ValueError(
+            "Rendered video audio does not match the consented recording "
+            f"(decoded correlation {best['correlation']:.3f}, required 0.900)."
+        )
+    return result
+
+
 def _intervals(items: list[dict]) -> list[tuple[float, float]]:
     result = []
     for item in items:
@@ -178,7 +243,9 @@ def evaluate_human_voice(manifest: dict, dataset_root: str | Path,
                 {"reference_id": manifest["dataset_id"], **reference}, hypothesis,
             )
         if video_path:
-            qa_path = Path(video_path).with_suffix(".human-voice-lipsync-qa.json")
+            video_file = Path(video_path).resolve()
+            report["audio_identity"] = _audio_identity_diagnostics(audio_path, video_file)
+            qa_path = video_file.with_suffix(".human-voice-lipsync-qa.json")
             subprocess.run(
                 ["python", str(Path(__file__).with_name("rendered_lipsync_qa.py")),
                  str(Path(video_path).resolve()), str(scene_file),
