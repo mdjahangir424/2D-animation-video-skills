@@ -1,17 +1,36 @@
 import hashlib
 import json
+import math
+import subprocess
 import wave
 
 from human_voice_evaluation import evaluate_human_voice
 
 
-def _fixture(tmp_path):
-    audio = tmp_path / "human.wav"
-    with wave.open(str(audio), "wb") as wav:
+def _write_tone(path, frequency):
+    with wave.open(str(path), "wb") as wav:
         wav.setnchannels(1)
         wav.setsampwidth(2)
         wav.setframerate(16000)
-        wav.writeframes(b"\x00\x00" * 16000)
+        frames = bytearray()
+        for index in range(16000):
+            sample = int(12000 * math.sin(2 * math.pi * frequency * index / 16000))
+            frames.extend(sample.to_bytes(2, byteorder="little", signed=True))
+        wav.writeframes(bytes(frames))
+
+
+def _make_video(path, audio_path):
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-y",
+        "-f", "lavfi", "-i", "color=c=black:s=160x120:r=10:d=1",
+        "-i", str(audio_path), "-shortest", "-c:v", "mpeg4",
+        "-c:a", "aac", "-b:a", "128k", str(path),
+    ], check=True, capture_output=True)
+
+
+def _fixture(tmp_path):
+    audio = tmp_path / "human.wav"
+    _write_tone(audio, 440)
     digest = hashlib.sha256(audio.read_bytes()).hexdigest()
     transcript = "আমি ভালো আছি"
     phones = [
@@ -102,3 +121,24 @@ def test_rejects_transcript_hash_mismatch(tmp_path):
     result = evaluate_human_voice(manifest, tmp_path, scene)
     assert result["result"] == "FAIL"
     assert any("transcript SHA-256" in error for error in result["errors"])
+
+
+
+def test_video_audio_must_match_consented_human_recording(tmp_path):
+    manifest, scene = _fixture(tmp_path)
+    video = tmp_path / "matching.mp4"
+    _make_video(video, tmp_path / "human.wav")
+    result = evaluate_human_voice(manifest, tmp_path, scene, video_path=video)
+    assert result["result"] == "PASS"
+    assert result["audio_identity"]["correlation"] >= 0.90
+
+
+def test_rejects_video_with_substituted_audio_track(tmp_path):
+    manifest, scene = _fixture(tmp_path)
+    substitute = tmp_path / "substitute.wav"
+    _write_tone(substitute, 880)
+    video = tmp_path / "substituted.mp4"
+    _make_video(video, substitute)
+    result = evaluate_human_voice(manifest, tmp_path, scene, video_path=video)
+    assert result["result"] == "FAIL"
+    assert any("does not match the consented recording" in error for error in result["errors"])
