@@ -295,12 +295,10 @@ A milestone is complete only when:
 - No QA step modifies authored dialogue, voice audio, phoneme timing or animation.
 
 ### NG-52 — Consented Bengali human-voice evaluation protocol (feature branch; validation pending)
-- Define a local-only evaluation path for genuinely licensed/consented Bengali human recordings; never upload raw voice recordings or personal identifiers to CI artifacts.
-- Require the existing gold-set manifest checks: explicit recording consent, permitted evaluation use, documented rights, verified Bengali transcript, audio checksum, and independently reviewed word/phoneme annotations.
-- Define how a human recording is paired with a rendered sample and how the exact scene-relative phoneme/viseme timeline is checked against the reviewed reference before decoded mouth/audio diagnostics are interpreted.
-- Report provenance validation, recording/media properties, transcript and annotation coverage, timing differences, decoded mouth/audio diagnostics, exclusions and limitations in one machine-readable review report.
-- Keep all audio processing local by default; do not transmit recordings to third-party services unless the user separately configures and authorizes that workflow.
-- Add synthetic fixtures only for automated tests; synthetic or generated speech must never be labeled as a human-recording validation result.
+- Add a local-only runner for licensed/consented Bengali recordings using the existing gold-set provenance, consent, transcript, reviewer and checksum validator.
+- Bind the scene to the exact local audio path, verified transcript hash, character name and speaker ID.
+- Match reviewed word/phoneme intervals against the current renderer's per-character speaking intervals across scene offsets; the current scene format does not expose per-phoneme mouth-shape tracks.
+- Optionally run the existing alignment benchmark and decoded mouth/audio QA after source-audio and coarse speaking-interval checks pass.
+- Keep raw human recordings, personal identifiers, consent documents and local reports out of Git and CI artifacts; CI uses synthetic fixtures only.
 - Keep automated E2E rendering at 1 minute maximum and create no 5-minute MP4 artifacts.
-- Acceptance: tests for missing/invalid consent, path traversal, checksum mismatch, missing annotations, timing mismatch, media-duration mismatch, and successful local fixture processing; Python CI and 1-minute E2E must pass on the exact PR head.
-- Limitations: a valid consent manifest establishes documented provenance and review metadata, not annotation correctness; decoded RMS/mouth-pixel analysis remains renderer-specific activity evidence, not phoneme recognition or perceptual lip-sync certification. Real recordings require human audio/video review.
+- Limitations: this validates provenance and coarse dialogue timing, not acoustic phoneme correctness or per-phoneme mouth-shape synchronization. Decoded RMS/mouth-pixel analysis remains renderer-specific activity evidence; human audio/video review is required.
