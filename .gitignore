@@ -1,1 +1,12 @@
 __pycache__/
+
+# Local human recordings, consent materials and evaluation outputs
+human_voice_data/
+consent_records/
+human_voice_reports/
+
+# Generated renders and temporary QA artifacts
+render-output/
+smoke-output/
+e2e-output/
+installer-output/
