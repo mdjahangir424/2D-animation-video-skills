@@ -15,7 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 PRESET_HEAD = {
     "boy": 0.205, "girl": 0.205, "man": 0.17, "woman": 0.17,
@@ -129,7 +129,7 @@ def _mouth_roi(obj: dict, frame_size: tuple[int, int], scene: dict | None = None
             x, y, scale = (x - left) * zoom, (y - top) * zoom, scale * zoom
 
         camera = scene.get("camera") or {}
-        if camera:
+        if camera and not view:
             start = float(camera.get("start", 0))
             end = float(camera.get("end", duration))
             from render import ease
@@ -157,6 +157,78 @@ def _mouth_roi(obj: dict, frame_size: tuple[int, int], scene: dict | None = None
     if right - left < 3 or bottom - top < 3:
         return None
     return left, top, right, bottom
+
+
+
+def _occlusion_visibility(scene: dict, speaker_index: int, timestamp: float,
+                          frame_size: tuple[int, int], roi: tuple[int, int, int, int]):
+    """Estimate mouth-ROI visibility after later-drawn foreground objects."""
+    from render import pan_offset, shot_view, value_at, ease
+    width, height = frame_size
+    left, top, right, bottom = roi
+    roi_width, roi_height = right-left, bottom-top
+    if roi_width <= 0 or roi_height <= 0:
+        return {"visibility": 0.0, "occluders": [], "unmodelled": []}
+    mask = Image.new("L", (roi_width, roi_height), 0)
+    draw = ImageDraw.Draw(mask)
+    duration = float(scene.get("duration", 1.0))
+    scroll = pan_offset(scene, timestamp)
+    view = shot_view(scene, frame_size, timestamp, scroll)
+    camera = scene.get("camera") or {}
+    occluders, unmodelled = [], []
+    for index, original in enumerate(scene.get("objects", [])):
+        kind = original.get("type")
+        if kind in ("text", "bubble"):
+            unmodelled.append({"index": index, "type": kind})
+            continue
+        if index <= speaker_index:
+            continue
+        if kind not in ("person", "animal", "rect", "circle", "image", "prop"):
+            continue
+        obj = value_at(original, timestamp, duration)
+        x, y = float(obj.get("x", 0))-scroll, float(obj.get("y", 0))
+        scale = 1.0
+        if view:
+            vl, vt, zoom = view
+            x, y, scale = (x-vl)*zoom, (y-vt)*zoom, zoom
+        elif camera:
+            start, end = float(camera.get("start", 0)), float(camera.get("end", duration))
+            p = ease((timestamp-start)/max(end-start, 1e-6), camera.get("easing", "smooth"))
+            origin, target = camera.get("from", {}), camera.get("to", {})
+            ox, oy = float(origin.get("x", 0)), float(origin.get("y", 0))
+            tx, ty = float(target.get("x", ox)), float(target.get("y", oy))
+            z0 = float(origin.get("zoom", 1))
+            z1 = float(target.get("zoom", origin.get("zoom", 1)))
+            zoom = z0+(z1-z0)*p
+            cx, cy = width/2+ox+(tx-ox)*p, height/2+oy+(ty-oy)*p
+            x, y, scale = (x-cx)*zoom+width/2, (y-cy)*zoom+height/2, zoom
+        if kind == "person":
+            size = float(obj.get("size", 180))*scale
+            bounds, shape = (x-.6*size, y-1.2*size, x+.6*size, y+.08*size), "rect"
+        elif kind == "animal":
+            size = float(obj.get("size", 160))*scale
+            bounds, shape = (x-.7*size, y-.9*size, x+.7*size, y+.1*size), "rect"
+        elif kind in ("rect", "image"):
+            w, h = float(obj.get("w", 0))*scale, float(obj.get("h", 0))*scale
+            bounds, shape = (x-w/2, y-h/2, x+w/2, y+h/2), "rect"
+        elif kind == "circle":
+            radius = float(obj.get("r", 0))*scale
+            bounds, shape = (x-radius, y-radius, x+radius, y+radius), "ellipse"
+        else:
+            size = float(obj.get("size", 200))*scale*.65
+            bounds, shape = (x-size, y-size, x+size, y+size), "rect"
+        x0, y0, x1, y1 = bounds
+        box = (round(x0-left), round(y0-top), round(x1-left), round(y1-top))
+        (draw.ellipse if shape == "ellipse" else draw.rectangle)(box, fill=255)
+        label = obj.get("speaker_id") or obj.get("character_id") or obj.get("name") or f"object_{index}"
+        occluders.append(str(label))
+    histogram = mask.histogram()
+    covered = sum(histogram[1:])
+    return {
+        "visibility": round(max(0.0, 1.0-covered/(roi_width*roi_height)), 4),
+        "occluders": sorted(set(occluders)),
+        "unmodelled": unmodelled,
+    }
 
 
 def _pearson(left, right):
@@ -250,21 +322,23 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
             for scene_start, scene_end, scene in scene_spans:
                 if scene.get("camera") or scene.get("pan") or scene.get("shots"):
                     report["warnings"].append(
-                        "Camera/pan/shot transforms and renderer head bob, nod, jump, profile lean and turn compression are projected into per-frame mouth ROIs; occlusion remains approximate."
+                        "Camera/shot and renderer head-motion transforms are projected into per-frame mouth ROIs; foreground visibility uses conservative geometry."
                     )
-                for obj in scene.get("objects", []):
+                for object_index, obj in enumerate(scene.get("objects", [])):
                     if obj.get("type") != "person" or not obj.get("lip_sync"):
                         continue
                     speaker = str(obj.get("speaker_id") or obj.get("character_id") or obj.get("name") or "unnamed")
                     key = (speaker, scene_start, scene_end)
-                    actors[key] = (obj, scene_start, scene_end)
-            for (speaker, scene_start, scene_end), (obj, _, _) in actors.items():
+                    actors[key] = (obj, scene_start, scene_end, object_index)
+            for (speaker, scene_start, scene_end), (obj, _, _, object_index) in actors.items():
                 speaking = obj.get("speaking") or []
                 if not speaking:
                     report["warnings"].append(
                         f"{speaker}: no speaking intervals; correlation uses the full scene window."
                     )
                 values, levels, times = [], [], []
+                visibility_values, occluders_seen, unmodelled_seen = [], set(), set()
+                occluded_samples = 0
                 with Image.open(frame_paths[0]) as first:
                     frame_size = first.size
                 for index in range(frame_count):
@@ -277,16 +351,46 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     roi = _mouth_roi(obj, frame_size, scene, local_time)
                     if roi is None:
                         continue
+                    visibility = _occlusion_visibility(scene, object_index, local_time, frame_size, roi)
+                    visible_fraction = visibility["visibility"]
+                    visibility_values.append(visible_fraction)
+                    occluders_seen.update(visibility["occluders"])
+                    unmodelled_seen.update(item["type"] for item in visibility["unmodelled"])
+                    if visible_fraction < 0.35:
+                        occluded_samples += 1
+                        continue
                     with Image.open(frame_paths[index]) as frame:
-                        values.append(_mouth_pixel_ratio(frame.crop(roi)))
+                        raw_activity = _mouth_pixel_ratio(frame.crop(roi))
+                    values.append(min(1.0, raw_activity / max(visible_fraction, 1e-6)))
                     levels.append(audio[index])
                     times.append(round(timestamp, 4))
+                occlusion_summary = {
+                    "minimum_visibility": min(visibility_values) if visibility_values else None,
+                    "mean_visibility": round(sum(visibility_values) / len(visibility_values), 4) if visibility_values else None,
+                    "sample_count": len(visibility_values),
+                    "excluded_samples": occluded_samples,
+                    "occluders": sorted(occluders_seen),
+                    "unmodelled_overlay_types": sorted(unmodelled_seen),
+                }
                 if not values:
-                    report["warnings"].append(f"{speaker}: projected mouth ROI is outside the decoded frame.")
+                    if visibility_values:
+                        report["characters"].append({
+                            "speaker_id": speaker, "scene_start_seconds": round(scene_start, 4),
+                            "scene_end_seconds": round(scene_end, 4), "sample_count": 0,
+                            "best_alignment": None, "status": "OCCLUDED_OR_INSUFFICIENT_VISIBLE_ROI",
+                            "occlusion": occlusion_summary,
+                        })
+                    report["warnings"].append(f"{speaker}: no sufficiently visible mouth ROI samples remain after occlusion filtering or frame clipping.")
                     continue
                 if len(values) < min_samples:
+                    report["characters"].append({
+                        "speaker_id": speaker, "scene_start_seconds": round(scene_start, 4),
+                        "scene_end_seconds": round(scene_end, 4), "sample_count": len(values),
+                        "best_alignment": None, "status": "INSUFFICIENT_VISIBLE_SAMPLES",
+                        "occlusion": occlusion_summary,
+                    })
                     report["warnings"].append(
-                        f"{speaker}: only {len(values)} in-dialogue samples; at least {min_samples} are recommended."
+                        f"{speaker}: only {len(values)} visible in-dialogue samples; at least {min_samples} are recommended."
                     )
                     continue
                 aligned = _best_alignment(values, levels, max_lag)
@@ -300,6 +404,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     "audio_rms_max": round(max(levels), 6),
                     "best_alignment": aligned,
                     "timestamps_seconds": times,
+                    "occlusion": occlusion_summary,
                 }
                 if aligned is None:
                     item["status"] = "INSUFFICIENT_VARIATION"
@@ -317,7 +422,9 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
             return report
         report["result"] = "PASS_WITH_LIMITATION" if report["warnings"] else "PASS"
         report["limitations"] = [
-            "Mouth ROIs follow this renderer's scene geometry, head bob/nod, jump and profile lean; overlapping foreground objects and unusual poses can still reduce accuracy.",
+            "Foreground occlusion is estimated from conservative bounds for later-drawn people, animals, props and primitive/image objects; this is not pixel-level silhouette segmentation.",
+            "Text and speech-bubble overlays are reported but not geometrically masked; transparent artwork and unusual poses can reduce visibility accuracy.",
+            "Mouth ROIs follow this renderer's scene geometry, head bob/nod, jump and profile lean; unusual poses can still reduce accuracy.",
             "The pixel mask detects the renderer's burgundy/pink mouth palette and may not generalize to arbitrary artwork or color themes.",
             "Audio RMS correlation measures activity timing, not phoneme identity, pronunciation, or semantic correctness.",
             "A high correlation is not proof of perceptually correct lip-sync; review representative voiced renders with sound.",

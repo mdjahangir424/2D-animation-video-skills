@@ -5,7 +5,7 @@ import wave
 from PIL import Image, ImageDraw
 
 from rendered_lipsync_qa import (
-    _best_alignment, _mouth_pixel_ratio, _mouth_roi, analyze_rendered_lipsync,
+    _best_alignment, _mouth_pixel_ratio, _mouth_roi, _occlusion_visibility, analyze_rendered_lipsync,
 )
 
 
@@ -146,3 +146,88 @@ def test_profile_lean_and_facing_mirror_are_projected():
     assert right is not None and left is not None
     assert (right[0] + right[2]) / 2 > 64
     assert (left[0] + left[2]) / 2 < 64
+
+
+def test_occlusion_visibility_detects_later_foreground_character():
+    speaker = {"type": "person", "name": "Speaker", "x": 64, "y": 120, "size": 100}
+    foreground = {"type": "person", "name": "Foreground", "x": 64, "y": 120, "size": 100}
+    scene = {"duration": 2, "objects": [speaker, foreground]}
+    roi = _mouth_roi(speaker, (128, 128))
+    result = _occlusion_visibility(scene, 0, 0.5, (128, 128), roi)
+    assert result["visibility"] < 0.5
+    assert "Foreground" in result["occluders"]
+
+
+def test_occlusion_visibility_ignores_objects_behind_speaker():
+    behind = {"type": "person", "name": "Behind", "x": 64, "y": 120, "size": 100}
+    speaker = {"type": "person", "name": "Speaker", "x": 64, "y": 120, "size": 100}
+    scene = {"duration": 2, "objects": [behind, speaker]}
+    roi = _mouth_roi(speaker, (128, 128))
+    result = _occlusion_visibility(scene, 1, 0.5, (128, 128), roi)
+    assert result["visibility"] == 1.0
+    assert result["occluders"] == []
+
+
+def test_occlusion_visibility_ignores_non_overlapping_foreground_object():
+    speaker = {"type": "person", "name": "Speaker", "x": 30, "y": 120, "size": 40}
+    foreground = {"type": "person", "name": "FarAway", "x": 115, "y": 120, "size": 40}
+    scene = {"duration": 2, "objects": [speaker, foreground]}
+    roi = _mouth_roi(speaker, (160, 128))
+    result = _occlusion_visibility(scene, 0, 0.5, (160, 128), roi)
+    assert result["visibility"] == 1.0
+
+
+def test_occlusion_visibility_reports_unmodelled_text_overlay():
+    speaker = {"type": "person", "name": "Speaker", "x": 64, "y": 120, "size": 100}
+    title = {"type": "text", "name": "Title", "x": 64, "y": 110, "text": "Title"}
+    scene = {"duration": 2, "objects": [speaker, title]}
+    roi = _mouth_roi(speaker, (128, 128))
+    result = _occlusion_visibility(scene, 0, 0.5, (128, 128), roi)
+    assert result["unmodelled"] == [{"index": 1, "type": "text"}]
+
+
+def test_analyzer_reports_occlusion_visibility_summary(tmp_path):
+    video = _fixture_video(tmp_path)
+    report = analyze_rendered_lipsync(video, _story(), min_samples=12)
+    occlusion = report["characters"][0]["occlusion"]
+    assert occlusion["sample_count"] >= 12
+    assert occlusion["minimum_visibility"] == 1.0
+    assert occlusion["excluded_samples"] == 0
+
+
+def test_occlusion_visibility_reports_title_even_when_listed_before_speaker():
+    title = {"type": "text", "name": "Title", "x": 64, "y": 45, "text": "Title"}
+    speaker = {"type": "person", "name": "Speaker", "x": 64, "y": 120, "size": 100}
+    scene = {"duration": 2, "objects": [title, speaker]}
+    roi = _mouth_roi(speaker, (128, 128))
+    result = _occlusion_visibility(scene, 1, 0.5, (128, 128), roi)
+    assert result["unmodelled"] == [{"index": 0, "type": "text"}]
+
+
+def test_active_shot_uses_renderer_camera_compositing_rule():
+    actor = {"type": "person", "name": "A", "preset": "boy", "x": 64, "y": 120,
+             "size": 100, "head": 0.205}
+    shot_only = {"duration": 2, "objects": [actor],
+                 "shots": [{"at": 0, "shot": "closeup", "target": "A"}]}
+    shot_and_camera = {**shot_only, "camera": {
+        "from": {"x": 0, "y": 0, "zoom": 1},
+        "to": {"x": 12, "y": 5, "zoom": 2}, "start": 0, "end": 2}}
+    expected = _mouth_roi(actor, (128, 128), shot_only, 0.5)
+    actual = _mouth_roi(actor, (128, 128), shot_and_camera, 0.5)
+    assert actual == expected
+
+
+def test_analyzer_keeps_visibility_report_when_mouth_is_fully_occluded(tmp_path):
+    video = _fixture_video(tmp_path)
+    story = _story()
+    story["scenes"][0]["objects"].append({
+        "type": "person", "name": "Foreground", "preset": "boy",
+        "x": 64, "y": 120, "size": 100,
+    })
+    report = analyze_rendered_lipsync(video, story, min_samples=12)
+    assert report["result"] == "PASS_WITH_LIMITATION"
+    character = report["characters"][0]
+    assert character["status"] == "OCCLUDED_OR_INSUFFICIENT_VISIBLE_ROI"
+    assert character["occlusion"]["minimum_visibility"] < 0.35
+    assert character["occlusion"]["excluded_samples"] > 0
+    assert "Foreground" in character["occlusion"]["occluders"]

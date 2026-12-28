@@ -172,8 +172,16 @@ A milestone is complete only when:
 - Add synthetic regression tests for camera pan/zoom and profile-facing projection.
 - Remaining: validate against representative real voiced MP4s; improve profile head lean/nod and partial-occlusion handling. This remains renderer-specific signal QA, not phoneme recognition or human perceptual sign-off.
 
-### NG-37 — Head-motion-aware decoded lip-sync QA (in progress)
+### NG-37 — Head-motion-aware decoded lip-sync QA (merged to main)
 - Project each sampled mouth ROI through the renderer's exact head bob, timed head nod, jump offset, profile body lean, and turn-compression state.
 - Mirror renderer-inferred travel-facing/profile state for characters whose position is animated across the scene.
 - Add regression tests for timed head nod, profile lean/facing mirror, and preserve existing camera/shot projection coverage.
-- Keep the analyzer read-only and preserve its explicit limitations: overlapping foreground objects, arbitrary pose geometry, phoneme identity, and human perceptual lip-sync remain outside this signal check.
+- Exact-head Python and 1-minute/5-minute E2E CI passed; PR #89 was squash-merged to main.
+- Remaining: inspect representative voiced MP4s with sound. Foreground overlap and arbitrary pose geometry remain approximate; this signal check does not recognize phonemes or certify perceptual lip-sync.
+
+### NG-38 — Occlusion-aware decoded lip-sync QA (in progress)
+- Estimate mouth-ROI visibility after later-drawn foreground objects are composited, respecting renderer object order and camera/shot transforms.
+- Account for conservative bounds of people, animals, props, primitive shapes and image objects; report text/bubble overlays that are not geometrically masked.
+- Exclude heavily occluded samples from mouth/audio correlation, normalize partial-visibility activity, and report minimum/mean visibility, excluded samples and detected occluders.
+- Add regression tests for foreground overlap, behind-speaker objects, non-overlap, unsupported overlays and report metadata.
+- Limitation: this is conservative geometric coverage, not pixel-level silhouette segmentation or perceptual lip-sync certification.
