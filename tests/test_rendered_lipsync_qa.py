@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 from rendered_lipsync_qa import (
     _best_alignment, _mouth_pixel_ratio, _pixel_visibility_ratio, _mouth_roi, _occlusion_visibility, analyze_rendered_lipsync,
     _speech_activity_diagnostics, _mouth_motion_stability_diagnostics,
-    _turn_taking_diagnostics,
+    _turn_taking_diagnostics, _phoneme_activity_diagnostics,
 )
 
 
@@ -442,3 +442,56 @@ def test_analyzer_includes_turn_taking_diagnostics(tmp_path):
     assert diagnostics["speaking_sample_count"] > 0
     assert diagnostics["non_speaking_sample_count"] > 0
     assert diagnostics["status"] in ("TURN_PATTERN_OBSERVED", "OFF_TURN_MOUTH_ACTIVITY_REVIEW")
+
+
+def test_phoneme_activity_accepts_open_and_closed_viseme_contrast():
+    result = _phoneme_activity_diagnostics(
+        [0.03, 0.025, 0.03, 0.028], [0.001, 0.001, 0.002, 0.001]
+    )
+    assert result["status"] == "PHONEME_ACTIVITY_PATTERN_OBSERVED"
+    assert result["mouth_active_rate_during_open_visemes"] == 1.0
+    assert result["mouth_active_rate_during_closed_visemes"] == 0.0
+
+
+def test_phoneme_activity_flags_missing_opening_or_excess_closed_motion():
+    no_opening = _phoneme_activity_diagnostics([0.001] * 4, [0.001] * 4)
+    excessive_closed = _phoneme_activity_diagnostics([0.03] * 4, [0.03] * 4)
+    assert no_opening["status"] == "PHONEME_ACTIVITY_MISMATCH_REVIEW"
+    assert excessive_closed["status"] == "PHONEME_ACTIVITY_MISMATCH_REVIEW"
+
+
+def test_phoneme_activity_reports_missing_or_insufficient_timeline():
+    missing = _phoneme_activity_diagnostics([0.03] * 4, [0.001] * 4,
+                                             has_phoneme_timeline=False)
+    insufficient = _phoneme_activity_diagnostics([0.03] * 4, [0.001] * 2)
+    assert missing["status"] == "NO_PHONEME_TIMELINE"
+    assert insufficient["status"] == "INSUFFICIENT_PHONEME_SAMPLES"
+
+
+def test_phoneme_activity_rejects_invalid_samples_and_thresholds():
+    import pytest
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        _phoneme_activity_diagnostics([0.03, float("nan"), 0.02], [0.001] * 3)
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        _phoneme_activity_diagnostics([0.03] * 3, [0.001] * 3,
+                                       max_closed_class_activity_rate=1.5)
+
+
+def test_analyzer_includes_phoneme_activity_when_timeline_exists(tmp_path):
+    video = _fixture_video(tmp_path)
+    story = _story()
+    story["scenes"][0]["objects"][0]["phonemes"] = [
+        {"start": 0.0, "end": 0.5, "phoneme": "a"},
+        {"start": 0.5, "end": 1.0, "phoneme": "m"},
+        {"start": 1.0, "end": 1.5, "phoneme": "a"},
+        {"start": 1.5, "end": 2.0, "phoneme": "sil"},
+    ]
+    report = analyze_rendered_lipsync(video, story, min_samples=3)
+    diagnostics = report["characters"][0]["phoneme_activity"]
+    assert diagnostics["expected_open_sample_count"] > 0
+    assert diagnostics["expected_closed_sample_count"] > 0
+    assert diagnostics["status"] in (
+        "PHONEME_ACTIVITY_PATTERN_OBSERVED",
+        "PHONEME_ACTIVITY_MISMATCH_REVIEW",
+        "INSUFFICIENT_PHONEME_SAMPLES",
+    )
