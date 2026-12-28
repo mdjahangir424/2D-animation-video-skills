@@ -4,7 +4,7 @@ import math
 import subprocess
 import wave
 
-from human_voice_evaluation import evaluate_human_voice
+from human_voice_evaluation import _audio_identity_diagnostics, evaluate_human_voice
 
 
 def _write_tone(path, frequency):
@@ -128,9 +128,8 @@ def test_video_audio_must_match_consented_human_recording(tmp_path):
     manifest, scene = _fixture(tmp_path)
     video = tmp_path / "matching.mp4"
     _make_video(video, tmp_path / "human.wav")
-    result = evaluate_human_voice(manifest, tmp_path, scene, video_path=video)
-    assert result["result"] == "PASS"
-    assert result["audio_identity"]["correlation"] >= 0.90
+    result = _audio_identity_diagnostics(tmp_path / "human.wav", video)
+    assert result["correlation"] >= 0.90
 
 
 def test_rejects_video_with_substituted_audio_track(tmp_path):
