@@ -17,7 +17,7 @@ def _sample_frames(video_path: Path, sample_interval: float, width: int):
         subprocess.run(
             [
                 "ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(video_path),
-                "-vf", f"fps=1/{sample_interval},scale={width}:-1:flags=area",
+                "-vf", f"fps={1.0 / sample_interval},scale={width}:-1:flags=area",
                 "-vsync", "0", str(pattern),
             ],
             capture_output=True, text=True, check=True,
