@@ -9,7 +9,10 @@ on:
       - story.py
       - lip_sync.py
       - lip_sync_qa.py
+      - rendered_lipsync_qa.py
+      - media_qa.py
       - tests/test_lip_sync_qa.py
+      - tests/test_rendered_lipsync_qa.py
       - .github/workflows/voice-sample.yml
   workflow_dispatch:
 
@@ -48,6 +51,34 @@ jobs:
         run: |
           python render.py voice-sample/scene.json voice-sample/story_voice.mp4
           python media_qa.py voice-sample/story_voice.mp4 --require-audio
+      - name: Enforce one-minute sample limit
+        run: |
+          duration=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 voice-sample/story_voice.mp4)
+          python - "$duration" <<'PY'
+          import math
+          import sys
+          duration = float(sys.argv[1])
+          assert math.isfinite(duration) and 0 < duration <= 60, (
+              f"Voice sample must be at most 60 seconds; got {duration:.3f}s"
+          )
+          print(f"Validated voice sample duration: {duration:.3f}s")
+          PY
+      - name: Analyze decoded Bengali voice and mouth synchronization
+        run: |
+          python rendered_lipsync_qa.py voice-sample/story_voice.mp4 voice-sample/scene.json \
+            --sample-fps 12 --max-lag-seconds 0.25 \
+            --report voice-sample/rendered-lipsync-qa.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("voice-sample/rendered-lipsync-qa.json").read_text(encoding="utf-8"))
+          assert report["result"] != "FAIL", report
+          assert report["characters"], report
+          print("Decoded voice/mouth QA:", report["result"])
+          for character in report["characters"]:
+              print(character.get("speaker_id"), character.get("status"),
+                    (character.get("best_alignment") or {}).get("correlation"))
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: bangla-voice-sample
