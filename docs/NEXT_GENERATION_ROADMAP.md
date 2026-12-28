@@ -157,9 +157,17 @@ A milestone is complete only when:
 - Remaining: perform a representative voiced render with human audio/video inspection. Metadata checks do not certify acoustic or decoded-mouth synchronization.
 
 
-### NG-35 — Decoded mouth-motion vs audio QA (feature branch; validation pending)
+### NG-35 — Decoded mouth-motion vs audio QA (merged to main)
 - Analyze actual decoded MP4 frames and audio samples rather than relying only on intended phoneme/viseme metadata.
 - Estimate procedural character mouth regions from scene geometry and measure mouth-palette pixel activity over time.
 - Compare per-window decoded audio RMS with mouth activity using bounded cross-correlation; report lag, sample count, signal range and review warnings.
 - Keep the analysis read-only and explicit about its renderer-specific ROI/palette assumptions.
-- Remaining: validate synthetic voiced-like fixtures and 1/5-minute E2E integration; inspect a representative real voiced render; improve ROI handling for camera moves, profile views and occlusion. Correlation is not phoneme recognition or perceptual sign-off.
+- Validation: synthetic FFmpeg decoded-video/audio regression tests and exact-head Python plus 1/5-minute E2E CI passed.
+- Remaining: inspect a representative real voiced render; improve ROI handling for occlusion and profile head motion. Correlation is not phoneme recognition or perceptual sign-off.
+
+### NG-36 — Camera-aware decoded lip-sync QA (in progress)
+- Recalculate character mouth ROIs per decoded frame rather than using one static scene-coordinate crop.
+- Project actor motion through horizontal scene pan, active medium/close-up/two-shot framing, and animated camera pan/zoom using the renderer's transform helpers.
+- Account for profile-view mouth placement on the character's facing side.
+- Add synthetic regression tests for camera pan/zoom and profile-facing projection.
+- Remaining: validate against representative real voiced MP4s; improve profile head lean/nod and partial-occlusion handling. This remains renderer-specific signal QA, not phoneme recognition or human perceptual sign-off.

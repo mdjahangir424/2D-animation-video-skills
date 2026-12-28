@@ -5,7 +5,7 @@ import wave
 from PIL import Image, ImageDraw
 
 from rendered_lipsync_qa import (
-    _best_alignment, _mouth_pixel_ratio, analyze_rendered_lipsync,
+    _best_alignment, _mouth_pixel_ratio, _mouth_roi, analyze_rendered_lipsync,
 )
 
 
@@ -95,3 +95,30 @@ def test_story_without_scenes_is_rejected(tmp_path):
     report = analyze_rendered_lipsync(tmp_path / "missing.mp4", {"fps": 12})
     assert report["result"] == "FAIL"
     assert "Story config must contain a scenes array." in report["errors"]
+
+
+
+def test_camera_pan_and_zoom_are_applied_to_mouth_roi():
+    actor = {"type": "person", "preset": "boy", "x": 64, "y": 120,
+             "size": 100, "head": 0.205, "view": "front"}
+    scene = {"duration": 2, "pan": {"from": 0, "to": 20, "start": 0, "end": 2},
+             "camera": {"from": {"x": 0, "y": 0, "zoom": 1},
+                        "to": {"x": 10, "y": 0, "zoom": 2},
+                        "start": 0, "end": 2}}
+    plain = _mouth_roi(actor, (128, 128))
+    projected = _mouth_roi(actor, (128, 128), scene, 1.0)
+    assert plain is not None and projected is not None
+    plain_center = (plain[0] + plain[2]) / 2
+    projected_center = (projected[0] + projected[2]) / 2
+    assert projected_center != plain_center
+    assert projected[2] - projected[0] > plain[2] - plain[0]
+
+
+def test_profile_view_projects_mouth_to_facing_side():
+    actor = {"type": "person", "preset": "boy", "x": 64, "y": 120,
+             "size": 100, "head": 0.205, "view": "side", "facing": 1}
+    front = dict(actor, view="front")
+    profile_roi = _mouth_roi(actor, (128, 128))
+    front_roi = _mouth_roi(front, (128, 128))
+    assert profile_roi is not None and front_roi is not None
+    assert (profile_roi[0] + profile_roi[2]) > (front_roi[0] + front_roi[2]) / 2

@@ -81,20 +81,59 @@ def _mouth_pixel_ratio(image: Image.Image) -> float:
     return mouth / len(pixels)
 
 
-def _mouth_roi(obj: dict, frame_size: tuple[int, int]):
-    """Estimate mouth ROI from draw_person's documented feet-position geometry."""
-    preset = str(obj.get("preset", "boy"))
-    size = float(obj.get("size", 180))
-    head = float(obj.get("head", PRESET_HEAD.get(preset, PRESET_HEAD["boy"])))
-    x, feet_y = float(obj["x"]), float(obj["y"])
-    # characters._draw: head centre = -0.66 - head; mouth centre = head centre + 0.56*head.
-    mouth_x = x
-    mouth_y = feet_y - size * (0.66 + 0.44 * head)
-    radius = size * head
-    half_w, half_h = max(3, round(radius * 0.42)), max(3, round(radius * 0.27))
-    left, top = round(mouth_x - half_w), round(mouth_y - half_h)
-    right, bottom = round(mouth_x + half_w), round(mouth_y + half_h)
+def _mouth_roi(obj: dict, frame_size: tuple[int, int], scene: dict | None = None,
+               timestamp: float = 0.0):
+    """Project a renderer-derived mouth ROI through actor motion and camera transforms."""
+    from render import pan_offset, shot_view, value_at
+    from characters import acting_at
+
     width, height = frame_size
+    duration = float((scene or {}).get("duration", 1.0))
+    actor = value_at(obj, timestamp, duration)
+    size = float(actor.get("size", 180))
+    preset = str(actor.get("preset", "boy"))
+    head = float(actor.get("head", PRESET_HEAD.get(preset, PRESET_HEAD["boy"])))
+    scroll = pan_offset(scene, timestamp) if scene else 0.0
+    x = float(actor["x"]) - scroll
+    y = float(actor["y"]) - size * (0.66 + 0.44 * head)
+
+    # Profile artwork places the mouth on the forward side of the head.
+    state = acting_at(actor, timestamp)
+    if state.get("view") == "side":
+        facing = -1 if int(state.get("facing", 1)) < 0 else 1
+        x += facing * size * head * 0.62
+
+    scale = 1.0
+    if scene:
+        view = shot_view(scene, frame_size, timestamp, scroll)
+        if view:
+            left, top, zoom = view
+            x, y, scale = (x - left) * zoom, (y - top) * zoom, scale * zoom
+
+        camera = scene.get("camera") or {}
+        if camera:
+            start = float(camera.get("start", 0))
+            end = float(camera.get("end", duration))
+            from render import ease
+            progress = ease((timestamp - start) / max(end - start, 1e-6),
+                            camera.get("easing", "smooth"))
+            origin, target = camera.get("from", {}), camera.get("to", {})
+            ox, oy = float(origin.get("x", 0)), float(origin.get("y", 0))
+            tx, ty = float(target.get("x", ox)), float(target.get("y", oy))
+            zoom0 = float(origin.get("zoom", 1))
+            zoom1 = float(target.get("zoom", zoom0))
+            camera_zoom = zoom0 + (zoom1 - zoom0) * progress
+            center_x = width / 2 + ox + (tx - ox) * progress
+            center_y = height / 2 + oy + (ty - oy) * progress
+            x = (x - center_x) * camera_zoom + width / 2
+            y = (y - center_y) * camera_zoom + height / 2
+            scale *= camera_zoom
+
+    radius = size * head * scale
+    half_w = max(3, round(radius * (0.42 if state.get("view") != "side" else 0.34)))
+    half_h = max(3, round(radius * 0.27))
+    left, top = round(x - half_w), round(y - half_h)
+    right, bottom = round(x + half_w), round(y + half_h)
     left, top = max(0, left), max(0, top)
     right, bottom = min(width, right), min(height, bottom)
     if right - left < 3 or bottom - top < 3:
@@ -191,9 +230,9 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
             max_lag = round(max_lag_seconds * rate)
             actors = {}
             for scene_start, scene_end, scene in scene_spans:
-                if scene.get("camera"):
+                if scene.get("camera") or scene.get("pan") or scene.get("shots"):
                     report["warnings"].append(
-                        "Camera motion is present; scene-coordinate mouth ROIs may not follow the camera transform."
+                        "Camera/pan/shot transforms are projected into per-frame mouth ROIs; profile head motion and occlusion remain approximate."
                     )
                 for obj in scene.get("objects", []):
                     if obj.get("type") != "person" or not obj.get("lip_sync"):
@@ -210,10 +249,6 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                 values, levels, times = [], [], []
                 with Image.open(frame_paths[0]) as first:
                     frame_size = first.size
-                roi = _mouth_roi(obj, frame_size)
-                if roi is None:
-                    report["warnings"].append(f"{speaker}: mouth ROI is outside the decoded frame.")
-                    continue
                 for index in range(frame_count):
                     timestamp = index / rate
                     if not scene_start <= timestamp < scene_end:
@@ -221,10 +256,16 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     local_time = timestamp - scene_start
                     if speaking and not any(float(a) <= local_time <= float(b) for a, b in speaking):
                         continue
+                    roi = _mouth_roi(obj, frame_size, scene, local_time)
+                    if roi is None:
+                        continue
                     with Image.open(frame_paths[index]) as frame:
                         values.append(_mouth_pixel_ratio(frame.crop(roi)))
                     levels.append(audio[index])
                     times.append(round(timestamp, 4))
+                if not values:
+                    report["warnings"].append(f"{speaker}: projected mouth ROI is outside the decoded frame.")
+                    continue
                 if len(values) < min_samples:
                     report["warnings"].append(
                         f"{speaker}: only {len(values)} in-dialogue samples; at least {min_samples} are recommended."
