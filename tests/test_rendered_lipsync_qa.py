@@ -588,7 +588,7 @@ def test_viseme_transition_excludes_low_visibility_and_large_gaps():
     samples = [
         (0.0, "REST", {"width_ratio": .1, "height_ratio": .1}, 1),
         (0.1, "AA", {"width_ratio": .3, "height_ratio": .2}, .2),
-        (0.2, "REST", {"width_ratio": .1, "height_ratio": .1}, 1),
+        (0.2, "AA", {"width_ratio": .1, "height_ratio": .1}, 1),
         (0.8, "O", {"width_ratio": .3, "height_ratio": .2}, 1),
     ]
     result = viseme_transition_diagnostics(samples, min_transitions=1)

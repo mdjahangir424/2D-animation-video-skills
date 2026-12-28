@@ -996,6 +996,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                         "turn_taking": turn_diagnostics,
                         "phoneme_activity": phoneme_diagnostics,
                             "viseme_shape": shape_diagnostics,
+                            "viseme_transition": transition_diagnostics,
                     })
                     report["warnings"].append(
                         f"{speaker}: only {len(values)} visible in-dialogue samples; at least {min_samples} are recommended."
@@ -1017,7 +1018,8 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     "temporal_stability": _mouth_motion_stability_diagnostics(values, times),
                     "turn_taking": turn_diagnostics,
                     "phoneme_activity": phoneme_diagnostics,
-                            "viseme_shape": shape_diagnostics,
+                    "viseme_shape": shape_diagnostics,
+                    "viseme_transition": transition_diagnostics,
                 }
                 if aligned is None:
                     item["status"] = "INSUFFICIENT_VARIATION"
