@@ -183,7 +183,8 @@ def test_occlusion_visibility_reports_unmodelled_text_overlay():
     scene = {"duration": 2, "objects": [speaker, title]}
     roi = _mouth_roi(speaker, (128, 128))
     result = _occlusion_visibility(scene, 0, 0.5, (128, 128), roi)
-    assert result["unmodelled"] == [{"index": 1, "type": "text"}]
+    assert result["unmodelled"] == []
+    assert "Title" in result["occluders"]
 
 
 def test_analyzer_reports_occlusion_visibility_summary(tmp_path):
@@ -201,7 +202,8 @@ def test_occlusion_visibility_reports_title_even_when_listed_before_speaker():
     scene = {"duration": 2, "objects": [title, speaker]}
     roi = _mouth_roi(speaker, (128, 128))
     result = _occlusion_visibility(scene, 1, 0.5, (128, 128), roi)
-    assert result["unmodelled"] == [{"index": 0, "type": "text"}]
+    assert result["unmodelled"] == []
+    assert "Title" in result["occluders"]
 
 
 def test_active_shot_uses_renderer_camera_compositing_rule():
