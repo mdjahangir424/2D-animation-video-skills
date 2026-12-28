@@ -194,3 +194,10 @@ This renderer-specific heuristic is not a perceptual smoothness metric or proof 
 ## NG-48 — Per-viseme class shape accuracy QA
 
 The decoded lip-sync report now breaks the NG-45 mouth-shape agreement result down by authored viseme class. Each class reports visible sample count, matched count, match rate, mean log-shape error and an explicit insufficient/review status. This helps isolate which mouth-shape classes need inspection instead of relying only on one aggregate score. The check is read-only and remains a renderer-specific geometry heuristic, not semantic mouth recognition or perceptual lip-sync certification.
+
+
+## NG-49 — Viseme response timing QA
+
+The decoded lip-sync report estimates how quickly mouth geometry begins to resemble a newly authored viseme after a sampled viseme-class change. Per-transition results include the old/new class, the sampled transition anchor, response delay, and whether a shape response was observed within a bounded window. Low-visibility samples, large timestamp gaps, and missing shapes are excluded or reported separately.
+
+This is a renderer-specific geometry heuristic anchored to the first decoded sample carrying the new authored class. Its time resolution is limited by the sampling rate; it does not identify acoustic phonemes, infer the exact unsampled boundary, or certify perceptual lip-sync. See [NG-49 documentation](docs/NG49_VISEME_RESPONSE_TIMING_QA.md).
