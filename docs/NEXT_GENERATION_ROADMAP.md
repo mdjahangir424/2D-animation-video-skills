@@ -98,12 +98,20 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Expose a machine-readable story-level continuity report and add unit/compiler regression tests.
 - Remaining: review representative multi-scene renders visually; this is a deterministic metadata audit, not pixel-level identity recognition or automatic environment matching.
 
-### NG-31 — Advanced frame-level visual quality assurance (feature branch; validation pending)
+### NG-31 — Advanced frame-level visual quality assurance (merged to main)
 - Sample rendered MP4 frames at a configurable interval and measure luminance/contrast statistics.
 - Flag near-black samples and repeated identical frames as review warnings, preserving intentional fades and static shots.
 - Generate timestamped visual contact sheets and attach structured QA reports to 1-minute and 5-minute render artifacts.
 - Add tests for moving footage, black frames, frozen frames, missing files, invalid settings, and contact-sheet output.
 - Remaining: inspect the generated contact sheets and actual MP4 output; this does not perform semantic artwork review, caption OCR/safe-area verification, or perceptual motion analysis.
+
+### NG-32 — Automated visual regression testing (feature branch; validation pending)
+- Compare a new rendered MP4 against a previously approved reference MP4 at configurable, timestamp-aligned sample points.
+- Measure per-frame mean absolute grayscale pixel error and changed-pixel ratio; flag frames only when both configured thresholds are exceeded.
+- Fail safely for missing inputs, failed extraction, or mismatched sampled frame counts/dimensions.
+- Generate side-by-side reference/candidate contact sheets and machine-readable JSON reports.
+- Add synthetic-video tests for identical output, deliberate visual changes, mismatched duration, missing files, invalid settings, and report generation.
+- Remaining: curate and review approved reference videos for representative stories/settings; synthetic CI tests validate the comparison engine but are not a production visual baseline.
 
 ### NG-5 — Environment and asset continuity
 - Build reusable environment layouts and layered parallax assets.
