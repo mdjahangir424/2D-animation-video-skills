@@ -8,6 +8,7 @@ from rendered_lipsync_qa import (
     _best_alignment, _mouth_pixel_ratio, _pixel_visibility_ratio, _mouth_roi, _occlusion_visibility, analyze_rendered_lipsync,
     _speech_activity_diagnostics, _mouth_motion_stability_diagnostics,
     _turn_taking_diagnostics, _phoneme_activity_diagnostics,
+    _turn_taking_threshold_sensitivity,
 )
 
 
@@ -526,3 +527,42 @@ def test_viseme_shape_rejects_invalid_features():
     from viseme_shape_qa import viseme_shape_diagnostics
     with pytest.raises(ValueError, match="finite and positive"):
         viseme_shape_diagnostics([("O", {"width_ratio": float("nan"), "height_ratio": 0.2})])
+
+
+def test_turn_taking_threshold_sensitivity_is_robust_for_clear_separation():
+    result = _turn_taking_threshold_sensitivity(
+        [0.03, 0.03, 0.03, 0.03],
+        [0.001, 0.001, 0.001, 0.001],
+    )
+    assert result["status"] == "THRESHOLD_ROBUST"
+    assert result["distinct_classification_count"] == 1
+    assert len(result["evaluations"]) == 4
+
+
+def test_turn_taking_threshold_sensitivity_flags_fragile_classification():
+    result = _turn_taking_threshold_sensitivity(
+        [0.03, 0.03, 0.03, 0.03],
+        [0.001, 0.003, 0.006, 0.012],
+    )
+    assert result["status"] == "THRESHOLD_SENSITIVE_REVIEW"
+    assert result["distinct_classification_count"] == 2
+
+
+def test_turn_taking_threshold_sensitivity_reports_insufficient_and_invalid_inputs():
+    import pytest
+    insufficient = _turn_taking_threshold_sensitivity([0.03] * 4, [0.001] * 2)
+    assert insufficient["status"] == "INSUFFICIENT_TURN_SAMPLES"
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        _turn_taking_threshold_sensitivity([0.03, float("nan"), 0.02], [0.001] * 3)
+    with pytest.raises(ValueError, match="At least one threshold factor"):
+        _turn_taking_threshold_sensitivity([0.03] * 3, [0.001] * 3, threshold_factors=())
+
+
+def test_analyzer_includes_turn_taking_threshold_sensitivity(tmp_path):
+    video = _fixture_video(tmp_path)
+    story = _story()
+    story["scenes"][0]["objects"][0]["speaking"] = [[0, 1]]
+    report = analyze_rendered_lipsync(video, story, min_samples=3)
+    sensitivity = report["characters"][0]["turn_taking"]["threshold_sensitivity"]
+    assert sensitivity["status"] in ("THRESHOLD_ROBUST", "THRESHOLD_SENSITIVE_REVIEW")
+    assert len(sensitivity["evaluations"]) == 4

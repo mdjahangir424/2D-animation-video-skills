@@ -175,3 +175,10 @@ This is a read-only heuristic based on authored timing and renderer palette pixe
 When a character has an authored `phonemes` timeline, the decoded lip-sync report groups sampled visemes into open-mouth classes and closed classes (`REST` and `MBP`). It compares visibility-normalized mouth-pixel activity between the two groups and reports sample counts, active rates, threshold and review status. The check is read-only and does not change the timeline or render.
 
 This is an activity-contrast heuristic, not exact mouth-shape recognition, phoneme recognition, forced alignment or perceptual certification. It requires enough visible samples in both classes; see [NG-44](docs/NG44_PHONEME_VISEME_ACTIVITY_QA.md).
+
+
+## Lip-sync turn-taking threshold sensitivity (NG-46)
+
+The decoded lip-sync report checks whether each character's NG-43 turn-taking classification remains consistent across relative mouth-activity thresholds. The `turn_taking.threshold_sensitivity` object reports each tested threshold, speaking/off-turn mouth-active rates, the classification at that threshold, and an overall `THRESHOLD_ROBUST` or `THRESHOLD_SENSITIVE_REVIEW` status. A sensitive result means the heuristic conclusion depends on the selected threshold and needs inspection.
+
+This is supporting evidence only; it does not replace the primary NG-43 classification or the NG-44/NG-45 phoneme and viseme diagnostics. It does not perform face recognition, speaker diarization, phoneme recognition or perceptual lip-sync certification. See [NG-46](docs/NG46_LIPSYNC_THRESHOLD_SENSITIVITY.md).

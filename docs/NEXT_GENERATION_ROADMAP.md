@@ -237,3 +237,12 @@ A milestone is complete only when:
 - Add tests for expected open/closed contrast, missing opening, excessive closed-class motion, missing/insufficient timelines, invalid inputs and decoded-report integration.
 - Limitations: checks activity contrast rather than exact mouth-shape geometry; phoneme-to-viseme mappings are broad articulatory approximations, and timing/palette/occlusion errors can affect results. It does not certify pronunciation or perceptual lip-sync.
 - Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+
+### NG-46 — Lip-sync threshold sensitivity QA (feature branch; validation pending)
+- Re-evaluate NG-43 character turn-taking classifications across a bounded sweep of relative decoded mouth-activity thresholds.
+- Report per-threshold speaking/off-turn activity rates and whether the classification remains stable or becomes threshold-sensitive.
+- Preserve the primary NG-43 classification and the separate NG-44 phoneme activity / NG-45 viseme shape diagnostics; expose sensitivity as supporting evidence and warn when classifications change.
+- Keep the analysis read-only and add regression coverage for robust separation, threshold-fragile cases, insufficient samples, invalid settings and decoded-report integration.
+- Limitations: heuristic threshold robustness only; results depend on authored speaking intervals, visibility normalization and renderer-specific mouth pixels. This is not semantic mouth recognition, speaker diarization, phoneme correctness or perceptual lip-sync certification.
+- Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
