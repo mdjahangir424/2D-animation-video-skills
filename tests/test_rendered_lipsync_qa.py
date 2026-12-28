@@ -5,7 +5,7 @@ import wave
 from PIL import Image, ImageDraw
 
 from rendered_lipsync_qa import (
-    _best_alignment, _mouth_pixel_ratio, _mouth_roi, _occlusion_visibility, analyze_rendered_lipsync,
+    _best_alignment, _mouth_pixel_ratio, _pixel_visibility_ratio, _mouth_roi, _occlusion_visibility, analyze_rendered_lipsync,
 )
 
 
@@ -278,3 +278,20 @@ def test_active_caption_bar_masks_mouth_roi():
     result = _occlusion_visibility(scene, 0, 0.5, (128, 128), roi)
     assert result["visibility"] < 1.0
     assert "active_caption" in result["occluders"]
+
+
+def test_pixel_visibility_ratio_detects_partial_actor_palette_coverage():
+    full = Image.new("RGB", (20, 20), "#F1C29B")
+    partial = Image.new("RGB", (20, 20), "#F1C29B")
+    draw = ImageDraw.Draw(partial)
+    draw.rectangle((0, 0, 9, 19), fill="#86A8C8")
+    full_ratio = _pixel_visibility_ratio(full)
+    partial_ratio = _pixel_visibility_ratio(partial)
+    assert full_ratio == 1.0
+    assert 0.45 <= partial_ratio <= 0.55
+    assert partial_ratio < full_ratio
+
+
+def test_pixel_visibility_ratio_recognizes_renderer_mouth_palette():
+    mouth = Image.new("RGB", (10, 10), "#7E2036")
+    assert _pixel_visibility_ratio(mouth) == 1.0
