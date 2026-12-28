@@ -285,11 +285,21 @@ A milestone is complete only when:
 - Validation: exact-head Python CI #932 and 1-minute E2E #667 passed, including full story render and media QA; squash-merged to `main` as PR #105 (merge commit `5fd2b6f2b0671912164c15805abc98f856aea577`).
 - Storage policy: Python tests remain enabled; E2E rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
 
-### NG-51 — Real Bengali voice-to-decoded-mouth validation (feature branch; validation pending)
+### NG-51 — Real Bengali voice-to-decoded-mouth validation (merged to main; PR #107)
 - Extend the Bengali voice-sample workflow to analyze the rendered MP4's decoded audio and decoded character-mouth pixels using the exact compiled scene JSON.
 - Keep speaker/timeline structural QA and media decode QA, then add decoded mouth/audio correlation and the existing visibility, speech-activity, turn-taking and viseme diagnostics to the same review artifact set.
 - Enforce a hard 60-second maximum on the generated voice sample before decoded lip-sync analysis; retain Python tests and do not generate 5-minute MP4 artifacts.
 - Upload the compiled scene, audio/video sample, structural QA and decoded lip-sync QA reports together for human review with sound.
-- Validation must cover workflow syntax, existing Python regression suite, and the voice-sample workflow on the exact PR head.
-- Limitations: CI TTS audio is generated speech, not a consented human-recording gold set; decoded mouth/audio correlation measures activity timing, not phoneme identity, pronunciation accuracy or perceptual synchronization. A passing report still requires human audio/video review.
-- No changes to authored dialogue, voice audio, phoneme timing or animation are made by the QA analyzer.
+- Validation: Python CI #941, 1-minute E2E #674 and Bangla voice sample #28 passed on exact PR head `55764d5e5208e72d14961e141d27889e8cff7c0a`; squash-merged as PR #107 (merge commit `eb4f88bd20137f612236c88e37fe58fde0b2dc92`).
+- Limitations: CI TTS audio is generated speech, not a consented human-recording gold set; decoded mouth/audio correlation measures activity timing, not phoneme identity, pronunciation accuracy or perceptual synchronization. Human audio/video review remains required.
+- No QA step modifies authored dialogue, voice audio, phoneme timing or animation.
+
+### NG-52 — Consented Bengali human-voice evaluation protocol (feature branch; validation pending)
+- Add a local-only runner for licensed/consented Bengali recordings using the existing gold-set provenance, consent, transcript, reviewer and checksum validator.
+- Bind the scene to the exact local audio path, verified transcript hash, character name and speaker ID.
+- Match reviewed word/phoneme intervals against the current renderer's per-character speaking intervals across scene offsets; the current scene format does not expose per-phoneme mouth-shape tracks.
+- When a rendered video is supplied, decode its audio and verify signal identity against the consented source recording with bounded offset tolerance; reject substituted/missing audio before decoded mouth/audio QA.
+- Optionally run the existing alignment benchmark and decoded mouth/audio QA after source-audio and coarse speaking-interval checks pass.
+- Keep raw human recordings, personal identifiers, consent documents and local reports out of Git and CI artifacts; CI uses synthetic fixtures only.
+- Keep automated E2E rendering at 1 minute maximum and create no 5-minute MP4 artifacts.
+- Limitations: this validates provenance and coarse dialogue timing, not acoustic phoneme correctness or per-phoneme mouth-shape synchronization. Decoded RMS/mouth-pixel analysis remains renderer-specific activity evidence; human audio/video review is required.
