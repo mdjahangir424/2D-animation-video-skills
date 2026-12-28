@@ -495,3 +495,34 @@ def test_analyzer_includes_phoneme_activity_when_timeline_exists(tmp_path):
         "PHONEME_ACTIVITY_MISMATCH_REVIEW",
         "INSUFFICIENT_PHONEME_SAMPLES",
     )
+
+def test_viseme_shape_feature_extraction():
+    from viseme_shape_qa import mouth_shape_features
+    image = Image.new("RGB", (40, 20), "#86A8C8")
+    ImageDraw.Draw(image).rectangle((10, 8, 29, 11), fill="#7E2036")
+    features = mouth_shape_features(image)
+    assert features["width_ratio"] == 0.5
+    assert features["height_ratio"] == 0.2
+
+
+def test_viseme_shape_diagnostics_match_expected_geometry():
+    from viseme_shape_qa import viseme_shape_diagnostics, _expected_profile
+    width, height = _expected_profile("AA")
+    result = viseme_shape_diagnostics([("AA", {"width_ratio": width, "height_ratio": height})] * 4)
+    assert result["status"] == "VISEME_SHAPE_PATTERN_OBSERVED"
+    assert result["match_rate"] == 1.0
+
+
+def test_viseme_shape_mismatch_and_missing_timeline():
+    from viseme_shape_qa import viseme_shape_diagnostics
+    mismatch = viseme_shape_diagnostics([("AA", {"width_ratio": 0.02, "height_ratio": 0.02})] * 4)
+    missing = viseme_shape_diagnostics([], has_phoneme_timeline=False)
+    assert mismatch["status"] == "VISEME_SHAPE_MISMATCH_REVIEW"
+    assert missing["status"] == "NO_PHONEME_TIMELINE"
+
+
+def test_viseme_shape_rejects_invalid_features():
+    import pytest
+    from viseme_shape_qa import viseme_shape_diagnostics
+    with pytest.raises(ValueError, match="finite and positive"):
+        viseme_shape_diagnostics([("O", {"width_ratio": float("nan"), "height_ratio": 0.2})])
