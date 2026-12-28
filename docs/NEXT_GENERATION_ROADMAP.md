@@ -298,6 +298,7 @@ A milestone is complete only when:
 - Add a local-only runner for licensed/consented Bengali recordings using the existing gold-set provenance, consent, transcript, reviewer and checksum validator.
 - Bind the scene to the exact local audio path, verified transcript hash, character name and speaker ID.
 - Match reviewed word/phoneme intervals against the current renderer's per-character speaking intervals across scene offsets; the current scene format does not expose per-phoneme mouth-shape tracks.
+- When a rendered video is supplied, decode its audio and verify signal identity against the consented source recording with bounded offset tolerance; reject substituted/missing audio before decoded mouth/audio QA.
 - Optionally run the existing alignment benchmark and decoded mouth/audio QA after source-audio and coarse speaking-interval checks pass.
 - Keep raw human recordings, personal identifiers, consent documents and local reports out of Git and CI artifacts; CI uses synthetic fixtures only.
 - Keep automated E2E rendering at 1 minute maximum and create no 5-minute MP4 artifacts.
