@@ -148,10 +148,18 @@ A milestone is complete only when:
 5. The branch diff is reviewed for compatibility and scope.
 6. A draft PR may be opened for review, but no merge to `main` occurs without explicit user approval.
 
-### NG-34 — Subtitle timing and lip-sync QA (implementation in progress)
+### NG-34 — Subtitle timing and lip-sync QA (merged to main)
 - Add deterministic caption interval validation, same-speaker overlap detection, cross-speaker overlap review warnings, and configurable reading-speed heuristics.
 - Compare caption boundaries with the attributed character's speaking intervals and report timing drift.
 - Validate optional phoneme ownership, interval overlap, speaking bounds and gaps; summarize caption/phoneme coverage and intended viseme samples.
 - Keep the audit non-mutating and explicit about audio-energy-only and estimated phoneme timing limitations.
-- Remaining: run unit/regression and existing 1-minute/5-minute E2E CI, review the branch diff, and perform a representative voiced render with human audio/video inspection.
+- Validation: 686 tests passed, 2 skipped; 1-minute and 5-minute E2E render workflows passed on the exact PR head.
+- Remaining: perform a representative voiced render with human audio/video inspection. Metadata checks do not certify acoustic or decoded-mouth synchronization.
 
+
+### NG-35 — Decoded mouth-motion vs audio QA (feature branch; validation pending)
+- Analyze actual decoded MP4 frames and audio samples rather than relying only on intended phoneme/viseme metadata.
+- Estimate procedural character mouth regions from scene geometry and measure mouth-palette pixel activity over time.
+- Compare per-window decoded audio RMS with mouth activity using bounded cross-correlation; report lag, sample count, signal range and review warnings.
+- Keep the analysis read-only and explicit about its renderer-specific ROI/palette assumptions.
+- Remaining: validate synthetic voiced-like fixtures and 1/5-minute E2E integration; inspect a representative real voiced render; improve ROI handling for camera moves, profile views and occlusion. Correlation is not phoneme recognition or perceptual sign-off.

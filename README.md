@@ -57,9 +57,9 @@ The app first shows a still of every scene. Change background, time, weather, ca
 Compare a candidate render with a previously approved reference video:
 
 ```bash
-python visual_regression_compare.py approved_reference.mp4 candidate.mp4 \\
-  --sample-interval 1 \\
-  --contact-sheet artifacts/regression-comparison.png \\
+python visual_regression_compare.py approved_reference.mp4 candidate.mp4 \
+  --sample-interval 1 \
+  --contact-sheet artifacts/regression-comparison.png \
   --report artifacts/regression-report.json
 ```
 
@@ -99,9 +99,9 @@ Uses edge-tts, an unofficial client for Microsoft online voices: internet is req
 Run optional OCR checks on timestamp-sampled frames (requires FFmpeg and a separately installed Tesseract build with the requested language data):
 
 ```bash
-python caption_ocr_safe_area.py output.mp4 --languages eng+ben \\
-  --sample-interval 1 --safe-margin 0.05 \\
-  --contact-sheet artifacts/caption-ocr-overlay.png \\
+python caption_ocr_safe_area.py output.mp4 --languages eng+ben \
+  --sample-interval 1 --safe-margin 0.05 \
+  --contact-sheet artifacts/caption-ocr-overlay.png \
   --report artifacts/caption-ocr-report.json
 ```
 
@@ -118,3 +118,15 @@ python subtitle_sync_qa.py scene.json --boundary-tolerance 0.08 \
 ```
 
 The report distinguishes metadata checks from acoustic and rendered-video verification. Estimated phoneme timing and intended viseme samples do not prove audible lip-sync; review the rendered video with sound. See [NG-34](docs/NG34_SUBTITLE_TIMING_LIPSYNC_QA.md).
+
+## Decoded mouth-motion vs audio QA
+
+Analyze the actual decoded MP4 mouth-region pixels against decoded audio energy using the exact story JSON used for rendering:
+
+```bash
+python rendered_lipsync_qa.py output.mp4 story.json \
+  --sample-fps 12 --max-lag-seconds 0.25 \
+  --report artifacts/rendered-lipsync-qa.json
+```
+
+The report measures mouth-pixel activity in renderer-derived character ROIs, compares it with per-frame audio RMS, and reports bounded cross-correlation and lag. This is a rendered-output signal check, not phoneme recognition or forced alignment. Camera movement, occlusion, profile views and custom artwork can reduce ROI accuracy; human review with sound remains required. See [NG-35](docs/NG35_DECODED_MOUTH_AUDIO_QA.md).
