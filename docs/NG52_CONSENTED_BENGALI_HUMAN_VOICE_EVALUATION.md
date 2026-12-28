@@ -26,7 +26,7 @@ The runner also checks that the scene audio path resolves to the same consented 
 3. Verify scene audio identity and that reviewed phoneme intervals fall within the matching speaker's scene-relative speaking intervals.
 4. Optionally compare an alignment hypothesis with `alignment_benchmark.py`.
 5. Optionally run `rendered_lipsync_qa.py` against the rendered sample and exact scene JSON after provenance and coarse timing checks pass.
-   Before that QA, decode the MP4 audio and compare it with the consented source recording using bounded-offset Pearson correlation; reject missing, silent, too-short, duration-mismatched, or substituted audio (minimum correlation 0.90).
+   Before that QA, decode the MP4 audio and compare it with the consented source recording using bounded-offset Pearson correlation; reject missing, silent, too-short, truncated, duration-mismatched, or substituted audio (minimum correlation 0.90). Duration difference is limited to 80 ms for short clips or 0.5% of source duration for longer recordings, accommodating small AAC/container padding without accepting material truncation.
 6. Produce a JSON report separating provenance, scene binding, optional alignment, decoded signal diagnostics, errors, and limitations.
 
 ## Critical interpretation rule
