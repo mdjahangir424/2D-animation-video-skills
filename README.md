@@ -130,3 +130,22 @@ python rendered_lipsync_qa.py output.mp4 story.json \
 ```
 
 The report measures mouth-pixel activity in renderer-derived character ROIs, estimates partial visibility from decoded skin/mouth-palette pixel coverage relative to the strongest sample, combines it with conservative geometric occlusion, compares activity with per-frame audio RMS, and reports bounded cross-correlation and lag. This is a rendered-output signal check, not phoneme recognition or forced alignment. Camera movement, occlusion, profile views and custom artwork can reduce ROI accuracy; human review with sound remains required. The NG-36 analyzer projects each sampled ROI through scene pan, shot framing and animated camera pan/zoom. NG-37 also tracks renderer head bob, timed nods, jumps, profile lean and turn compression. NG-38 estimates foreground-object overlap, excludes heavily occluded samples and reports ROI visibility. NG-39 adds conservative bounds for text, speech bubbles and active subtitle bars; transparent glyph regions and exact bubble silhouettes are not pixel-segmented. This is not phoneme recognition or perceptual certification. See [NG-35](docs/NG35_DECODED_MOUTH_AUDIO_QA.md), [NG-36](docs/NG36_CAMERA_AWARE_LIPSYNC_QA.md) and [NG-37](docs/NG37_HEAD_MOTION_LIPSYNC_QA.md).
+
+
+## Speech-activity-aware decoded lip-sync diagnostics (NG-41)
+
+The decoded lip-sync report now separates higher-energy (voiced-proxy) windows from quieter windows inside each character's authored speaking intervals. It reports mouth-active rates during both classes, missed mouth activity during higher-energy windows, and unnecessary mouth activity during quieter windows:
+
+```json
+{
+  "speech_activity": {
+    "status": "ACTIVITY_CONTRAST_OBSERVED",
+    "voiced_sample_count": 24,
+    "quiet_sample_count": 12,
+    "mouth_active_rate_during_voiced_audio": 0.83,
+    "mouth_active_rate_during_quiet_audio": 0.08
+  }
+}
+```
+
+The split uses adaptive RMS thresholds and renderer mouth-palette activity; it is a diagnostic heuristic, not trained voice activity detection, phoneme recognition, or perceptual lip-sync certification. Background music, ambience, low-volume dialogue and compression can affect classification. See [NG-41](docs/NG41_SPEECH_ACTIVITY_LIPSYNC_DIAGNOSTICS.md).
