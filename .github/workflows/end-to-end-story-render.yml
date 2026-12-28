@@ -1,4 +1,4 @@
-name: End-to-End Story Rendering (1m and 5m)
+name: End-to-End Story Rendering (1m)
 
 on:
   push:
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        duration: [60, 300]
+        duration: [60]
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python

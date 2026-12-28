@@ -5,7 +5,7 @@ import wave
 from PIL import Image, ImageDraw
 
 from rendered_lipsync_qa import (
-    _best_alignment, _mouth_pixel_ratio, _mouth_roi, _occlusion_visibility, analyze_rendered_lipsync,
+    _best_alignment, _mouth_pixel_ratio, _pixel_visibility_ratio, _mouth_roi, _occlusion_visibility, analyze_rendered_lipsync,
 )
 
 
@@ -22,6 +22,7 @@ def _fixture_video(tmp_path):
         amplitudes.append(amplitude)
         image = Image.new("RGB", (width, height), "#86A8C8")
         draw = ImageDraw.Draw(image)
+        draw.ellipse((50, 37, 78, 53), fill="#F1C29B")
         mouth_height = 6 if active else 1
         draw.ellipse((56, 45 - mouth_height, 72, 45 + mouth_height),
                      fill="#7E2036")
@@ -74,6 +75,11 @@ def test_decoded_mouth_pixels_are_compared_to_decoded_audio(tmp_path):
     assert character["best_alignment"] is not None
     assert character["best_alignment"]["correlation"] > 0.75
     assert character["mouth_activity_range"] > 0
+    assert character["occlusion"]["pixel_visibility_method"] == (
+        "renderer_skin_and_mouth_palette_coverage_normalized_to_scene_peak"
+    )
+    assert character["occlusion"]["minimum_geometric_visibility"] == 1.0
+    assert character["occlusion"]["minimum_visibility"] > 0.9
 
 
 def test_mouth_pixel_mask_ignores_plain_background():
@@ -192,7 +198,7 @@ def test_analyzer_reports_occlusion_visibility_summary(tmp_path):
     report = analyze_rendered_lipsync(video, _story(), min_samples=12)
     occlusion = report["characters"][0]["occlusion"]
     assert occlusion["sample_count"] >= 12
-    assert occlusion["minimum_visibility"] == 1.0
+    assert occlusion["minimum_visibility"] >= 0.95
     assert occlusion["excluded_samples"] == 0
 
 
@@ -278,3 +284,20 @@ def test_active_caption_bar_masks_mouth_roi():
     result = _occlusion_visibility(scene, 0, 0.5, (128, 128), roi)
     assert result["visibility"] < 1.0
     assert "active_caption" in result["occluders"]
+
+
+def test_pixel_visibility_ratio_detects_partial_actor_palette_coverage():
+    full = Image.new("RGB", (20, 20), "#F1C29B")
+    partial = Image.new("RGB", (20, 20), "#F1C29B")
+    draw = ImageDraw.Draw(partial)
+    draw.rectangle((0, 0, 9, 19), fill="#86A8C8")
+    full_ratio = _pixel_visibility_ratio(full)
+    partial_ratio = _pixel_visibility_ratio(partial)
+    assert full_ratio == 1.0
+    assert 0.45 <= partial_ratio <= 0.55
+    assert partial_ratio < full_ratio
+
+
+def test_pixel_visibility_ratio_recognizes_renderer_mouth_palette():
+    mouth = Image.new("RGB", (10, 10), "#7E2036")
+    assert _pixel_visibility_ratio(mouth) == 1.0

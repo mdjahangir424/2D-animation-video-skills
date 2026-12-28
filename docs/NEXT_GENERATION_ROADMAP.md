@@ -186,9 +186,16 @@ A milestone is complete only when:
 - Exact-head Python and 1-minute/5-minute E2E CI passed; PR #90 was squash-merged to main.
 - Limitation: conservative geometric coverage, not pixel-level silhouette segmentation; text/bubble overlays were not yet masked.
 
-### NG-39 — Text-overlay-aware decoded lip-sync QA (in progress)
-- Estimate overlap from renderer text objects and speech bubbles using their actual font metrics, wrapping, active timing and conservative rendered bounds.
-- Include the active subtitle/caption bar, matching its placement and sizing rules; captions remain screen-space overlays after camera compositing.
-- Respect shot/camera transforms for scene title objects and preserve object draw-order semantics: text and bubbles render above actors regardless of list position.
-- Add regression tests for title-before-speaker ordering, active/inactive bubbles, active captions and report metadata.
-- Limitation: overlay bounds are conservative rectangles; transparent glyph regions and exact rounded-bubble silhouettes are not pixel-segmented.
+### NG-39 — Text-overlay-aware decoded lip-sync QA (merged to main)
+- Estimate text bounds using renderer font metrics, wrapping, active timing and conservative rendered bounds.
+- Include active speech bubbles and subtitle/caption bars; apply shot/camera transforms to scene titles and preserve screen-space caption placement.
+- Treat text and bubbles as overlays above actors regardless of scene object-list order.
+- Exact-head Python and 1-minute/5-minute E2E CI passed; PR #91 was squash-merged to main.
+- Limitation: conservative rectangles do not segment transparent glyph pixels or exact rounded-bubble silhouettes.
+
+### NG-40 — Pixel-level mouth visibility QA (in progress)
+- Segment decoded mouth-ROI pixels using the renderer's configured skin tone and burgundy/pink mouth palette.
+- Estimate partial character visibility per sample relative to the strongest observed speaker/scene sample, then combine it with NG-39 geometric occlusion bounds.
+- Report effective pixel visibility separately from geometric visibility and retain conservative exclusion of heavily obscured samples.
+- Add regression coverage for partial pixel coverage, palette recognition and end-to-end report metadata.
+- Limitation: color segmentation is not semantic/per-object alpha segmentation; similarly colored foreground artwork and custom palettes can affect accuracy.
