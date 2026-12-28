@@ -17,6 +17,7 @@ Establish a local-first evaluation path for Bengali human recordings with docume
 The current dialogue compiler emits a top-level audio track and per-character `speaking` intervals. It does not emit a per-phoneme mouth-shape timeline in the compiled scene JSON. The NG-52 runner therefore checks that the reviewed reference phoneme intervals are covered by the matching character's authored speaking intervals, using scene offsets across scenes. This is **coarse speaker/dialogue timing coverage**, not phoneme-level mouth-shape synchronization.
 
 The runner also checks that the scene audio path resolves to the same consented local recording, verifies audio metadata/checksum, and binds the scene to the verified transcript hash and speaker identity.
+ When `--video` is supplied, it additionally decodes the MP4 audio and checks signal identity against the consented recording (allowing a bounded codec/render offset and gain changes). This catches a TTS or unrelated audio track substituted into the rendered video; it is a signal-identity check, not a speech-content or lip-sync certification.
 
 ## Evaluation stages
 
@@ -25,6 +26,7 @@ The runner also checks that the scene audio path resolves to the same consented 
 3. Verify scene audio identity and that reviewed phoneme intervals fall within the matching speaker's scene-relative speaking intervals.
 4. Optionally compare an alignment hypothesis with `alignment_benchmark.py`.
 5. Optionally run `rendered_lipsync_qa.py` against the rendered sample and exact scene JSON after provenance and coarse timing checks pass.
+   Before that QA, decode the MP4 audio and compare it with the consented source recording using bounded-offset Pearson correlation; reject missing, silent, too-short, duration-mismatched, or substituted audio (minimum correlation 0.90).
 6. Produce a JSON report separating provenance, scene binding, optional alignment, decoded signal diagnostics, errors, and limitations.
 
 ## Critical interpretation rule
