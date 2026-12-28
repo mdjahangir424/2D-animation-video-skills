@@ -15,6 +15,276 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 
 ## Milestones
 
+### NG-1 — Story and acting planner (completed; visual review still required)
+- Add deterministic Bengali/English beat cue inference.
+- Keep explicit author directions higher priority than inferred cues.
+- Add unit/regression tests and connect the planner to dialogue compilation.
+- Later: semantic scene segmentation, character intent, action blocking, and storyboard review.
+
+### NG-2 — Character performance system (in progress)
+- Added deterministic per-preset blink, walk/run cadence, and idle-breathing profiles with validated per-character JSON overrides.
+- Added reusable greeting, celebration, reassurance, thinking, and surprise action primitives for the existing action timeline.
+- Added walk/run start-stop, side turns, wave/point/clap, happy/sad reactions, and hold/release primitives; walk state now changes through the timeline.
+- Added motion timeline validation, recurring-character wardrobe/preset continuity warnings, and conservative silhouette-overlap hints (`motion_audit.py`).
+- Added articulated front/profile limb-segment geometry and sampled cross-character limb collision hints; these are geometric estimates, not pixel-perfect collision truth.
+- Added a deterministic contact-sheet generator covering all six character presets and idle/wave/point/clap/walk actions; the 1-minute and 5-minute E2E workflows attach the sheet to their artifacts.
+- Remaining acceptance gate: inspect the generated contact sheet and actual MP4 renders, record visual findings, and correct any character continuity or motion defects before marking NG-2 complete.
+
+### NG-3 — Storyboard and cinematography planner (in progress)
+- Added a deterministic local shot-selection module; narration stays wide, dialogue uses medium, emotional turns use close-up, and explicit author directions override inference.
+- Added conversational gaze targets: speakers look toward the nearest conversational partner, and listeners look back using bounded eye-look offsets.
+- Added unit and story-compiler regression tests for shot precedence, gaze direction, and partner selection.
+- Added deterministic reaction, character-insert, and closing beat classification; reaction shots frame the conversational partner and closing cues return to a wide establishing view.
+- Added configurable cubic camera-pan easing and normalized safe-frame geometry checks with landscape/portrait tests.
+- Remaining: improve multi-character blocking and verify safe-frame composition with actual landscape and portrait rendered samples; object-specific insert shots remain future work.
+
+### NG-4 — Bengali speech and lip-sync (in progress)
+- Added stable `speaker_id` metadata to speaking character objects and dialogue captions; captions carry the acting expression as emotion, while narration is explicitly labeled.
+- Added speaker-aware lip-sync QA for caption-to-character ownership, speaking-interval coverage, optional phoneme-to-viseme sampling, and wrong-speaker phoneme detection.
+- Updated the Bengali voice-sample workflow to compile a real voiced story, save scene JSON, run speaker-aware QA, render the MP4, and upload the report with the media artifact.
+- Added compiler regression coverage for two-character speaker/emotion attribution and narration metadata.
+- Existing foundation: Whisper Bengali word timestamps, eSpeak NG phonemization, duration-weighted phone intervals, IPA-to-viseme mapping, and character mouth geometry.
+- Added a machine-readable review report for malformed intervals, overlap, word coverage, audio-duration overruns, and speaker attribution.
+- Added CSV export of word/phoneme intervals with mapped visemes and speaker IDs for manual review.
+- Timing remains estimated inside Whisper word boundaries; this is not acoustic forced alignment. Speaker-specific audio attribution must be supplied/verified by the caller.
+- Current limitation: the CI voice sample uses audio-energy mouth motion; its QA validates speaker timing/ownership but does not prove acoustic phoneme alignment or visually certify mouth-to-audio synchronization.
+- Added `alignment_benchmark.py` to score normalized word and phoneme intervals against manually reviewed reference timelines, including coverage, label mismatch, boundary MAE/median/p95, and configurable tolerance gates. This is an evaluation harness, not an aligner.
+- Added an optional adapter for an externally installed Bengali MFA `align.py` backend. It invokes the aligner, parses Praat long-format word/phone tiers, and exports normalized JSON for the benchmark evaluator.
+- Added mocked-backend tests for TextGrid parsing, phone-to-word ownership, malformed timing, output serialization, and missing audio.
+- Backend selection: the Bengali MFA model package is an optional, separately installed candidate (CC BY-SA 4.0, gated access, Linux/macOS/WSL2 path); no model weights or third-party code are downloaded or bundled by this project. Review license terms before use.
+- Added alignment_goldset.py to validate documented license/permission, explicit recording consent and permitted use, manually verified Bengali transcript, independent annotation review, local audio SHA-256, bounded word/phoneme intervals, and speaker-to-word ownership. Audio is read locally only for checksum verification; it is never uploaded.
+- Added a gold-set manifest contract and regression tests for consent, approval, path traversal, checksum mismatch, invalid word ownership, speaker mismatch, and CLI reporting.
+- Remaining: assemble a genuinely licensed/consented recording set, obtain independent Bengali phonetics review of word/phone boundaries, then run the optional MFA adapter and benchmark. No real acoustic alignment accuracy is claimed yet.
+- Remaining: run the adapter against the real model on reviewed Bengali recordings; build a licensed manually reviewed gold set; measure real alignment accuracy; connect accepted phone timings to per-speaker mouth animation; validate multi-speaker voice consistency and inspect rendered mouth poses.
+
+### NG-25 — Advanced group acting and multi-character coordination (merged to main)
+- Added conservative Bengali/English inference for explicit group cheering, surprise, attention, and applause cues.
+- Added explicit group direction modifiers and validated group-event metadata with a focal character, shared timing, deterministic stagger, and per-character renderer-compatible actions.
+- Integrated group actions into story compilation without changing existing character or interaction planning.
+- Added planner and compiler regression tests plus usage/limitation documentation.
+- Remaining: inspect actual multi-character rendered samples for visual staging, overlapping limbs, and timing quality; this planner does not perform crowd simulation or collision avoidance.
+
+### NG-26 — Intelligent crowd behavior and background character acting (merged to main)
+- Added opt-in staging for silent cast members so ordinary scenes retain their existing composition.
+- Added conservative Bengali/English phrase inference for background attention, surprise, applause, cheering, and concern.
+- Added deterministic staggered pose, expression, and focal-gaze cues plus scene-level background-reaction metadata.
+- Kept background characters separate from dialogue speaker ownership and lip-sync.
+- Remaining: inspect actual background-reaction renders for composition and occlusion; this is not autonomous crowd simulation or collision avoidance.
+
+### NG-27 — Advanced crowd intelligence and natural background motion (merged to main)
+- Add stable per-character procedural micro-acting profiles selected from character IDs and an explicit seed.
+- Vary nods, blinks, and brief gaze shifts while keeping supporting actors oriented toward the focal speaker.
+- Use renderer-supported action cues, deterministic timing, and scene-level behavior metadata.
+- Preserve stage positions, dialogue ownership, lip-sync, and ordinary-scene behavior.
+- Remaining: verify variation and visual subtlety in rendered samples; this is not learned crowd intelligence, path planning, physics, or occlusion avoidance.
+
+### NG-28 — Advanced character emotion and reaction intelligence (merged to main)
+- Add conservative Bengali/English dialogue emotion cues for conversational listener reactions.
+- Give the listener a timed, restrained response (empathy, caution, surprise, or shared joy) using existing renderer-supported expression, pose, and gaze controls.
+- Preserve explicit author-directed emotion priority, dialogue ownership, voice, lip-sync, and ordinary scenes without clear emotion cues.
+- Expose scene-level reaction metadata and add planner/compiler regression tests.
+- Remaining: render and visually review representative emotional exchanges; this is rule-based text inference, not learned social or multimodal emotion understanding.
+
+### NG-29 — Synchronized emotional acting, facial expression and body language (merged to main)
+- Add deterministic emotion profiles that coordinate expression channels, body lean, arm pose, and restrained head/blink accents.
+- Apply synchronized acting to the speaking character while retaining NG-28 listener reactions and explicit script-direction priority.
+- Return facial and body controls to a neutral/resting state at the end of each emotional beat.
+- Expose scene-level emotional-performance metadata and add planner/compiler/render regression tests.
+- Remaining: inspect representative rendered samples; this remains procedural cue mapping, not learned emotion recognition or motion capture.
+
+### NG-30 — Cross-scene character and environment continuity audit (merged to main)
+- Audit recurring character identity, preset, stage position, scale, and facing across every scene in which the character appears.
+- Report continuity drift with scene and character references; do not silently rewrite authored scene data.
+- Record explicit environment, time-of-day, and weather transitions between adjacent scenes so intentional changes remain distinguishable from character continuity defects.
+- Expose a machine-readable story-level continuity report and add unit/compiler regression tests.
+- Remaining: review representative multi-scene renders visually; this is a deterministic metadata audit, not pixel-level identity recognition or automatic environment matching.
+
+### NG-31 — Advanced frame-level visual quality assurance (merged to main)
+- Sample rendered MP4 frames at a configurable interval and measure luminance/contrast statistics.
+- Flag near-black samples and repeated identical frames as review warnings, preserving intentional fades and static shots.
+- Generate timestamped visual contact sheets and attach structured QA reports to 1-minute and 5-minute render artifacts.
+- Add tests for moving footage, black frames, frozen frames, missing files, invalid settings, and contact-sheet output.
+- Remaining: inspect the generated contact sheets and actual MP4 output; this does not perform semantic artwork review, caption OCR/safe-area verification, or perceptual motion analysis.
+
+### NG-32 — Automated visual regression testing (feature branch; validation pending)
+- Compare a new rendered MP4 against a previously approved reference MP4 at configurable, timestamp-aligned sample points.
+- Measure per-frame mean absolute grayscale pixel error and changed-pixel ratio; flag frames only when both configured thresholds are exceeded.
+- Fail safely for missing inputs, failed extraction, or mismatched sampled frame counts/dimensions.
+- Generate side-by-side reference/candidate contact sheets and machine-readable JSON reports.
+- Add synthetic-video tests for identical output, deliberate visual changes, mismatched duration, missing files, invalid settings, and report generation.
+- Remaining: curate and review approved reference videos for representative stories/settings; synthetic CI tests validate the comparison engine but are not a production visual baseline.
+
+### NG-5 — Environment and asset continuity
+- Build reusable environment layouts and layered parallax assets.
+- Add asset manifests, deterministic seeds, lighting/weather continuity, and safe placement checks.
+- Expand rural Bangladesh locations and props without changing existing presets.
+
+### NG-6 — Audio post-production
+- Add dialogue/music/SFX bus controls, loudness targets, ducking diagnostics, clipping checks, and scene ambience transitions.
+- Test sync and loudness over short and long renders.
+
+### NG-7 — Render reliability and quality assurance
+- Add frame sampling, black/frozen-frame checks, caption-safe-area checks, visual regression artifacts, memory/performance benchmarks, and resumable rendering.
+- Keep the 1-minute E2E render as the default CI artifact; do not generate 5-minute MP4s unless the user explicitly requests them.
+- Separate structural QA from human visual review.
+
+### NG-8 — Windows Studio productization
+- Validate clean installation, launch, rendering, updates, logs, and recovery on a real Windows machine.
+- Improve project save/open, scene timeline, preview, asset management, and accessible error messages.
+- Do not change installer release/version policy without a dedicated tested change.
+
+### NG-9 — Android hybrid application
+- First define a shared project format and capability matrix.
+- Use native/local rendering only where device performance allows; use cloud rendering as an optional path.
+- Define offline queueing, upload/download recovery, privacy, storage, and cost controls before implementation.
+- Android app work is a separate product milestone, not a claim that the current Python skill is already Android-compatible.
+
+## Acceptance gates
+
+A milestone is complete only when:
+1. Existing tests pass.
+2. New tests cover normal, edge, and invalid input.
+3. A representative render is generated and media QA passes.
+4. Visual output is reviewed; CI success is not substituted for this.
+5. The branch diff is reviewed for compatibility and scope.
+6. A draft PR may be opened for review, but no merge to `main` occurs without explicit user approval.
+
+### NG-34 — Subtitle timing and lip-sync QA (merged to main)
+- Add deterministic caption interval validation, same-speaker overlap detection, cross-speaker overlap review warnings, and configurable reading-speed heuristics.
+- Compare caption boundaries with the attributed character's speaking intervals and report timing drift.
+- Validate optional phoneme ownership, interval overlap, speaking bounds and gaps; summarize caption/phoneme coverage and intended viseme samples.
+- Keep the audit non-mutating and explicit about audio-energy-only and estimated phoneme timing limitations.
+- Validation: 686 tests passed, 2 skipped; 1-minute and 5-minute E2E render workflows passed on the exact PR head.
+- Remaining: perform a representative voiced render with human audio/video inspection. Metadata checks do not certify acoustic or decoded-mouth synchronization.
+
+
+### NG-35 — Decoded mouth-motion vs audio QA (merged to main)
+- Analyze actual decoded MP4 frames and audio samples rather than relying only on intended phoneme/viseme metadata.
+- Estimate procedural character mouth regions from scene geometry and measure mouth-palette pixel activity over time.
+- Compare per-window decoded audio RMS with mouth activity using bounded cross-correlation; report lag, sample count, signal range and review warnings.
+- Keep the analysis read-only and explicit about its renderer-specific ROI/palette assumptions.
+- Validation: synthetic FFmpeg decoded-video/audio regression tests and exact-head Python plus 1/5-minute E2E CI passed.
+- Remaining: inspect a representative real voiced render; improve ROI handling for occlusion and profile head motion. Correlation is not phoneme recognition or perceptual sign-off.
+
+### NG-36 — Camera-aware decoded lip-sync QA (merged to main)
+- Recalculate character mouth ROIs per decoded frame rather than using one static scene-coordinate crop.
+- Project actor motion through horizontal scene pan, active medium/close-up/two-shot framing, and animated camera pan/zoom using the renderer's transform helpers.
+- Account for profile-view mouth placement on the character's facing side.
+- Add synthetic regression tests for camera pan/zoom and profile-facing projection.
+- Remaining: validate against representative real voiced MP4s; improve profile head lean/nod and partial-occlusion handling. This remains renderer-specific signal QA, not phoneme recognition or human perceptual sign-off.
+
+### NG-37 — Head-motion-aware decoded lip-sync QA (merged to main)
+- Project each sampled mouth ROI through the renderer's exact head bob, timed head nod, jump offset, profile body lean, and turn-compression state.
+- Mirror renderer-inferred travel-facing/profile state for characters whose position is animated across the scene.
+- Add regression tests for timed head nod, profile lean/facing mirror, and preserve existing camera/shot projection coverage.
+- Exact-head Python and 1-minute/5-minute E2E CI passed; PR #89 was squash-merged to main.
+- Remaining: inspect representative voiced MP4s with sound. Foreground overlap and arbitrary pose geometry remain approximate; this signal check does not recognize phonemes or certify perceptual lip-sync.
+
+### NG-38 — Occlusion-aware decoded lip-sync QA (merged to main)
+- Estimate mouth-ROI visibility after later-drawn foreground objects are composited, respecting renderer object order and camera/shot transforms.
+- Account for conservative bounds of people, animals, props, primitive shapes and image objects; exclude heavily occluded samples and normalize partial-visibility activity.
+- Report minimum/mean visibility, excluded samples and detected occluders.
+- Exact-head Python and 1-minute/5-minute E2E CI passed; PR #90 was squash-merged to main.
+- Limitation: conservative geometric coverage, not pixel-level silhouette segmentation; text/bubble overlays were not yet masked.
+
+### NG-39 — Text-overlay-aware decoded lip-sync QA (merged to main)
+- Estimate text bounds using renderer font metrics, wrapping, active timing and conservative rendered bounds.
+- Include active speech bubbles and subtitle/caption bars; apply shot/camera transforms to scene titles and preserve screen-space caption placement.
+- Treat text and bubbles as overlays above actors regardless of scene object-list order.
+- Exact-head Python and 1-minute/5-minute E2E CI passed; PR #91 was squash-merged to main.
+- Limitation: conservative rectangles do not segment transparent glyph pixels or exact rounded-bubble silhouettes.
+
+### NG-40 — Pixel-level mouth visibility QA (merged to main)
+- Segment decoded mouth-ROI pixels using the renderer's configured skin tone and burgundy/pink mouth palette.
+- Estimate partial character visibility per sample relative to the strongest observed speaker/scene sample, then combine it with NG-39 geometric occlusion bounds.
+- Report effective pixel visibility separately from geometric visibility and retain conservative exclusion of heavily obscured samples.
+- Add regression coverage for partial pixel coverage, palette recognition and end-to-end report metadata.
+- Limitation: color segmentation is not semantic/per-object alpha segmentation; similarly colored foreground artwork and custom palettes can affect accuracy.
+
+
+### NG-41 — Speech-activity-aware decoded lip-sync diagnostics (merged to main)
+- Split decoded audio samples within each authored speaking interval into higher-energy (voiced-proxy) and quieter windows using an adaptive RMS threshold.
+- Compare visibility-normalized decoded mouth-pixel activity across both classes; report mouth-active rate during voiced audio, mouth activity during quiet audio, missed-activity rate and unnecessary-activity rate.
+- Keep this as a per-character diagnostic alongside NG-35–NG-40 cross-correlation and visibility evidence; do not silently rewrite animation or audio.
+- Add regression coverage for correct activity contrast, mouth motion during quiet windows, insufficient classes, invalid inputs and analyzer report integration.
+- Limitations: RMS is not a trained voice-activity detector; music, ambience, low-volume speech and compression can affect classification. This does not identify phonemes or certify perceptual lip-sync.
+- Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+
+
+### NG-42 — Temporal mouth-motion stability QA (feature branch; validation pending)
+- Analyze visibility-normalized decoded mouth-pixel activity over actual sample timestamps.
+- Detect prolonged open/closed mouth states and unusually rapid state transitions that may indicate frozen or flickering mouth animation.
+- Report per-character state counts, transition rate, longest open/closed runs and a review status alongside NG-35–NG-41 evidence.
+- Keep the diagnostic read-only; do not alter story data, audio or animation.
+- Add regression tests for normal cycles, stuck-open, stuck-closed, rapid flicker, timestamp-aware run lengths, invalid inputs and decoded-report integration.
+- Limitations: threshold-based temporal heuristics can flag intentional held poses or stylized animation; they do not identify phonemes or certify perceptual lip-sync.
+- Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+
+### NG-43 — Character turn-taking lip-sync QA (feature branch; validation pending)
+- Compare each character's visibility-normalized decoded mouth-pixel activity inside and outside authored speaking intervals.
+- Report visible speaking/off-turn sample counts and mouth-active rates; flag excessive off-turn activity for human review.
+- Preserve the existing NG-35–NG-42 diagnostics and keep the analysis read-only.
+- Add regression coverage for clean turn-taking, off-turn mouth motion, missing/insufficient intervals, invalid samples and decoded-report integration.
+- Limitations: relies on authored speaker intervals and renderer-specific mouth pixels; intentional idle motion or incomplete metadata can trigger review. This is not speaker diarization, speech recognition or phoneme-level verification.
+- Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+
+### NG-44 — Phoneme-to-viseme decoded activity QA (feature branch; validation pending)
+- Compare visibility-normalized decoded mouth-pixel activity against authored phoneme timelines after mapping phonemes to renderer viseme classes.
+- Group open articulatory visemes separately from closed REST/MBP classes; report visible sample counts, mouth-active rates, adaptive threshold and explicit review/insufficient-data statuses.
+- Preserve all NG-35–NG-43 diagnostics and keep the analysis read-only.
+- Add tests for expected open/closed contrast, missing opening, excessive closed-class motion, missing/insufficient timelines, invalid inputs and decoded-report integration.
+- Limitations: checks activity contrast rather than exact mouth-shape geometry; phoneme-to-viseme mappings are broad articulatory approximations, and timing/palette/occlusion errors can affect results. It does not certify pronunciation or perceptual lip-sync.
+- Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+
+### NG-46 — Lip-sync threshold sensitivity QA (feature branch; validation pending)
+- Re-evaluate NG-43 character turn-taking classifications across a bounded sweep of relative decoded mouth-activity thresholds.
+- Report per-threshold speaking/off-turn activity rates and whether the classification remains stable or becomes threshold-sensitive.
+- Preserve the primary NG-43 classification and the separate NG-44 phoneme activity / NG-45 viseme shape diagnostics; expose sensitivity as supporting evidence and warn when classifications change.
+- Keep the analysis read-only and add regression coverage for robust separation, threshold-fragile cases, insufficient samples, invalid settings and decoded-report integration.
+- Limitations: heuristic threshold robustness only; results depend on authored speaking intervals, visibility normalization and renderer-specific mouth pixels. This is not semantic mouth recognition, speaker diarization, phoneme correctness or perceptual lip-sync certification.
+- Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+
+### NG-47 — Viseme transition smoothness QA (merged to main; PR #102)
+- Compare decoded mouth geometry across adjacent authored viseme changes.
+- Exclude low-visibility samples and pairs separated by large timestamp gaps.
+- Report transition counts, exclusions, missing shapes, width/height deltas and review status.
+- Read-only; does not alter phoneme timing, viseme mapping, audio or animation.
+- Validation: Python CI and 1-minute E2E render/media QA passed on the PR head; squash-merged to `main` as PR #102.
+- Limitation: renderer-specific bounding-box heuristic, not perceptual smoothness certification.
+- Storage policy: Python tests remain enabled; E2E rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+### NG-48 — Per-viseme class shape accuracy QA (merged to main; PR #103)
+- Extend the NG-45 aggregate decoded mouth-shape comparison with per-authored-viseme class sample counts, match rates and mean log-shape errors.
+- Flag individual classes with weak decoded geometry agreement so one strong class cannot hide a weak class in the aggregate score.
+- Preserve NG-45 aggregate results and NG-46/NG-47 diagnostics; keep all analysis read-only.
+- Add regression coverage for matching classes, class-specific mismatch, insufficient/missing timelines, invalid features and decoded-report integration.
+- Limitations: uses renderer-specific mouth-palette bounding boxes and authored viseme labels; class counts depend on visible decoded samples and timeline coverage. It is not semantic mouth recognition, phoneme correctness or perceptual lip-sync certification.
+- Validation: exact-head Python CI #912 and 1-minute E2E #649 passed, including full story render/media QA; squash-merged to `main` as PR #103.
+- Storage policy: Python tests remain enabled; E2E rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+### NG-49 — Viseme response timing QA (merged to main; PR #104)
+- Estimate decoded mouth-shape response delay after sampled authored viseme-class changes by comparing the decoded shape's error against the previous and new renderer viseme profiles.
+- Report candidate/evaluated transitions, low-visibility and timestamp-gap exclusions, missing shapes, per-transition response delay, and bounded-window review statuses.
+- Preserve NG-45 per-class shape accuracy and NG-47 transition-change diagnostics; keep the new analysis read-only.
+- Add regression tests for immediate response, delayed response, unobserved response, missing/insufficient data, invalid timestamps/features, and analyzer integration.
+- Limitations: the anchor is the first decoded sample carrying the new authored class, so timing resolution is limited by sample rate; geometry is renderer-specific and does not establish acoustic phoneme correctness or perceptual lip-sync.
+- Validation: exact-head Python CI and 1-minute E2E story render/media QA passed; squash-merged to `main` as PR #104.
+- Storage policy: Python tests remain enabled; E2E rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+### NG-50 — Viseme hold stability QA (merged to main; PR #105)
+- Measure decoded mouth-shape agreement and within-run error drift during contiguous authored viseme holds.
+- Report candidate/evaluated hold runs, sample counts, duration, mean/max log-shape error, drift, match rate, and exclusions for short runs, low visibility and missing shapes.
+- Split runs at authored viseme changes and large timestamp gaps; keep the diagnostic read-only.
+- Add regression coverage for stable holds, shape drift, exclusions, invalid inputs and analyzer integration.
+- Limitations: renderer-specific mouth-palette bounding-box heuristic; stable geometry does not establish semantic mouth recognition, acoustic phoneme correctness or perceptual lip-sync.
+- Validation: exact-head Python CI #932 and 1-minute E2E #667 passed, including full story render and media QA; squash-merged to `main` as PR #105 (merge commit `5fd2b6f2b0671912164c15805abc98f856aea577`).
+- Storage policy: Python tests remain enabled; E2E rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
 ### NG-51 — Real Bengali voice-to-decoded-mouth validation (merged to main; PR #107)
 - Extend the Bengali voice-sample workflow to analyze the rendered MP4's decoded audio and decoded character-mouth pixels using the exact compiled scene JSON.
 - Keep speaker/timeline structural QA and media decode QA, then add decoded mouth/audio correlation and the existing visibility, speech-activity, turn-taking and viseme diagnostics to the same review artifact set.
@@ -27,11 +297,10 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 ### NG-52 — Consented Bengali human-voice evaluation protocol (feature branch; validation pending)
 - Define a local-only evaluation path for genuinely licensed/consented Bengali human recordings; never upload raw voice recordings or personal identifiers to CI artifacts.
 - Require the existing gold-set manifest checks: explicit recording consent, permitted evaluation use, documented rights, verified Bengali transcript, audio checksum, and independently reviewed word/phoneme annotations.
-- Define how a human recording is paired with a rendered sample and how the exact scene-relative phoneme timeline is checked against the reviewed reference before decoded mouth/audio diagnostics are interpreted.
+- Define how a human recording is paired with a rendered sample and how the exact scene-relative phoneme/viseme timeline is checked against the reviewed reference before decoded mouth/audio diagnostics are interpreted.
 - Report provenance validation, recording/media properties, transcript and annotation coverage, timing differences, decoded mouth/audio diagnostics, exclusions and limitations in one machine-readable review report.
 - Keep all audio processing local by default; do not transmit recordings to third-party services unless the user separately configures and authorizes that workflow.
 - Add synthetic fixtures only for automated tests; synthetic or generated speech must never be labeled as a human-recording validation result.
 - Keep automated E2E rendering at 1 minute maximum and create no 5-minute MP4 artifacts.
 - Acceptance: tests for missing/invalid consent, path traversal, checksum mismatch, missing annotations, timing mismatch, media-duration mismatch, and successful local fixture processing; Python CI and 1-minute E2E must pass on the exact PR head.
 - Limitations: a valid consent manifest establishes documented provenance and review metadata, not annotation correctness; decoded RMS/mouth-pixel analysis remains renderer-specific activity evidence, not phoneme recognition or perceptual lip-sync certification. Real recordings require human audio/video review.
-
