@@ -161,3 +161,10 @@ python rendered_lipsync_qa.py output.mp4 story.json \
 ```
 
 This is a threshold-based temporal heuristic, not phoneme recognition. Intentional held poses, stylized animation, custom palettes and visibility-estimation errors can trigger review flags. See [NG-42](docs/NG42_TEMPORAL_MOUTH_MOTION_STABILITY.md).
+
+
+## Character turn-taking lip-sync QA (NG-43)
+
+The decoded lip-sync report compares each character's visibility-normalized mouth-pixel activity inside and outside authored speaking intervals. It reports speaking/off-turn sample counts and mouth-active rates, and flags excessive mouth activity outside the character's assigned dialogue turns. Missing interval metadata or insufficient visible samples receive explicit review statuses.
+
+This is a read-only heuristic based on authored timing and renderer palette pixels. It does not perform speaker diarization or speech recognition; intentional idle motion and incomplete timing metadata can affect the result. See [NG-43](docs/NG43_TURN_TAKING_LIPSYNC_QA.md).

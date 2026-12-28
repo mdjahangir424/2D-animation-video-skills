@@ -559,6 +559,57 @@ def _speech_activity_diagnostics(mouth_activity, audio_rms, *,
     }
 
 
+def _turn_taking_diagnostics(speaking_mouth, non_speaking_mouth, *,
+                             mouth_floor=0.002,
+                             mouth_relative_threshold=0.20,
+                             max_off_turn_activity_rate=0.25,
+                             min_class_samples=3,
+                             has_speaking_intervals=True):
+    """Flag decoded mouth activity outside the character's authored dialogue turns."""
+    if not isinstance(speaking_mouth, (list, tuple)) or not isinstance(non_speaking_mouth, (list, tuple)):
+        raise ValueError("Speaking and non-speaking mouth samples must be arrays.")
+    settings = (mouth_floor, mouth_relative_threshold, max_off_turn_activity_rate)
+    if any(not math.isfinite(float(value)) for value in settings):
+        raise ValueError("Turn-taking settings must be finite.")
+    if mouth_floor < 0 or mouth_relative_threshold < 0:
+        raise ValueError("Mouth thresholds must be non-negative.")
+    if not 0 <= max_off_turn_activity_rate <= 1 or min_class_samples < 1:
+        raise ValueError("Off-turn rate must be between 0 and 1 and minimum samples must be positive.")
+    speaking = [float(value) for value in speaking_mouth]
+    non_speaking = [float(value) for value in non_speaking_mouth]
+    if any(not math.isfinite(value) or value < 0 for value in speaking + non_speaking):
+        raise ValueError("Mouth activity samples must be finite and non-negative.")
+    result = {
+        "method": "visibility_normalized_decoded_mouth_activity_inside_vs_outside_authored_speaking_intervals",
+        "speaking_sample_count": len(speaking),
+        "non_speaking_sample_count": len(non_speaking),
+        "mouth_activity_threshold": None,
+        "mouth_active_rate_during_speaking": None,
+        "mouth_active_rate_outside_speaking": None,
+        "max_off_turn_activity_rate": float(max_off_turn_activity_rate),
+    }
+    if not has_speaking_intervals:
+        result["status"] = "NO_SPEAKING_INTERVALS"
+        return result
+    if len(speaking) < min_class_samples or len(non_speaking) < min_class_samples:
+        result["status"] = "INSUFFICIENT_TURN_SAMPLES"
+        return result
+    combined = speaking + non_speaking
+    threshold = max(float(mouth_floor), min(combined) +
+                    (max(combined) - min(combined)) * float(mouth_relative_threshold))
+    speaking_rate = sum(value >= threshold for value in speaking) / len(speaking)
+    off_turn_rate = sum(value >= threshold for value in non_speaking) / len(non_speaking)
+    result.update({
+        "mouth_activity_threshold": round(threshold, 6),
+        "mouth_active_rate_during_speaking": round(speaking_rate, 4),
+        "mouth_active_rate_outside_speaking": round(off_turn_rate, 4),
+        "status": ("OFF_TURN_MOUTH_ACTIVITY_REVIEW"
+                   if off_turn_rate > max_off_turn_activity_rate and speaking_rate >= 0.5
+                   else "TURN_PATTERN_OBSERVED"),
+    })
+    return result
+
+
 def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                              max_lag_seconds=0.25, min_samples=12,
                              min_correlation=0.20):
@@ -639,6 +690,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                 visibility_values, geometric_visibility_values = [], []
                 occluders_seen, unmodelled_seen = set(), set()
                 sample_candidates = []
+                turn_sample_candidates = []
                 occluded_samples = 0
                 with Image.open(frame_paths[0]) as first:
                     frame_size = first.size
@@ -647,8 +699,9 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     if not scene_start <= timestamp < scene_end:
                         continue
                     local_time = timestamp - scene_start
-                    if speaking and not any(float(a) <= local_time <= float(b) for a, b in speaking):
-                        continue
+                    in_speaking_interval = bool(speaking) and any(
+                        float(a) <= local_time <= float(b) for a, b in speaking
+                    )
                     roi = _mouth_roi(obj, frame_size, scene, local_time)
                     if roi is None:
                         continue
@@ -663,6 +716,12 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                         actor_pixel_ratio = _pixel_visibility_ratio(
                             crop, obj.get("skin", "#F1C29B")
                         )
+                    turn_sample_candidates.append((
+                        raw_activity, round(timestamp, 4), visible_fraction,
+                        actor_pixel_ratio, in_speaking_interval,
+                    ))
+                    if speaking and not in_speaking_interval:
+                        continue
                     sample_candidates.append((
                         raw_activity, audio[index], round(timestamp, 4),
                         visible_fraction, actor_pixel_ratio,
@@ -683,6 +742,24 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     values.append(min(1.0, raw_activity / max(effective_visibility, 1e-6)))
                     levels.append(audio_level)
                     times.append(sample_time)
+                turn_pixel_reference = max(
+                    (item[3] for item in turn_sample_candidates), default=0.0
+                )
+                turn_speaking_values, turn_non_speaking_values = [], []
+                for raw_activity, _, geometric_visibility, pixel_ratio, in_turn in turn_sample_candidates:
+                    pixel_visibility = (
+                        min(1.0, pixel_ratio / turn_pixel_reference)
+                        if turn_pixel_reference > 1e-9 else 0.0
+                    )
+                    effective_visibility = min(geometric_visibility, pixel_visibility)
+                    if effective_visibility < 0.35:
+                        continue
+                    normalized_activity = min(1.0, raw_activity / max(effective_visibility, 1e-6))
+                    (turn_speaking_values if in_turn else turn_non_speaking_values).append(normalized_activity)
+                turn_diagnostics = _turn_taking_diagnostics(
+                    turn_speaking_values, turn_non_speaking_values,
+                    has_speaking_intervals=bool(speaking),
+                )
                 occlusion_summary = {
                     "minimum_visibility": min(visibility_values) if visibility_values else None,
                     "mean_visibility": round(sum(visibility_values) / len(visibility_values), 4) if visibility_values else None,
@@ -702,6 +779,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                             "scene_end_seconds": round(scene_end, 4), "sample_count": 0,
                             "best_alignment": None, "status": "OCCLUDED_OR_INSUFFICIENT_VISIBLE_ROI",
                             "occlusion": occlusion_summary,
+                            "turn_taking": turn_diagnostics,
                         })
                     report["warnings"].append(f"{speaker}: no sufficiently visible mouth ROI samples remain after occlusion filtering or frame clipping.")
                     continue
@@ -711,6 +789,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                         "scene_end_seconds": round(scene_end, 4), "sample_count": len(values),
                         "best_alignment": None, "status": "INSUFFICIENT_VISIBLE_SAMPLES",
                         "occlusion": occlusion_summary,
+                        "turn_taking": turn_diagnostics,
                     })
                     report["warnings"].append(
                         f"{speaker}: only {len(values)} visible in-dialogue samples; at least {min_samples} are recommended."
@@ -730,6 +809,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     "occlusion": occlusion_summary,
                     "speech_activity": _speech_activity_diagnostics(values, levels),
                     "temporal_stability": _mouth_motion_stability_diagnostics(values, times),
+                    "turn_taking": turn_diagnostics,
                 }
                 if aligned is None:
                     item["status"] = "INSUFFICIENT_VARIATION"
@@ -755,6 +835,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
             "Speech/quiet classification uses adaptive RMS energy thresholds, not a trained voice-activity detector; music, ambience and low-volume speech can affect the split.",
             "A high correlation is not proof of perceptually correct lip-sync; review representative voiced renders with sound.",
             "Temporal stability uses thresholded mouth-pixel runs and transition rates; thresholds can flag intentional held poses or stylized animation for review.",
+            "Turn-taking QA compares mouth-pixel activity with authored speaking intervals; intentional idle motion or incomplete timing metadata can trigger review or insufficient-sample statuses.",
         ]
         return report
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as exc:

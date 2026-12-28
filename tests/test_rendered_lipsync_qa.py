@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 from rendered_lipsync_qa import (
     _best_alignment, _mouth_pixel_ratio, _pixel_visibility_ratio, _mouth_roi, _occlusion_visibility, analyze_rendered_lipsync,
     _speech_activity_diagnostics, _mouth_motion_stability_diagnostics,
+, _turn_taking_diagnostics,
 )
 
 
@@ -404,3 +405,40 @@ def test_analyzer_includes_temporal_stability_diagnostics(tmp_path):
     assert diagnostics["sample_count"] >= 12
     assert diagnostics["method"].startswith("thresholded_visibility_normalized")
     assert diagnostics["transition_count"] > 0
+
+
+def test_turn_taking_accepts_mouth_activity_limited_to_speaking_turns():
+    result = _turn_taking_diagnostics([0.03, 0.025, 0.03, 0.028], [0.001, 0.001, 0.002, 0.001])
+    assert result["status"] == "TURN_PATTERN_OBSERVED"
+    assert result["mouth_active_rate_during_speaking"] == 1.0
+    assert result["mouth_active_rate_outside_speaking"] == 0.0
+
+
+def test_turn_taking_flags_mouth_activity_outside_authored_turn():
+    result = _turn_taking_diagnostics([0.03, 0.025, 0.03, 0.028], [0.03, 0.025, 0.03, 0.028])
+    assert result["status"] == "OFF_TURN_MOUTH_ACTIVITY_REVIEW"
+    assert result["mouth_active_rate_outside_speaking"] == 1.0
+
+
+def test_turn_taking_reports_missing_or_insufficient_intervals():
+    missing = _turn_taking_diagnostics([0.03] * 4, [0.001] * 4, has_speaking_intervals=False)
+    insufficient = _turn_taking_diagnostics([0.03] * 4, [0.001] * 2)
+    assert missing["status"] == "NO_SPEAKING_INTERVALS"
+    assert insufficient["status"] == "INSUFFICIENT_TURN_SAMPLES"
+
+
+def test_turn_taking_rejects_invalid_samples():
+    import pytest
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        _turn_taking_diagnostics([0.03, float("nan"), 0.02], [0.001] * 3)
+
+
+def test_analyzer_includes_turn_taking_diagnostics(tmp_path):
+    video = _fixture_video(tmp_path)
+    story = _story()
+    story["scenes"][0]["objects"][0]["speaking"] = [[0, 1]]
+    report = analyze_rendered_lipsync(video, story, min_samples=3)
+    diagnostics = report["characters"][0]["turn_taking"]
+    assert diagnostics["speaking_sample_count"] > 0
+    assert diagnostics["non_speaking_sample_count"] > 0
+    assert diagnostics["status"] in ("TURN_PATTERN_OBSERVED", "OFF_TURN_MOUTH_ACTIVITY_REVIEW")
