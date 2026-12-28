@@ -15,6 +15,7 @@ if str(ROOT) not in sys.path:
 
 import render
 from media_qa import audit_media
+from visual_quality_qa import audit_visual_quality
 
 DURATION_SCENES = {60: 4, 300: 10}
 WIDTH, HEIGHT, FPS = 640, 360, 4
@@ -129,6 +130,13 @@ def run(duration: int, output_dir: Path) -> dict:
     if not media_report.get("passed"):
         raise AssertionError("Rendered-media QA failed: " + json.dumps(media_report, ensure_ascii=False))
 
+    visual_contact_sheet = output_dir / f"story_{duration}s_visual_qa_contact_sheet.png"
+    visual_report = audit_visual_quality(
+        video_path, sample_interval=5.0, contact_sheet=visual_contact_sheet
+    )
+    if not visual_report.get("passed"):
+        raise AssertionError("Rendered visual QA failed: " + json.dumps(visual_report, ensure_ascii=False))
+
     report = {
         "result": "PASS",
         "target_duration_seconds": duration,
@@ -141,9 +149,11 @@ def run(duration: int, output_dir: Path) -> dict:
         "audio_stream": audio_stream.get("codec_type"),
         "audio_source": "synthetic test tone; not narration or a human voice",
         "media_qa": media_report,
+        "visual_qa": visual_report,
         "checks": ["scene config validation", "contact-sheet preview generation",
-                   "full MP4 render", "expected duration", "frame count",
-                   "resolution", "audio/video streams", "full FFmpeg decode"],
+                   "sampled-frame visual QA and contact sheet", "full MP4 render",
+                   "expected duration", "frame count", "resolution",
+                   "audio/video streams", "full FFmpeg decode"],
     }
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=True, indent=2))
