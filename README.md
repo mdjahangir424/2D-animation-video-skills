@@ -52,6 +52,19 @@ Install `requirements-speech.txt` to time scenes and captions from the narration
 ## Preview, editor and speed
 The app first shows a still of every scene. Change background, time, weather, camera or the text, then render. Frames are drawn on several CPU cores; set `RENDER_WORKERS=1` to turn that off.
 
+## Automated visual regression comparison
+
+Compare a candidate render with a previously approved reference video:
+
+```bash
+python visual_regression_compare.py approved_reference.mp4 candidate.mp4 \\
+  --sample-interval 1 \\
+  --contact-sheet artifacts/regression-comparison.png \\
+  --report artifacts/regression-report.json
+```
+
+The comparison reports timestamp-aligned frame differences and flags sampled frames only when both the mean pixel-error and changed-pixel-ratio thresholds are exceeded. Keep approved references versioned and review every baseline update; see [NG-32](docs/NG32_AUTOMATED_VISUAL_REGRESSION.md). This sampled pixel comparison is not semantic or perceptual visual understanding.
+
 ## Rendered video quality audit
 
 After rendering, run a structural and playback-decode check:
