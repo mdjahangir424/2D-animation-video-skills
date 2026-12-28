@@ -193,7 +193,7 @@ A milestone is complete only when:
 - Exact-head Python and 1-minute/5-minute E2E CI passed; PR #91 was squash-merged to main.
 - Limitation: conservative rectangles do not segment transparent glyph pixels or exact rounded-bubble silhouettes.
 
-### NG-40 — Pixel-level mouth visibility QA (in progress)
+### NG-40 — Pixel-level mouth visibility QA (merged to main)
 - Segment decoded mouth-ROI pixels using the renderer's configured skin tone and burgundy/pink mouth palette.
 - Estimate partial character visibility per sample relative to the strongest observed speaker/scene sample, then combine it with NG-39 geometric occlusion bounds.
 - Report effective pixel visibility separately from geometric visibility and retain conservative exclusion of heavily obscured samples.
@@ -201,10 +201,21 @@ A milestone is complete only when:
 - Limitation: color segmentation is not semantic/per-object alpha segmentation; similarly colored foreground artwork and custom palettes can affect accuracy.
 
 
-### NG-41 — Speech-activity-aware decoded lip-sync diagnostics (in progress)
+### NG-41 — Speech-activity-aware decoded lip-sync diagnostics (merged to main)
 - Split decoded audio samples within each authored speaking interval into higher-energy (voiced-proxy) and quieter windows using an adaptive RMS threshold.
 - Compare visibility-normalized decoded mouth-pixel activity across both classes; report mouth-active rate during voiced audio, mouth activity during quiet audio, missed-activity rate and unnecessary-activity rate.
 - Keep this as a per-character diagnostic alongside NG-35–NG-40 cross-correlation and visibility evidence; do not silently rewrite animation or audio.
 - Add regression coverage for correct activity contrast, mouth motion during quiet windows, insufficient classes, invalid inputs and analyzer report integration.
 - Limitations: RMS is not a trained voice-activity detector; music, ambience, low-volume speech and compression can affect classification. This does not identify phonemes or certify perceptual lip-sync.
+- Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+
+
+### NG-42 — Temporal mouth-motion stability QA (feature branch; validation pending)
+- Analyze visibility-normalized decoded mouth-pixel activity over actual sample timestamps.
+- Detect prolonged open/closed mouth states and unusually rapid state transitions that may indicate frozen or flickering mouth animation.
+- Report per-character state counts, transition rate, longest open/closed runs and a review status alongside NG-35–NG-41 evidence.
+- Keep the diagnostic read-only; do not alter story data, audio or animation.
+- Add regression tests for normal cycles, stuck-open, stuck-closed, rapid flicker, timestamp-aware run lengths, invalid inputs and decoded-report integration.
+- Limitations: threshold-based temporal heuristics can flag intentional held poses or stylized animation; they do not identify phonemes or certify perceptual lip-sync.
 - Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.

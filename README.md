@@ -149,3 +149,15 @@ The decoded lip-sync report now separates higher-energy (voiced-proxy) windows f
 ```
 
 The split uses adaptive RMS thresholds and renderer mouth-palette activity; it is a diagnostic heuristic, not trained voice activity detection, phoneme recognition, or perceptual lip-sync certification. Background music, ambience, low-volume dialogue and compression can affect classification. See [NG-41](docs/NG41_SPEECH_ACTIVITY_LIPSYNC_DIAGNOSTICS.md).
+
+
+## Temporal mouth-motion stability QA (NG-42)
+
+The decoded lip-sync report now checks the time pattern of visibility-normalized mouth-pixel activity for each character. It reports open/closed sample counts, transition rate, longest open/closed runs and review flags for prolonged held states or rapid flicker:
+
+```bash
+python rendered_lipsync_qa.py output.mp4 story.json \
+  --sample-fps 12 --report artifacts/rendered-lipsync-qa.json
+```
+
+This is a threshold-based temporal heuristic, not phoneme recognition. Intentional held poses, stylized animation, custom palettes and visibility-estimation errors can trigger review flags. See [NG-42](docs/NG42_TEMPORAL_MOUTH_MOTION_STABILITY.md).
