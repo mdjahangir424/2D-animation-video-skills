@@ -131,12 +131,24 @@ def evaluate_human_voice(manifest: dict, dataset_root: str | Path,
         if scene_offset + 0.08 < measured["duration_seconds"]:
             raise ValueError("Scene duration is shorter than the consented recording.")
 
+        # Merge adjacent/overlapping intervals across scene boundaries so a
+        # reviewed phone spanning two consecutive scenes is not falsely rejected.
+        merged_speaking_intervals = []
+        for start, end in sorted(speaking_intervals):
+            if merged_speaking_intervals and start <= merged_speaking_intervals[-1][1] + 0.05:
+                merged_speaking_intervals[-1] = (
+                    merged_speaking_intervals[-1][0],
+                    max(merged_speaking_intervals[-1][1], end),
+                )
+            else:
+                merged_speaking_intervals.append((start, end))
+
         reference = manifest["reference"]
         phones = _intervals(reference["phonemes"])
         uncovered = [
             index for index, (start, end) in enumerate(phones)
             if not any(start >= speech_start - 0.05 and end <= speech_end + 0.05
-                       for speech_start, speech_end in speaking_intervals)
+                       for speech_start, speech_end in merged_speaking_intervals)
         ]
         if uncovered:
             raise ValueError(
@@ -149,6 +161,7 @@ def evaluate_human_voice(manifest: dict, dataset_root: str | Path,
             "timeline_source": binding["timeline_source"],
             "matched_scene_objects": matched_objects,
             "speaking_interval_count": len(speaking_intervals),
+            "merged_speaking_interval_count": len(merged_speaking_intervals),
             "reviewed_phoneme_count": len(phones),
             "phonemes_covered_by_speaking_intervals": len(phones),
             "coverage": 1.0,
