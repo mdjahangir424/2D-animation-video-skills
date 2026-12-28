@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 
 from rendered_lipsync_qa import (
     _best_alignment, _mouth_pixel_ratio, _pixel_visibility_ratio, _mouth_roi, _occlusion_visibility, analyze_rendered_lipsync,
-    _speech_activity_diagnostics,
+    _speech_activity_diagnostics, _mouth_motion_stability_diagnostics,
 )
 
 
@@ -348,3 +348,59 @@ def test_analyzer_includes_speech_activity_diagnostics(tmp_path):
     assert diagnostics["sample_count"] >= 12
     assert diagnostics["voiced_sample_count"] > 0
     assert diagnostics["quiet_sample_count"] > 0
+
+
+
+def test_temporal_stability_accepts_normal_open_closed_cycles():
+    values = [0.001, 0.001, 0.03, 0.03, 0.001, 0.001, 0.03, 0.03,
+              0.001, 0.001, 0.03, 0.03]
+    result = _mouth_motion_stability_diagnostics(values)
+    assert result["status"] == "TEMPORAL_PATTERN_OBSERVED"
+    assert result["transition_count"] == 5
+    assert result["longest_open_run_seconds"] < 0.75
+    assert result["longest_closed_run_seconds"] < 0.75
+
+
+def test_temporal_stability_flags_stuck_open_and_stuck_closed():
+    opened = _mouth_motion_stability_diagnostics([0.03] * 12)
+    closed = _mouth_motion_stability_diagnostics([0.001] * 12)
+    assert opened["status"] == "STUCK_OPEN_REVIEW"
+    assert closed["status"] == "STUCK_CLOSED_REVIEW"
+    assert opened["longest_open_run_seconds"] >= 0.75
+    assert closed["longest_closed_run_seconds"] >= 0.75
+
+
+def test_temporal_stability_flags_rapid_mouth_flicker():
+    values = [0.03 if index % 2 else 0.001 for index in range(12)]
+    result = _mouth_motion_stability_diagnostics(values)
+    assert result["status"] == "RAPID_FLICKER_REVIEW"
+    assert result["transition_rate"] == 1.0
+
+
+def test_temporal_stability_uses_real_sample_timestamps():
+    values = [0.001, 0.001, 0.03, 0.03, 0.03, 0.03]
+    times = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
+    result = _mouth_motion_stability_diagnostics(
+        values, times, max_stuck_run_seconds=0.35
+    )
+    assert result["status"] == "STUCK_OPEN_REVIEW"
+    assert result["longest_open_run_seconds"] == 0.4
+
+
+def test_temporal_stability_rejects_invalid_inputs():
+    import pytest
+    with pytest.raises(ValueError, match="equal lengths"):
+        _mouth_motion_stability_diagnostics([0.1, 0.2, 0.3], [0.0, 0.1])
+    with pytest.raises(ValueError, match="strictly increasing"):
+        _mouth_motion_stability_diagnostics([0.1, 0.2, 0.3], [0.0, 0.1, 0.1])
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        _mouth_motion_stability_diagnostics([0.1, float("nan"), 0.3])
+
+
+def test_analyzer_includes_temporal_stability_diagnostics(tmp_path):
+    video = _fixture_video(tmp_path)
+    report = analyze_rendered_lipsync(video, _story(), min_samples=12)
+    diagnostics = report["characters"][0]["temporal_stability"]
+    assert diagnostics["sample_count"] >= 12
+    assert diagnostics["method"].startswith("thresholded_visibility_normalized")
+    assert diagnostics["transition_count"] > 0
