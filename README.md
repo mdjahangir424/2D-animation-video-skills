@@ -93,3 +93,16 @@ python -m pip install -r requirements-voice.txt
 python story.py examples/story.txt story.mp4 --voice
 ```
 Uses edge-tts, an unofficial client for Microsoft online voices: internet is required and each line is sent to Microsoft.
+
+## Caption OCR and safe-area visual QA
+
+Run optional OCR checks on timestamp-sampled frames (requires FFmpeg and a separately installed Tesseract build with the requested language data):
+
+```bash
+python caption_ocr_safe_area.py output.mp4 --languages eng+ben \\
+  --sample-interval 1 --safe-margin 0.05 \\
+  --contact-sheet artifacts/caption-ocr-overlay.png \\
+  --report artifacts/caption-ocr-report.json
+```
+
+The report includes recognized words, confidence, pixel bounding boxes, timestamps and safe-area/clipping warnings. Missing Tesseract or Bengali language data is reported as unavailable, not as a passing scan. OCR is sampled and may miss short-lived captions; review the output manually. See [NG-33](docs/NG33_CAPTION_OCR_SAFE_AREA_QA.md).
