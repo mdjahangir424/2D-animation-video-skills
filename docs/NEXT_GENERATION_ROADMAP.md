@@ -179,9 +179,16 @@ A milestone is complete only when:
 - Exact-head Python and 1-minute/5-minute E2E CI passed; PR #89 was squash-merged to main.
 - Remaining: inspect representative voiced MP4s with sound. Foreground overlap and arbitrary pose geometry remain approximate; this signal check does not recognize phonemes or certify perceptual lip-sync.
 
-### NG-38 — Occlusion-aware decoded lip-sync QA (in progress)
+### NG-38 — Occlusion-aware decoded lip-sync QA (merged to main)
 - Estimate mouth-ROI visibility after later-drawn foreground objects are composited, respecting renderer object order and camera/shot transforms.
-- Account for conservative bounds of people, animals, props, primitive shapes and image objects; report text/bubble overlays that are not geometrically masked.
-- Exclude heavily occluded samples from mouth/audio correlation, normalize partial-visibility activity, and report minimum/mean visibility, excluded samples and detected occluders.
-- Add regression tests for foreground overlap, behind-speaker objects, non-overlap, unsupported overlays and report metadata.
-- Limitation: this is conservative geometric coverage, not pixel-level silhouette segmentation or perceptual lip-sync certification.
+- Account for conservative bounds of people, animals, props, primitive shapes and image objects; exclude heavily occluded samples and normalize partial-visibility activity.
+- Report minimum/mean visibility, excluded samples and detected occluders.
+- Exact-head Python and 1-minute/5-minute E2E CI passed; PR #90 was squash-merged to main.
+- Limitation: conservative geometric coverage, not pixel-level silhouette segmentation; text/bubble overlays were not yet masked.
+
+### NG-39 — Text-overlay-aware decoded lip-sync QA (in progress)
+- Estimate overlap from renderer text objects and speech bubbles using their actual font metrics, wrapping, active timing and conservative rendered bounds.
+- Include the active subtitle/caption bar, matching its placement and sizing rules; captions remain screen-space overlays after camera compositing.
+- Respect shot/camera transforms for scene title objects and preserve object draw-order semantics: text and bubbles render above actors regardless of list position.
+- Add regression tests for title-before-speaker ordering, active/inactive bubbles, active captions and report metadata.
+- Limitation: overlay bounds are conservative rectangles; transparent glyph regions and exact rounded-bubble silhouettes are not pixel-segmented.
