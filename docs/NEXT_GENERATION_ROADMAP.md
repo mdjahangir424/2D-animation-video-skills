@@ -284,3 +284,12 @@ A milestone is complete only when:
 - Limitations: renderer-specific mouth-palette bounding-box heuristic; stable geometry does not establish semantic mouth recognition, acoustic phoneme correctness or perceptual lip-sync.
 - Validation: exact-head Python CI #932 and 1-minute E2E #667 passed, including full story render and media QA; squash-merged to `main` as PR #105 (merge commit `5fd2b6f2b0671912164c15805abc98f856aea577`).
 - Storage policy: Python tests remain enabled; E2E rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+### NG-51 — Real Bengali voice-to-decoded-mouth validation (feature branch; validation pending)
+- Extend the Bengali voice-sample workflow to analyze the rendered MP4's decoded audio and decoded character-mouth pixels using the exact compiled scene JSON.
+- Keep speaker/timeline structural QA and media decode QA, then add decoded mouth/audio correlation and the existing visibility, speech-activity, turn-taking and viseme diagnostics to the same review artifact set.
+- Enforce a hard 60-second maximum on the generated voice sample before decoded lip-sync analysis; retain Python tests and do not generate 5-minute MP4 artifacts.
+- Upload the compiled scene, audio/video sample, structural QA and decoded lip-sync QA reports together for human review with sound.
+- Validation must cover workflow syntax, existing Python regression suite, and the voice-sample workflow on the exact PR head.
+- Limitations: CI TTS audio is generated speech, not a consented human-recording gold set; decoded mouth/audio correlation measures activity timing, not phoneme identity, pronunciation accuracy or perceptual synchronization. A passing report still requires human audio/video review.
+- No changes to authored dialogue, voice audio, phoneme timing or animation are made by the QA analyzer.
