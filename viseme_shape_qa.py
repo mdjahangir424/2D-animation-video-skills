@@ -105,6 +105,9 @@ def viseme_transition_smoothness_diagnostics(samples, *, min_transitions=3,
         "max_sample_gap_seconds": float(max_sample_gap_seconds),
         "transitions": transitions,
     }
+    if not has_phoneme_timeline:
+        result["status"] = "NO_PHONEME_TIMELINE"
+        return result
     if len(transitions) < min_transitions:
         result["status"] = "INSUFFICIENT_TRANSITION_SAMPLES"
         return result
