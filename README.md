@@ -201,3 +201,8 @@ The decoded lip-sync report now breaks the NG-45 mouth-shape agreement result do
 The decoded lip-sync report estimates how quickly mouth geometry begins to resemble a newly authored viseme after a sampled viseme-class change. Per-transition results include the old/new class, the sampled transition anchor, response delay, and whether a shape response was observed within a bounded window. Low-visibility samples, large timestamp gaps, and missing shapes are excluded or reported separately.
 
 This is a renderer-specific geometry heuristic anchored to the first decoded sample carrying the new authored class. Its time resolution is limited by the sampling rate; it does not identify acoustic phonemes, infer the exact unsampled boundary, or certify perceptual lip-sync. See [NG-49 documentation](docs/NG49_VISEME_RESPONSE_TIMING_QA.md).
+
+
+## NG-50 — Viseme hold stability QA
+
+The decoded lip-sync report checks whether mouth geometry remains consistent during contiguous authored viseme holds. It reports per-run shape error, error drift, match rate, and exclusions for short, low-visibility or missing-shape runs. Large timestamp gaps split runs. This read-only renderer-specific geometry heuristic does not prove phoneme correctness or perceptual lip-sync. See [NG-50 documentation](docs/NG50_VISEME_HOLD_STABILITY_QA.md).

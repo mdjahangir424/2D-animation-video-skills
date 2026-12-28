@@ -964,6 +964,12 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                 from viseme_shape_qa import viseme_class_diagnostics, viseme_response_timing_diagnostics
                 response_timing_diagnostics = viseme_response_timing_diagnostics(
                     viseme_transition_samples, has_phoneme_timeline=bool(phonemes))
+                from viseme_shape_qa import viseme_hold_stability_diagnostics
+                hold_stability_diagnostics = viseme_hold_stability_diagnostics(
+                    viseme_transition_samples, has_phoneme_timeline=bool(phonemes))
+                if hold_stability_diagnostics["status"] == "VISEME_HOLD_STABILITY_REVIEW":
+                    report["warnings"].append(
+                        f"{speaker}: decoded mouth geometry drifted during one or more authored viseme holds; inspect pose, ROI and visibility.")
                 if response_timing_diagnostics["status"] == "VISEME_RESPONSE_TIMING_REVIEW":
                     report["warnings"].append(
                         f"{speaker}: decoded mouth shape did not consistently respond to authored viseme changes within the configured window; inspect timing and pose.")
@@ -997,6 +1003,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                             "viseme_transition": transition_diagnostics,
                             "viseme_classes": class_diagnostics,
                             "viseme_response_timing": response_timing_diagnostics,
+                            "viseme_hold_stability": hold_stability_diagnostics,
                         })
                     report["warnings"].append(f"{speaker}: no sufficiently visible mouth ROI samples remain after occlusion filtering or frame clipping.")
                     continue
@@ -1036,6 +1043,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     "viseme_transition": transition_diagnostics,
                             "viseme_classes": class_diagnostics,
                     "viseme_response_timing": response_timing_diagnostics,
+                            "viseme_hold_stability": hold_stability_diagnostics,
                 }
                 if aligned is None:
                     item["status"] = "INSUFFICIENT_VARIATION"

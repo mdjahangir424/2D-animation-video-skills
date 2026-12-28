@@ -273,3 +273,12 @@ A milestone is complete only when:
 - Add regression tests for immediate response, delayed response, unobserved response, missing/insufficient data, invalid timestamps/features, and analyzer integration.
 - Limitations: the anchor is the first decoded sample carrying the new authored class, so timing resolution is limited by sample rate; geometry is renderer-specific and does not establish acoustic phoneme correctness or perceptual lip-sync.
 - Storage policy: Python tests remain enabled; E2E rendering remains limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+
+### NG-50 — Viseme hold stability QA (feature branch; validation pending)
+- Measure decoded mouth-shape agreement and within-run error drift during contiguous authored viseme holds.
+- Report candidate/evaluated hold runs, sample counts, duration, mean/max log-shape error, drift, match rate, and exclusions for short runs, low visibility and missing shapes.
+- Split runs at authored viseme changes and large timestamp gaps; keep the diagnostic read-only.
+- Add regression coverage for stable holds, shape drift, exclusions, invalid inputs and analyzer integration.
+- Limitations: renderer-specific mouth-palette bounding-box heuristic; stable geometry does not establish semantic mouth recognition, acoustic phoneme correctness or perceptual lip-sync.
+- Storage policy: Python tests remain enabled; E2E rendering remains limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.

@@ -742,3 +742,75 @@ def test_analyzer_includes_viseme_response_timing_diagnostics(tmp_path):
     report = analyze_rendered_lipsync(video, story, min_samples=3)
     assert "viseme_response_timing" in report["characters"][0]
     assert report["characters"][0]["viseme_response_timing"]["candidate_transition_count"] > 0
+
+
+def test_viseme_hold_stability_observes_stable_authored_runs():
+    from viseme_shape_qa import viseme_hold_stability_diagnostics, _expected_profile
+    rest = _expected_profile("REST")
+    aa = _expected_profile("AA")
+    samples = (
+        [(i * .05, "REST", {"width_ratio": rest[0], "height_ratio": rest[1]}, 1.0)
+         for i in range(3)]
+        + [(0.2 + i * .05, "AA", {"width_ratio": aa[0], "height_ratio": aa[1]}, 1.0)
+           for i in range(3)]
+    )
+    result = viseme_hold_stability_diagnostics(samples)
+    assert result["status"] == "VISEME_HOLD_STABILITY_OBSERVED"
+    assert result["candidate_run_count"] == 2
+    assert result["evaluated_run_count"] == 2
+    assert all(run["status"] == "VISEME_HOLD_STABLE" for run in result["runs"])
+
+
+def test_viseme_hold_stability_flags_shape_drift_inside_a_run():
+    from viseme_shape_qa import viseme_hold_stability_diagnostics, _expected_profile
+    width, height = _expected_profile("AA")
+    samples = [
+        (i * .05, "AA", {"width_ratio": width * scale, "height_ratio": height}, 1.0)
+        for i, scale in enumerate((1.0, 1.0, 0.08, 0.06))
+    ]
+    result = viseme_hold_stability_diagnostics(
+        samples, min_runs=1, max_mean_log_error=0.4, max_error_drift=0.2)
+    assert result["status"] == "VISEME_HOLD_STABILITY_REVIEW"
+    assert result["runs"][0]["status"] == "VISEME_HOLD_DRIFT_REVIEW"
+    assert result["max_error_drift"] > 0.2
+
+
+def test_viseme_hold_stability_handles_exclusions_and_missing_timeline():
+    from viseme_shape_qa import viseme_hold_stability_diagnostics, _expected_profile
+    width, height = _expected_profile("REST")
+    samples = [
+        (0.0, "REST", {"width_ratio": width, "height_ratio": height}, 1.0),
+        (0.05, "REST", None, 1.0),
+        (0.10, "REST", {"width_ratio": width, "height_ratio": height}, 0.1),
+        (0.15, "AA", None, 1.0),
+    ]
+    missing = viseme_hold_stability_diagnostics([], has_phoneme_timeline=False)
+    result = viseme_hold_stability_diagnostics(samples, min_runs=1, min_run_samples=2)
+    assert missing["status"] == "NO_PHONEME_TIMELINE"
+    assert result["missing_shape_count"] == 1
+    assert result["excluded_low_visibility_count"] == 1
+    assert result["status"] == "INSUFFICIENT_VISIBLE_HOLD_RUNS"
+
+
+def test_viseme_hold_stability_rejects_invalid_samples_and_thresholds():
+    import pytest
+    from viseme_shape_qa import viseme_hold_stability_diagnostics
+    with pytest.raises(ValueError, match="strictly increasing"):
+        viseme_hold_stability_diagnostics([
+            (0.1, "REST", None, 1.0), (0.1, "REST", None, 1.0)])
+    with pytest.raises(ValueError, match="finite and positive"):
+        viseme_hold_stability_diagnostics([
+            (0.0, "REST", {"width_ratio": 0, "height_ratio": .1}, 1.0)])
+    with pytest.raises(ValueError, match="thresholds"):
+        viseme_hold_stability_diagnostics([], max_error_drift=-0.1)
+
+
+def test_analyzer_includes_viseme_hold_stability_diagnostics(tmp_path):
+    video = _fixture_video(tmp_path)
+    story = _story()
+    story["scenes"][0]["objects"][0]["phonemes"] = [
+        {"start": i * .25, "end": (i + 1) * .25,
+         "phoneme": "a" if i % 2 == 0 else "m"} for i in range(8)]
+    report = analyze_rendered_lipsync(video, story, min_samples=3)
+    assert "viseme_hold_stability" in report["characters"][0]
+    assert "candidate_run_count" in report["characters"][0]["viseme_hold_stability"]

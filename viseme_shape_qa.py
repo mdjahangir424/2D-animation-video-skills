@@ -298,3 +298,123 @@ def _shape_error(viseme, features):
     expected_width, expected_height = _expected_profile(viseme)
     return (abs(math.log(width / expected_width))
             + abs(math.log(height / expected_height))) / 2
+
+
+def viseme_hold_stability_diagnostics(samples, *, min_runs=2,
+                                      min_run_samples=3,
+                                      max_sample_gap_seconds=0.25,
+                                      min_visibility=0.35,
+                                      log_tolerance=0.85,
+                                      max_mean_log_error=0.85,
+                                      max_error_drift=0.45,
+                                      has_phoneme_timeline=True):
+    """Measure decoded mouth-shape agreement and drift within authored viseme holds.
+
+    Contiguous samples with the same authored viseme form a hold run. Long
+    timestamp gaps split runs; low-visibility and missing-shape samples are
+    excluded. This is a renderer-specific, read-only geometry heuristic.
+    """
+    if min_runs < 1 or min_run_samples < 2:
+        raise ValueError("Minimum hold-run and sample counts must be positive.")
+    settings = (max_sample_gap_seconds, min_visibility, log_tolerance,
+                max_mean_log_error, max_error_drift)
+    if any(not math.isfinite(float(value)) for value in settings):
+        raise ValueError("Hold stability settings must be finite.")
+    if (max_sample_gap_seconds <= 0 or not 0 <= min_visibility <= 1
+            or log_tolerance <= 0 or max_mean_log_error <= 0
+            or max_error_drift < 0):
+        raise ValueError("Hold stability thresholds are outside their valid ranges.")
+    result = {
+        "method": "decoded_mouth_shape_error_and_drift_within_authored_viseme_holds",
+        "candidate_run_count": 0, "evaluated_run_count": 0,
+        "excluded_short_run_count": 0, "excluded_low_visibility_count": 0,
+        "missing_shape_count": 0, "runs": [],
+        "mean_log_shape_error": None, "max_error_drift": None,
+    }
+    if not has_phoneme_timeline:
+        result["status"] = "NO_PHONEME_TIMELINE"
+        return result
+
+    rows = []
+    previous_time = None
+    for sample in samples:
+        if not isinstance(sample, (list, tuple)) or len(sample) != 4:
+            raise ValueError("Each hold sample must contain timestamp, viseme, features and visibility.")
+        timestamp, viseme, features, visibility = sample
+        timestamp, visibility = float(timestamp), float(visibility)
+        if (not math.isfinite(timestamp) or not math.isfinite(visibility)
+                or not 0 <= visibility <= 1):
+            raise ValueError("Hold timestamps and visibility must be finite; visibility must be between 0 and 1.")
+        if previous_time is not None and timestamp <= previous_time:
+            raise ValueError("Hold timestamps must be strictly increasing.")
+        previous_time = timestamp
+        if features is not None:
+            if not isinstance(features, dict) or not {"width_ratio", "height_ratio"} <= set(features):
+                raise ValueError("Hold mouth-shape features must include width_ratio and height_ratio.")
+            values = (float(features["width_ratio"]), float(features["height_ratio"]))
+            if any(not math.isfinite(value) or value <= 0 for value in values):
+                raise ValueError("Hold mouth-shape features must be finite and positive.")
+        rows.append((timestamp, str(viseme).upper(), features, visibility))
+
+    grouped_runs = []
+    current = []
+    for row in rows:
+        if current and (row[1] != current[-1][1]
+                        or row[0] - current[-1][0] > max_sample_gap_seconds):
+            grouped_runs.append(current)
+            current = []
+        current.append(row)
+    if current:
+        grouped_runs.append(current)
+
+    evaluated_errors = []
+    evaluated_drifts = []
+    for run in grouped_runs:
+        if len(run) < min_run_samples:
+            result["excluded_short_run_count"] += 1
+            continue
+        result["candidate_run_count"] += 1
+        viseme = run[0][1]
+        errors = []
+        for _, _, features, visibility in run:
+            if visibility < min_visibility:
+                result["excluded_low_visibility_count"] += 1
+                continue
+            if features is None:
+                result["missing_shape_count"] += 1
+                continue
+            errors.append(_shape_error(viseme, features))
+        if len(errors) < min_run_samples:
+            result["excluded_short_run_count"] += 1
+            continue
+        mean_error = sum(errors) / len(errors)
+        max_error = max(errors)
+        drift = abs(errors[-1] - errors[0])
+        match_rate = sum(error <= log_tolerance for error in errors) / len(errors)
+        stable = mean_error <= max_mean_log_error and drift <= max_error_drift
+        result["runs"].append({
+            "viseme": viseme, "start_time_seconds": round(run[0][0], 4),
+            "end_time_seconds": round(run[-1][0], 4),
+            "sample_count": len(errors),
+            "mean_log_shape_error": round(mean_error, 4),
+            "max_log_shape_error": round(max_error, 4),
+            "error_drift": round(drift, 4),
+            "match_rate": round(match_rate, 4),
+            "status": "VISEME_HOLD_STABLE" if stable else "VISEME_HOLD_DRIFT_REVIEW",
+        })
+        evaluated_errors.append(mean_error)
+        evaluated_drifts.append(drift)
+
+    result["evaluated_run_count"] = len(evaluated_errors)
+    if len(evaluated_errors) < min_runs:
+        result["status"] = ("NO_VISEME_HOLD_RUNS" if not result["candidate_run_count"]
+                            else "INSUFFICIENT_VISIBLE_HOLD_RUNS")
+        return result
+    result.update({
+        "mean_log_shape_error": round(sum(evaluated_errors) / len(evaluated_errors), 4),
+        "max_error_drift": round(max(evaluated_drifts), 4),
+        "status": ("VISEME_HOLD_STABILITY_OBSERVED"
+                   if all(run["status"] == "VISEME_HOLD_STABLE" for run in result["runs"])
+                   else "VISEME_HOLD_STABILITY_REVIEW"),
+    })
+    return result
