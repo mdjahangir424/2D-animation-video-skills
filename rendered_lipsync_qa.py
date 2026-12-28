@@ -401,6 +401,93 @@ def _best_alignment(mouth, audio, max_lag_frames):
 
 
 
+def _mouth_motion_stability_diagnostics(mouth_activity, timestamps=None, *,
+                                          mouth_floor=0.002,
+                                          mouth_relative_threshold=0.20,
+                                          min_samples=6,
+                                          max_stuck_run_seconds=0.75,
+                                          max_transition_rate=0.75):
+    """Flag prolonged or rapidly alternating decoded mouth states.
+
+    This is a thresholded temporal diagnostic over visibility-normalized mouth
+    pixel activity. It does not infer phonemes or prescribe animation changes.
+    """
+    if len(mouth_activity) < 3:
+        raise ValueError("At least three mouth samples are required.")
+    if timestamps is not None and len(timestamps) != len(mouth_activity):
+        raise ValueError("Mouth samples and timestamps must have equal lengths.")
+    settings = (mouth_floor, mouth_relative_threshold,
+                max_stuck_run_seconds, max_transition_rate)
+    if any(not math.isfinite(float(value)) for value in settings):
+        raise ValueError("Stability settings must be finite.")
+    if mouth_floor < 0 or mouth_relative_threshold < 0:
+        raise ValueError("Mouth thresholds must be non-negative.")
+    if max_stuck_run_seconds <= 0 or not 0 <= max_transition_rate <= 1:
+        raise ValueError("Run duration must be positive and transition rate must be between 0 and 1.")
+    if min_samples < 3:
+        raise ValueError("min_samples must be at least three.")
+
+    values = [float(value) for value in mouth_activity]
+    if any(not math.isfinite(value) or value < 0 for value in values):
+        raise ValueError("Mouth activity samples must be finite and non-negative.")
+    if timestamps is None:
+        times = [index / 12.0 for index in range(len(values))]
+    else:
+        times = [float(value) for value in timestamps]
+        if any(not math.isfinite(value) for value in times):
+            raise ValueError("Timestamps must be finite and strictly increasing.")
+        if any(right <= left for left, right in zip(times, times[1:])):
+            raise ValueError("Timestamps must be finite and strictly increasing.")
+
+    threshold = max(
+        float(mouth_floor),
+        min(values) + (max(values) - min(values)) * float(mouth_relative_threshold),
+    )
+    states = [value >= threshold for value in values]
+    transitions = sum(left != right for left, right in zip(states, states[1:]))
+    transition_rate = transitions / max(1, len(states) - 1)
+    intervals = [right - left for left, right in zip(times, times[1:])]
+    sample_interval = sorted(intervals)[len(intervals) // 2] if intervals else 1 / 12
+    runs = []
+    run_start = 0
+    for index in range(1, len(states) + 1):
+        if index == len(states) or states[index] != states[run_start]:
+            duration = times[index - 1] - times[run_start] + sample_interval
+            runs.append({"state": states[run_start], "duration": duration,
+                         "samples": index - run_start})
+            run_start = index
+
+    longest_open = max((run["duration"] for run in runs if run["state"]), default=0.0)
+    longest_closed = max((run["duration"] for run in runs if not run["state"]), default=0.0)
+    if len(values) < min_samples:
+        status = "INSUFFICIENT_SAMPLES"
+    elif longest_open >= max_stuck_run_seconds and longest_closed >= max_stuck_run_seconds:
+        status = "PROLONGED_MOUTH_STATE_REVIEW"
+    elif longest_open >= max_stuck_run_seconds:
+        status = "STUCK_OPEN_REVIEW"
+    elif longest_closed >= max_stuck_run_seconds:
+        status = "STUCK_CLOSED_REVIEW"
+    elif transition_rate > max_transition_rate:
+        status = "RAPID_FLICKER_REVIEW"
+    else:
+        status = "TEMPORAL_PATTERN_OBSERVED"
+
+    return {
+        "status": status,
+        "method": "thresholded_visibility_normalized_mouth_activity_run_length_and_transition_rate",
+        "sample_count": len(values),
+        "mouth_activity_threshold": round(threshold, 6),
+        "mouth_open_sample_count": sum(states),
+        "mouth_closed_sample_count": len(states) - sum(states),
+        "transition_count": transitions,
+        "transition_rate": round(transition_rate, 4),
+        "longest_open_run_seconds": round(longest_open, 4),
+        "longest_closed_run_seconds": round(longest_closed, 4),
+        "max_stuck_run_seconds": float(max_stuck_run_seconds),
+        "max_transition_rate": float(max_transition_rate),
+    }
+
+
 def _speech_activity_diagnostics(mouth_activity, audio_rms, *,
                                  audio_floor=0.008, mouth_floor=0.002,
                                  audio_relative_threshold=0.12,
@@ -642,6 +729,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     "timestamps_seconds": times,
                     "occlusion": occlusion_summary,
                     "speech_activity": _speech_activity_diagnostics(values, levels),
+                    "temporal_stability": _mouth_motion_stability_diagnostics(values, times),
                 }
                 if aligned is None:
                     item["status"] = "INSUFFICIENT_VARIATION"
@@ -666,6 +754,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
             "Audio RMS correlation measures activity timing, not phoneme identity, pronunciation, or semantic correctness.",
             "Speech/quiet classification uses adaptive RMS energy thresholds, not a trained voice-activity detector; music, ambience and low-volume speech can affect the split.",
             "A high correlation is not proof of perceptually correct lip-sync; review representative voiced renders with sound.",
+            "Temporal stability uses thresholded mouth-pixel runs and transition rates; thresholds can flag intentional held poses or stylized animation for review.",
         ]
         return report
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
