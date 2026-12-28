@@ -727,7 +727,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                         "Camera/shot and renderer head-motion transforms are projected into per-frame mouth ROIs; foreground visibility uses conservative geometry."
                     )
                 for object_index, obj in enumerate(scene.get("objects", [])):
-                    if obj.get("type") != "person" or not obj.get("lip_sync"):
+                    if obj.get("type") != "person" or not (obj.get("lip_sync") or obj.get("phonemes")):
                         continue
                     speaker = str(obj.get("speaker_id") or obj.get("character_id") or obj.get("name") or "unnamed")
                     key = (speaker, scene_start, scene_end)
