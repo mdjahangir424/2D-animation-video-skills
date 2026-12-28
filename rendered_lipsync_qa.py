@@ -773,7 +773,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                         if phonemes:
                             from viseme_shape_qa import mouth_shape_features
                             expected_pose = viseme_at(local_time, phonemes).get("viseme", "REST")
-                            viseme_shape_samples.append((expected_pose, mouth_shape_features(crop),
+                            viseme_shape_samples.append((local_time, expected_pose, mouth_shape_features(crop),
                                                          visible_fraction,
                                                          _pixel_visibility_ratio(crop, obj.get("skin", "#F1C29B"))))
                         actor_pixel_ratio = _pixel_visibility_ratio(
@@ -860,14 +860,19 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                         "authored open and closed viseme classes; inspect phoneme timing and mouth motion."
                     )
                 from viseme_shape_qa import viseme_shape_diagnostics
-                shape_reference = max((item[3] for item in viseme_shape_samples), default=0.0)
+                shape_reference = max((item[4] for item in viseme_shape_samples), default=0.0)
                 visible_shapes = []
-                for expected_pose, features, geometric_visibility, pixel_ratio in viseme_shape_samples:
+                visible_transition_shapes = []
+                for sample_time, expected_pose, features, geometric_visibility, pixel_ratio in viseme_shape_samples:
                     pixel_visibility = min(1.0, pixel_ratio / shape_reference) if shape_reference > 1e-9 else 0.0
                     if min(geometric_visibility, pixel_visibility) >= 0.35 and features is not None:
                         visible_shapes.append((expected_pose, features))
+                        visible_transition_shapes.append((sample_time, expected_pose, features))
                 shape_diagnostics = viseme_shape_diagnostics(
                     visible_shapes, has_phoneme_timeline=bool(phonemes))
+                from viseme_shape_qa import viseme_transition_smoothness_diagnostics
+                transition_diagnostics = viseme_transition_smoothness_diagnostics(
+                    visible_transition_shapes, has_phoneme_timeline=bool(phonemes))
                 if shape_diagnostics["status"] == "VISEME_SHAPE_MISMATCH_REVIEW":
                     report["warnings"].append(
                         f"{speaker}: decoded mouth width/height differs from authored viseme geometry; review pose, ROI and palette.")
@@ -892,7 +897,8 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                             "occlusion": occlusion_summary,
                             "turn_taking": turn_diagnostics,
                             "phoneme_activity": phoneme_diagnostics,
-                            "viseme_shape": shape_diagnostics,\n                            "viseme_transition_smoothness": transition_diagnostics,
+                            "viseme_shape": shape_diagnostics,
+                            "viseme_transition_smoothness": transition_diagnostics,\n                            "viseme_transition_smoothness": transition_diagnostics,
                         })
                     report["warnings"].append(f"{speaker}: no sufficiently visible mouth ROI samples remain after occlusion filtering or frame clipping.")
                     continue
@@ -905,6 +911,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                         "turn_taking": turn_diagnostics,
                         "phoneme_activity": phoneme_diagnostics,
                             "viseme_shape": shape_diagnostics,
+                            "viseme_transition_smoothness": transition_diagnostics,
                     })
                     report["warnings"].append(
                         f"{speaker}: only {len(values)} visible in-dialogue samples; at least {min_samples} are recommended."
@@ -927,6 +934,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     "turn_taking": turn_diagnostics,
                     "phoneme_activity": phoneme_diagnostics,
                             "viseme_shape": shape_diagnostics,
+                            "viseme_transition_smoothness": transition_diagnostics,
                 }
                 if aligned is None:
                     item["status"] = "INSUFFICIENT_VARIATION"
