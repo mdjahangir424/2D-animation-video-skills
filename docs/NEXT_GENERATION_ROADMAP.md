@@ -91,12 +91,19 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 - Expose scene-level emotional-performance metadata and add planner/compiler/render regression tests.
 - Remaining: inspect representative rendered samples; this remains procedural cue mapping, not learned emotion recognition or motion capture.
 
-### NG-30 — Cross-scene character and environment continuity audit (feature branch; validation pending)
+### NG-30 — Cross-scene character and environment continuity audit (merged to main)
 - Audit recurring character identity, preset, stage position, scale, and facing across every scene in which the character appears.
 - Report continuity drift with scene and character references; do not silently rewrite authored scene data.
 - Record explicit environment, time-of-day, and weather transitions between adjacent scenes so intentional changes remain distinguishable from character continuity defects.
 - Expose a machine-readable story-level continuity report and add unit/compiler regression tests.
 - Remaining: review representative multi-scene renders visually; this is a deterministic metadata audit, not pixel-level identity recognition or automatic environment matching.
+
+### NG-31 — Advanced frame-level visual quality assurance (feature branch; validation pending)
+- Sample rendered MP4 frames at a configurable interval and measure luminance/contrast statistics.
+- Flag near-black samples and repeated identical frames as review warnings, preserving intentional fades and static shots.
+- Generate timestamped visual contact sheets and attach structured QA reports to 1-minute and 5-minute render artifacts.
+- Add tests for moving footage, black frames, frozen frames, missing files, invalid settings, and contact-sheet output.
+- Remaining: inspect the generated contact sheets and actual MP4 output; this does not perform semantic artwork review, caption OCR/safe-area verification, or perceptual motion analysis.
 
 ### NG-5 — Environment and asset continuity
 - Build reusable environment layouts and layered parallax assets.
