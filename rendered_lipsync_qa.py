@@ -176,10 +176,17 @@ def _occlusion_visibility(scene: dict, speaker_index: int, timestamp: float,
     view = shot_view(scene, frame_size, timestamp, scroll)
     camera = scene.get("camera") or {}
     occluders, unmodelled = [], []
+    # Text and speech bubbles are composited above every actor, independent
+    # of their position in the scene object list.
     for index, original in enumerate(scene.get("objects", [])):
         kind = original.get("type")
         if kind in ("text", "bubble"):
-            unmodelled.append({"index": index, "type": kind})
+            bounds = _text_overlay_bounds(original, timestamp, frame_size, scene)
+            if bounds:
+                x0, y0, x1, y1 = bounds
+                draw.rectangle((round(x0-left), round(y0-top),
+                                round(x1-left), round(y1-top)), fill=255)
+                occluders.append(str(original.get("name") or f"{kind}_{index}"))
             continue
         if index <= speaker_index:
             continue
@@ -222,6 +229,12 @@ def _occlusion_visibility(scene: dict, speaker_index: int, timestamp: float,
         (draw.ellipse if shape == "ellipse" else draw.rectangle)(box, fill=255)
         label = obj.get("speaker_id") or obj.get("character_id") or obj.get("name") or f"object_{index}"
         occluders.append(str(label))
+    caption_bounds = _caption_overlay_bounds(scene, timestamp, frame_size)
+    if caption_bounds:
+        x0, y0, x1, y1 = caption_bounds
+        draw.rectangle((round(x0-left), round(y0-top),
+                        round(x1-left), round(y1-top)), fill=255)
+        occluders.append("active_caption")
     histogram = mask.histogram()
     covered = sum(histogram[1:])
     return {
@@ -229,6 +242,101 @@ def _occlusion_visibility(scene: dict, speaker_index: int, timestamp: float,
         "occluders": sorted(set(occluders)),
         "unmodelled": unmodelled,
     }
+
+
+def _text_overlay_bounds(obj: dict, timestamp: float, frame_size: tuple[int, int],
+                         scene: dict, font_path=None):
+    """Return conservative screen-space bounds for renderer text and speech bubbles."""
+    from render import load_font, wrap_text, shot_view, pan_offset, ease
+    width, height = frame_size
+    kind = obj.get("type")
+    x, y = float(obj.get("x", 0)), float(obj.get("y", 0))
+    if float(obj.get("opacity", 1.0)) <= 0:
+        return None
+    if kind == "text":
+        size = max(1, int(obj.get("size", 40)))
+        font = load_font(obj.get("font", font_path), size, obj.get("weight", "SemiBold"))
+        text = str(obj.get("text", ""))
+        probe = ImageDraw.Draw(Image.new("L", (1, 1)))
+        if obj.get("max_width"):
+            text = wrap_text(probe, text, font, obj["max_width"])
+        reveal = float(obj.get("typewriter", 0))
+        if reveal > 0:
+            words = text.split(" ")
+            text = " ".join(words[:max(1, math.ceil(len(words) * min(1.0, timestamp / reveal)))])
+        box = probe.multiline_textbbox(
+            (0, 0), text, font=font, anchor=obj.get("anchor", "mm"),
+            align=obj.get("align", "center"), spacing=obj.get("spacing", 8),
+            stroke_width=int(obj.get("stroke", 0)),
+        )
+        bounds = (x + box[0], y + box[1], x + box[2], y + box[3])
+    elif kind == "bubble":
+        show, hide = float(obj.get("show", 0)), float(obj.get("hide", scene.get("duration", 1)))
+        if not show <= timestamp < hide:
+            return None
+        size = max(1, int(obj.get("size", min(width, height) * 0.04)))
+        font = load_font(obj.get("font", font_path), size, "SemiBold")
+        probe = ImageDraw.Draw(Image.new("L", (1, 1)))
+        text = wrap_text(probe, str(obj.get("text", "")), font, obj.get("max_width", width * 0.6))
+        box = probe.multiline_textbbox((0, 0), text, font=font, spacing=8, align="center")
+        pop = ease((timestamp - show) / 0.22, "ease_out")
+        half_w = ((box[2] - box[0]) / 2 + size * 0.8) * pop
+        half_h = ((box[3] - box[1]) / 2 + size * 0.7) * pop
+        bounds = (x - half_w, y - half_h, x + half_w, y + half_h)
+        if "tail_x" in obj:
+            tx, ty = float(obj["tail_x"]), float(obj.get("tail_y", y + half_h * 2))
+            bounds = (min(bounds[0], tx), min(bounds[1], ty),
+                      max(bounds[2], tx), max(bounds[3], ty))
+    else:
+        return None
+
+    # Scene titles follow shot reframing or camera motion, but not scene pan.
+    view = shot_view(scene, frame_size, timestamp, pan_offset(scene, timestamp))
+    if view:
+        left, top, zoom = view
+        bounds = tuple((v - (left if i % 2 == 0 else top)) * zoom
+                       for i, v in enumerate(bounds))
+    else:
+        camera = scene.get("camera") or {}
+        if camera:
+            start, end = float(camera.get("start", 0)), float(camera.get("end", scene.get("duration", 1)))
+            progress = ease((timestamp - start) / max(end - start, 1e-6),
+                            camera.get("easing", "smooth"))
+            origin, target = camera.get("from", {}), camera.get("to", {})
+            ox, oy = float(origin.get("x", 0)), float(origin.get("y", 0))
+            tx, ty = float(target.get("x", ox)), float(target.get("y", oy))
+            z0, z1 = float(origin.get("zoom", 1)), float(target.get("zoom", origin.get("zoom", 1)))
+            zoom = z0 + (z1 - z0) * progress
+            cx, cy = width / 2 + ox + (tx - ox) * progress, height / 2 + oy + (ty - oy) * progress
+            x0, y0, x1, y1 = bounds
+            bounds = ((x0-cx)*zoom+width/2, (y0-cy)*zoom+height/2,
+                      (x1-cx)*zoom+width/2, (y1-cy)*zoom+height/2)
+    return bounds
+
+
+def _caption_overlay_bounds(scene: dict, timestamp: float, frame_size: tuple[int, int],
+                            font_path=None):
+    """Match the renderer's active subtitle-bar bounds; captions ignore camera moves."""
+    from render import load_font, wrap_text, caption_at_top
+    caption = next((c for c in scene.get("captions", [])
+                    if float(c["start"]) <= timestamp < float(c["end"])), None)
+    if not caption:
+        return None
+    width, height = frame_size
+    size = int(min(width, height) * 0.05)
+    font = load_font(font_path, size, "Bold")
+    probe = ImageDraw.Draw(Image.new("L", (1, 1)))
+    lines = [line.split() for line in wrap_text(probe, caption["text"], font, width * 0.84).split("\n")]
+    step = size * 1.5
+    top = height * 0.05 if caption_at_top(scene, frame_size, timestamp) else (
+        height * (0.90 if height < width else 0.86) - step * len(lines) / 2
+    )
+    space = probe.textlength(" ", font=font)
+    widths = [sum(probe.textlength(word, font=font) for word in line)
+              + space * (len(line) - 1) for line in lines]
+    half = max(widths, default=0) / 2 + size * 0.6
+    return (width / 2 - half, top - size * 0.3,
+            width / 2 + half, top + step * len(lines) + size * 0.2)
 
 
 def _pearson(left, right):
