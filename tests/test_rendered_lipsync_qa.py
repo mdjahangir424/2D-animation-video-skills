@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw
 
 from rendered_lipsync_qa import (
     _best_alignment, _mouth_pixel_ratio, _pixel_visibility_ratio, _mouth_roi, _occlusion_visibility, analyze_rendered_lipsync,
+    _speech_activity_diagnostics,
 )
 
 
@@ -301,3 +302,49 @@ def test_pixel_visibility_ratio_detects_partial_actor_palette_coverage():
 def test_pixel_visibility_ratio_recognizes_renderer_mouth_palette():
     mouth = Image.new("RGB", (10, 10), "#7E2036")
     assert _pixel_visibility_ratio(mouth) == 1.0
+
+
+def test_speech_activity_diagnostics_separates_voiced_and_quiet_windows():
+    result = _speech_activity_diagnostics(
+        [0.001, 0.025, 0.002, 0.030, 0.001, 0.028, 0.002, 0.026],
+        [0.001, 0.12, 0.002, 0.10, 0.001, 0.11, 0.002, 0.13],
+    )
+    assert result["status"] == "ACTIVITY_CONTRAST_OBSERVED"
+    assert result["voiced_sample_count"] == 4
+    assert result["quiet_sample_count"] == 4
+    assert result["mouth_active_rate_during_voiced_audio"] == 1.0
+    assert result["mouth_active_rate_during_quiet_audio"] == 0.0
+
+
+def test_speech_activity_diagnostics_flags_mouth_motion_during_quiet_audio():
+    result = _speech_activity_diagnostics(
+        [0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
+        [0.10, 0.11, 0.12, 0.001, 0.002, 0.001],
+    )
+    assert result["status"] == "ACTIVITY_MISMATCH_REVIEW"
+    assert result["unnecessary_mouth_activity_rate_during_quiet_audio"] == 1.0
+
+
+def test_speech_activity_diagnostics_handles_missing_quiet_class():
+    result = _speech_activity_diagnostics(
+        [0.01, 0.02, 0.03, 0.02], [0.1, 0.2, 0.3, 0.2]
+    )
+    assert result["status"] == "INSUFFICIENT_QUIET_SAMPLES"
+    assert result["quiet_sample_count"] == 0
+
+
+def test_speech_activity_diagnostics_rejects_invalid_inputs():
+    import pytest
+    with pytest.raises(ValueError, match="equal lengths"):
+        _speech_activity_diagnostics([0.1, 0.2, 0.3], [0.1, 0.2])
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        _speech_activity_diagnostics([0.1, float("nan"), 0.2], [0.1, 0.2, 0.3])
+
+
+def test_analyzer_includes_speech_activity_diagnostics(tmp_path):
+    video = _fixture_video(tmp_path)
+    report = analyze_rendered_lipsync(video, _story(), min_samples=12)
+    diagnostics = report["characters"][0]["speech_activity"]
+    assert diagnostics["sample_count"] >= 12
+    assert diagnostics["voiced_sample_count"] > 0
+    assert diagnostics["quiet_sample_count"] > 0
