@@ -183,7 +183,8 @@ def test_occlusion_visibility_reports_unmodelled_text_overlay():
     scene = {"duration": 2, "objects": [speaker, title]}
     roi = _mouth_roi(speaker, (128, 128))
     result = _occlusion_visibility(scene, 0, 0.5, (128, 128), roi)
-    assert result["unmodelled"] == [{"index": 1, "type": "text"}]
+    assert result["unmodelled"] == []
+    assert "Title" in result["occluders"]
 
 
 def test_analyzer_reports_occlusion_visibility_summary(tmp_path):
@@ -201,7 +202,8 @@ def test_occlusion_visibility_reports_title_even_when_listed_before_speaker():
     scene = {"duration": 2, "objects": [title, speaker]}
     roi = _mouth_roi(speaker, (128, 128))
     result = _occlusion_visibility(scene, 1, 0.5, (128, 128), roi)
-    assert result["unmodelled"] == [{"index": 0, "type": "text"}]
+    assert result["unmodelled"] == []
+    assert "Title" in result["occluders"]
 
 
 def test_active_shot_uses_renderer_camera_compositing_rule():
@@ -231,3 +233,48 @@ def test_analyzer_keeps_visibility_report_when_mouth_is_fully_occluded(tmp_path)
     assert character["occlusion"]["minimum_visibility"] < 0.35
     assert character["occlusion"]["excluded_samples"] > 0
     assert "Foreground" in character["occlusion"]["occluders"]
+
+
+def test_later_text_overlay_is_masked_even_when_listed_before_speaker():
+    title = {"type": "text", "name": "Title", "x": 64, "y": 46,
+             "text": "Title", "size": 30}
+    speaker = {"type": "person", "name": "Speaker", "x": 64, "y": 120, "size": 100}
+    scene = {"duration": 2, "objects": [title, speaker]}
+    roi = _mouth_roi(speaker, (128, 128))
+    result = _occlusion_visibility(scene, 1, 0.5, (128, 128), roi)
+    assert result["visibility"] < 1.0
+    assert "Title" in result["occluders"]
+    assert result["unmodelled"] == []
+
+
+def test_active_speech_bubble_masks_mouth_roi():
+    speaker = {"type": "person", "name": "Speaker", "x": 64, "y": 120, "size": 100}
+    bubble = {"type": "bubble", "name": "Speech", "x": 64, "y": 46,
+              "text": "Hello", "size": 24, "show": 0, "hide": 2}
+    scene = {"duration": 2, "objects": [speaker, bubble]}
+    roi = _mouth_roi(speaker, (128, 128))
+    result = _occlusion_visibility(scene, 0, 0.5, (128, 128), roi)
+    assert result["visibility"] < 1.0
+    assert "Speech" in result["occluders"]
+
+
+def test_inactive_speech_bubble_does_not_mask_mouth_roi():
+    speaker = {"type": "person", "name": "Speaker", "x": 64, "y": 120, "size": 100}
+    bubble = {"type": "bubble", "name": "Speech", "x": 64, "y": 46,
+              "text": "Hello", "size": 24, "show": 1, "hide": 2}
+    scene = {"duration": 2, "objects": [speaker, bubble]}
+    roi = _mouth_roi(speaker, (128, 128))
+    result = _occlusion_visibility(scene, 0, 0.5, (128, 128), roi)
+    assert result["visibility"] == 1.0
+    assert "Speech" not in result["occluders"]
+
+
+def test_active_caption_bar_masks_mouth_roi():
+    speaker = {"type": "person", "name": "Speaker", "x": 64, "y": 190, "size": 100}
+    scene = {"duration": 2, "objects": [speaker],
+             "captions": [{"start": 0, "end": 2, "text": "Hello"}]}
+    roi = _mouth_roi(speaker, (128, 128))
+    assert roi is not None
+    result = _occlusion_visibility(scene, 0, 0.5, (128, 128), roi)
+    assert result["visibility"] < 1.0
+    assert "active_caption" in result["occluders"]
