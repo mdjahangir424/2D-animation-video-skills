@@ -15,7 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 PRESET_HEAD = {
     "boy": 0.205, "girl": 0.205, "man": 0.17, "woman": 0.17,
