@@ -161,7 +161,8 @@ def _mouth_roi(obj: dict, frame_size: tuple[int, int], scene: dict | None = None
 
 
 def _occlusion_visibility(scene: dict, speaker_index: int, timestamp: float,
-                          frame_size: tuple[int, int], roi: tuple[int, int, int, int]):
+                          frame_size: tuple[int, int], roi: tuple[int, int, int, int],
+                          font_path=None):
     """Estimate mouth-ROI visibility after later-drawn foreground objects."""
     from render import pan_offset, shot_view, value_at, ease
     width, height = frame_size
@@ -181,7 +182,7 @@ def _occlusion_visibility(scene: dict, speaker_index: int, timestamp: float,
     for index, original in enumerate(scene.get("objects", [])):
         kind = original.get("type")
         if kind in ("text", "bubble"):
-            bounds = _text_overlay_bounds(original, timestamp, frame_size, scene)
+            bounds = _text_overlay_bounds(original, timestamp, frame_size, scene, font_path)
             if bounds:
                 x0, y0, x1, y1 = bounds
                 draw.rectangle((round(x0-left), round(y0-top),
@@ -229,7 +230,7 @@ def _occlusion_visibility(scene: dict, speaker_index: int, timestamp: float,
         (draw.ellipse if shape == "ellipse" else draw.rectangle)(box, fill=255)
         label = obj.get("speaker_id") or obj.get("character_id") or obj.get("name") or f"object_{index}"
         occluders.append(str(label))
-    caption_bounds = _caption_overlay_bounds(scene, timestamp, frame_size)
+    caption_bounds = _caption_overlay_bounds(scene, timestamp, frame_size, font_path)
     if caption_bounds:
         x0, y0, x1, y1 = caption_bounds
         draw.rectangle((round(x0-left), round(y0-top),
@@ -459,7 +460,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     roi = _mouth_roi(obj, frame_size, scene, local_time)
                     if roi is None:
                         continue
-                    visibility = _occlusion_visibility(scene, object_index, local_time, frame_size, roi)
+                    visibility = _occlusion_visibility(scene, object_index, local_time, frame_size, roi, story_config.get("font"))
                     visible_fraction = visibility["visibility"]
                     visibility_values.append(visible_fraction)
                     occluders_seen.update(visibility["occluders"])
