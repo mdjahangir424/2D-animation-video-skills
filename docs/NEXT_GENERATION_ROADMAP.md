@@ -228,3 +228,12 @@ A milestone is complete only when:
 - Add regression coverage for clean turn-taking, off-turn mouth motion, missing/insufficient intervals, invalid samples and decoded-report integration.
 - Limitations: relies on authored speaker intervals and renderer-specific mouth pixels; intentional idle motion or incomplete metadata can trigger review. This is not speaker diarization, speech recognition or phoneme-level verification.
 - Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+
+### NG-44 — Phoneme-to-viseme decoded activity QA (feature branch; validation pending)
+- Compare visibility-normalized decoded mouth-pixel activity against authored phoneme timelines after mapping phonemes to renderer viseme classes.
+- Group open articulatory visemes separately from closed REST/MBP classes; report visible sample counts, mouth-active rates, adaptive threshold and explicit review/insufficient-data statuses.
+- Preserve all NG-35–NG-43 diagnostics and keep the analysis read-only.
+- Add tests for expected open/closed contrast, missing opening, excessive closed-class motion, missing/insufficient timelines, invalid inputs and decoded-report integration.
+- Limitations: checks activity contrast rather than exact mouth-shape geometry; phoneme-to-viseme mappings are broad articulatory approximations, and timing/palette/occlusion errors can affect results. It does not certify pronunciation or perceptual lip-sync.
+- Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
