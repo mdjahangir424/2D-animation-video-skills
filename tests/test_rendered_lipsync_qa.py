@@ -7,7 +7,8 @@ from PIL import Image, ImageDraw
 from rendered_lipsync_qa import (
     _best_alignment, _mouth_pixel_ratio, _pixel_visibility_ratio, _mouth_roi, _occlusion_visibility, analyze_rendered_lipsync,
     _speech_activity_diagnostics, _mouth_motion_stability_diagnostics,
-    _turn_taking_diagnostics, _phoneme_activity_diagnostics,\n    _turn_taking_threshold_sensitivity,
+    _turn_taking_diagnostics, _phoneme_activity_diagnostics,
+    _turn_taking_threshold_sensitivity,
 )
 
 
