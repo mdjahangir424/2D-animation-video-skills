@@ -1,0 +1,105 @@
+import hashlib
+import json
+import shutil
+import subprocess
+import wave
+
+import pytest
+
+from human_voice_evaluation import evaluate_human_voice
+
+
+def _fixture(tmp_path):
+    audio = tmp_path / "human.wav"
+    with wave.open(str(audio), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(16000)
+        wav.writeframes(b"\x00\x00" * 16000)
+    digest = hashlib.sha256(audio.read_bytes()).hexdigest()
+    transcript = "আমি ভালো আছি"
+    phones = [
+        {"id": "p1", "phoneme": "a", "start": 0.0, "end": 0.4,
+         "speaker_id": "speaker-1", "word_id": "w1"},
+        {"id": "p2", "phoneme": "m", "start": 0.4, "end": 0.8,
+         "speaker_id": "speaker-1", "word_id": "w1"},
+    ]
+    manifest = {
+        "dataset_id": "synthetic-test-only",
+        "license": {"name": "test fixture", "permission_basis": "written_permission",
+                    "attribution": "synthetic fixture"},
+        "privacy": {"consent_status": "granted", "pii_reviewed": True,
+                    "permitted_uses": ["alignment_evaluation"]},
+        "transcript": {"language": "bn", "text": transcript, "verified": True},
+        "annotation": {"status": "approved", "annotator_id": "annotator",
+                       "reviewer_id": "reviewer", "reviewed_at": "2026-01-01T00:00:00Z"},
+        "recording": {"audio_file": "human.wav", "sha256": digest,
+                      "duration_seconds": 1.0, "sample_rate_hz": 16000, "channels": 1},
+        "reference": {
+            "words": [{"id": "w1", "word": "আমি", "start": 0.0, "end": 1.0,
+                       "speaker_id": "speaker-1"}],
+            "phonemes": phones,
+        },
+        "scene_binding": {
+            "character_name": "রহিম", "speaker_id": "speaker-1",
+            "timeline_source": "reviewed_human_reference",
+            "transcript_sha256": hashlib.sha256(transcript.encode()).hexdigest(),
+        },
+    }
+    scene = {
+        "audio": "human.wav",
+        "scenes": [{"duration": 1.0, "objects": [{
+            "type": "person", "name": "রহিম", "speaker_id": "speaker-1",
+            "phonemes": [{"phoneme": p["phoneme"], "start": p["start"], "end": p["end"]}
+                         for p in phones],
+        }]}],
+    }
+    scene_path = tmp_path / "scene.json"
+    scene_path.write_text(json.dumps(scene, ensure_ascii=False), encoding="utf-8")
+    return manifest, scene_path
+
+
+def test_valid_local_human_reference_is_linked_to_scene(tmp_path):
+    manifest, scene = _fixture(tmp_path)
+    result = evaluate_human_voice(manifest, tmp_path, scene)
+    assert result["result"] == "PASS"
+    assert result["scene_binding"]["timeline_match"] is True
+    assert result["provenance"]["audio_sha256_verified"] is True
+
+
+def test_rejects_missing_consent(tmp_path):
+    manifest, scene = _fixture(tmp_path)
+    manifest["privacy"]["consent_status"] = "unknown"
+    result = evaluate_human_voice(manifest, tmp_path, scene)
+    assert result["result"] == "FAIL"
+    assert any("consent" in error.lower() for error in result["errors"])
+
+
+def test_rejects_scene_audio_substitution(tmp_path):
+    manifest, scene = _fixture(tmp_path)
+    other = tmp_path / "other.wav"
+    shutil.copyfile(tmp_path / "human.wav", other)
+    config = json.loads(scene.read_text(encoding="utf-8"))
+    config["audio"] = "other.wav"
+    scene.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
+    result = evaluate_human_voice(manifest, tmp_path, scene)
+    assert result["result"] == "FAIL"
+    assert any("does not resolve" in error for error in result["errors"])
+
+
+def test_rejects_mouth_timeline_not_generated_from_reviewed_human_reference(tmp_path):
+    manifest, scene = _fixture(tmp_path)
+    config = json.loads(scene.read_text(encoding="utf-8"))
+    config["scenes"][0]["objects"][0]["phonemes"][0]["phoneme"] = "b"
+    scene.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
+    result = evaluate_human_voice(manifest, tmp_path, scene)
+    assert result["result"] == "FAIL"
+    assert any("timeline differs" in error for error in result["errors"])
+
+
+def test_rejects_transcript_hash_mismatch(tmp_path):
+    manifest, scene = _fixture(tmp_path)
+    manifest["scene_binding"]["transcript_sha256"] = "0" * 64
+    result = evaluate_human_voice(manifest, tmp_path, scene)
+    assert result["result"] == "FAIL"
+    assert any("transcript SHA-256" in error for error in result["errors"])
