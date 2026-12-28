@@ -595,8 +595,8 @@ def _turn_taking_diagnostics(speaking_mouth, non_speaking_mouth, *,
         result["status"] = "INSUFFICIENT_TURN_SAMPLES"
         return result
     combined = speaking + non_speaking
-    threshold = max(float(mouth_floor), min(combined) +
-                    (max(combined) - min(combined)) * float(mouth_relative_threshold))
+    threshold = max(float(mouth_floor), max(combined) *
+                    float(mouth_relative_threshold))
     speaking_rate = sum(value >= threshold for value in speaking) / len(speaking)
     off_turn_rate = sum(value >= threshold for value in non_speaking) / len(non_speaking)
     result.update({
