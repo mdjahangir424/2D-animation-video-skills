@@ -7,13 +7,13 @@ import wave
 from human_voice_evaluation import _audio_identity_diagnostics, evaluate_human_voice
 
 
-def _write_tone(path, frequency):
+def _write_tone(path, frequency, duration_seconds=1.0):
     with wave.open(str(path), "wb") as wav:
         wav.setnchannels(1)
         wav.setsampwidth(2)
         wav.setframerate(16000)
         frames = bytearray()
-        for index in range(16000):
+        for index in range(round(16000 * duration_seconds)):
             sample = int(12000 * math.sin(2 * math.pi * frequency * index / 16000))
             frames.extend(sample.to_bytes(2, byteorder="little", signed=True))
         wav.writeframes(bytes(frames))
@@ -141,3 +141,15 @@ def test_rejects_video_with_substituted_audio_track(tmp_path):
     result = evaluate_human_voice(manifest, tmp_path, scene, video_path=video)
     assert result["result"] == "FAIL"
     assert any("does not match the consented recording" in error for error in result["errors"])
+
+
+
+def test_rejects_truncated_video_audio_track(tmp_path):
+    manifest, scene = _fixture(tmp_path)
+    truncated = tmp_path / "truncated.wav"
+    _write_tone(truncated, 440, duration_seconds=0.75)
+    video = tmp_path / "truncated.mp4"
+    _make_video(video, truncated)
+    result = evaluate_human_voice(manifest, tmp_path, scene, video_path=video)
+    assert result["result"] == "FAIL"
+    assert any("duration differs" in error.lower() for error in result["errors"])
