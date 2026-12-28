@@ -662,6 +662,75 @@ def _phoneme_activity_diagnostics(expected_open_mouth, expected_closed_mouth, *,
     return result
 
 
+def _turn_taking_threshold_sensitivity(speaking_mouth, non_speaking_mouth, *,
+                                       mouth_floor=0.002,
+                                       threshold_factors=(0.10, 0.20, 0.30, 0.40),
+                                       max_off_turn_activity_rate=0.25,
+                                       min_class_samples=3,
+                                       has_speaking_intervals=True):
+    """Check whether the turn-taking classification survives threshold variation.
+
+    This reports heuristic stability only; it does not improve the underlying
+    renderer-palette segmentation or establish perceptual lip-sync correctness.
+    """
+    if not isinstance(speaking_mouth, (list, tuple)) or not isinstance(non_speaking_mouth, (list, tuple)):
+        raise ValueError("Speaking and non-speaking mouth samples must be arrays.")
+    factors = [float(value) for value in threshold_factors]
+    settings = [float(mouth_floor), float(max_off_turn_activity_rate), *factors]
+    if any(not math.isfinite(value) for value in settings):
+        raise ValueError("Sensitivity settings must be finite.")
+    if mouth_floor < 0 or any(value < 0 for value in factors):
+        raise ValueError("Mouth thresholds must be non-negative.")
+    if not 0 <= max_off_turn_activity_rate <= 1 or min_class_samples < 1:
+        raise ValueError("Off-turn rate must be between 0 and 1 and minimum samples must be positive.")
+    if not factors:
+        raise ValueError("At least one threshold factor is required.")
+    speaking = [float(value) for value in speaking_mouth]
+    non_speaking = [float(value) for value in non_speaking_mouth]
+    if any(not math.isfinite(value) or value < 0 for value in speaking + non_speaking):
+        raise ValueError("Mouth activity samples must be finite and non-negative.")
+    result = {
+        "method": "turn_taking_classification_across_relative_mouth_threshold_sweep",
+        "threshold_factors": factors,
+        "max_off_turn_activity_rate": float(max_off_turn_activity_rate),
+        "evaluations": [],
+    }
+    if not has_speaking_intervals:
+        result["status"] = "NO_SPEAKING_INTERVALS"
+        return result
+    if len(speaking) < min_class_samples or len(non_speaking) < min_class_samples:
+        result["status"] = "INSUFFICIENT_TURN_SAMPLES"
+        return result
+
+    combined = speaking + non_speaking
+    peak = max(combined)
+    statuses = []
+    for factor in factors:
+        threshold = max(float(mouth_floor), peak * factor)
+        speaking_rate = sum(value >= threshold for value in speaking) / len(speaking)
+        off_turn_rate = sum(value >= threshold for value in non_speaking) / len(non_speaking)
+        classification = (
+            "OFF_TURN_MOUTH_ACTIVITY_REVIEW"
+            if off_turn_rate > max_off_turn_activity_rate and speaking_rate >= 0.5
+            else "TURN_PATTERN_OBSERVED"
+        )
+        statuses.append(classification)
+        result["evaluations"].append({
+            "relative_threshold_factor": factor,
+            "mouth_activity_threshold": round(threshold, 6),
+            "mouth_active_rate_during_speaking": round(speaking_rate, 4),
+            "mouth_active_rate_outside_speaking": round(off_turn_rate, 4),
+            "classification": classification,
+        })
+    result["distinct_classification_count"] = len(set(statuses))
+    result["status"] = (
+        "THRESHOLD_SENSITIVE_REVIEW" if len(set(statuses)) > 1
+        else "THRESHOLD_ROBUST"
+    )
+    return result
+
+
+
 def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                              max_lag_seconds=0.25, min_samples=12,
                              min_correlation=0.20):
@@ -829,6 +898,16 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     turn_speaking_values, turn_non_speaking_values,
                     has_speaking_intervals=bool(speaking),
                 )
+                turn_sensitivity = _turn_taking_threshold_sensitivity(
+                    turn_speaking_values, turn_non_speaking_values,
+                    has_speaking_intervals=bool(speaking),
+                )
+                turn_diagnostics["threshold_sensitivity"] = turn_sensitivity
+                if turn_sensitivity["status"] == "THRESHOLD_SENSITIVE_REVIEW":
+                    report["warnings"].append(
+                        f"{speaker}: turn-taking classification changes across the configured "
+                        "mouth-activity threshold sweep; inspect the decoded samples."
+                    )
                 if turn_diagnostics["status"] == "OFF_TURN_MOUTH_ACTIVITY_REVIEW":
                     report["warnings"].append(
                         f"{speaker}: decoded mouth activity outside authored speaking intervals exceeds "
