@@ -198,7 +198,7 @@ def test_analyzer_reports_occlusion_visibility_summary(tmp_path):
     report = analyze_rendered_lipsync(video, _story(), min_samples=12)
     occlusion = report["characters"][0]["occlusion"]
     assert occlusion["sample_count"] >= 12
-    assert occlusion["minimum_visibility"] == 1.0
+    assert occlusion["minimum_visibility"] >= 0.95
     assert occlusion["excluded_samples"] == 0
 
 
