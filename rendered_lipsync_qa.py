@@ -364,10 +364,31 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     values.append(min(1.0, raw_activity / max(visible_fraction, 1e-6)))
                     levels.append(audio[index])
                     times.append(round(timestamp, 4))
+                occlusion_summary = {
+                    "minimum_visibility": min(visibility_values) if visibility_values else None,
+                    "mean_visibility": round(sum(visibility_values) / len(visibility_values), 4) if visibility_values else None,
+                    "sample_count": len(visibility_values),
+                    "excluded_samples": occluded_samples,
+                    "occluders": sorted(occluders_seen),
+                    "unmodelled_overlay_types": sorted(unmodelled_seen),
+                }
                 if not values:
+                    if visibility_values:
+                        report["characters"].append({
+                            "speaker_id": speaker, "scene_start_seconds": round(scene_start, 4),
+                            "scene_end_seconds": round(scene_end, 4), "sample_count": 0,
+                            "best_alignment": None, "status": "OCCLUDED_OR_INSUFFICIENT_VISIBLE_ROI",
+                            "occlusion": occlusion_summary,
+                        })
                     report["warnings"].append(f"{speaker}: no sufficiently visible mouth ROI samples remain after occlusion filtering or frame clipping.")
                     continue
                 if len(values) < min_samples:
+                    report["characters"].append({
+                        "speaker_id": speaker, "scene_start_seconds": round(scene_start, 4),
+                        "scene_end_seconds": round(scene_end, 4), "sample_count": len(values),
+                        "best_alignment": None, "status": "INSUFFICIENT_VISIBLE_SAMPLES",
+                        "occlusion": occlusion_summary,
+                    })
                     report["warnings"].append(
                         f"{speaker}: only {len(values)} visible in-dialogue samples; at least {min_samples} are recommended."
                     )
@@ -383,14 +404,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     "audio_rms_max": round(max(levels), 6),
                     "best_alignment": aligned,
                     "timestamps_seconds": times,
-                    "occlusion": {
-                        "minimum_visibility": min(visibility_values) if visibility_values else None,
-                        "mean_visibility": round(sum(visibility_values) / len(visibility_values), 4) if visibility_values else None,
-                        "sample_count": len(visibility_values),
-                        "excluded_samples": occluded_samples,
-                        "occluders": sorted(occluders_seen),
-                        "unmodelled_overlay_types": sorted(unmodelled_seen),
-                    },
+                    "occlusion": occlusion_summary,
                 }
                 if aligned is None:
                     item["status"] = "INSUFFICIENT_VARIATION"
