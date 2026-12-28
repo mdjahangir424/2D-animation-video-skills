@@ -106,3 +106,15 @@ python caption_ocr_safe_area.py output.mp4 --languages eng+ben \\
 ```
 
 The report includes recognized words, confidence, pixel bounding boxes, timestamps and safe-area/clipping warnings. Missing Tesseract or Bengali language data is reported as unavailable, not as a passing scan. OCR is sampled and may miss short-lived captions; review the output manually. See [NG-33](docs/NG33_CAPTION_OCR_SAFE_AREA_QA.md).
+
+
+## Subtitle timing and lip-sync metadata QA
+
+Audit compiled scene timing, subtitle overlap, speaker boundary drift, reading-speed heuristics and optional phoneme-to-viseme metadata:
+
+```bash
+python subtitle_sync_qa.py scene.json --boundary-tolerance 0.08 \
+  --max-chars-per-second 22 --report artifacts/subtitle-sync-qa.json
+```
+
+The report distinguishes metadata checks from acoustic and rendered-video verification. Estimated phoneme timing and intended viseme samples do not prove audible lip-sync; review the rendered video with sound. See [NG-34](docs/NG34_SUBTITLE_TIMING_LIPSYNC_QA.md).
