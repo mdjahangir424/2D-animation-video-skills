@@ -189,3 +189,8 @@ This is supporting evidence only; it does not replace the primary NG-43 classifi
 The decoded lip-sync report compares adjacent mouth bounding-box width and height at authored viseme changes. Low-visibility samples and pairs separated by large timestamp gaps are excluded. Per-character results include candidate/evaluated transitions, exclusions, missing shape samples, geometry deltas and a review status.
 
 This renderer-specific heuristic is not a perceptual smoothness metric or proof of phoneme correctness. See [NG-47 documentation](docs/NG47_VISEME_TRANSITION_SMOOTHNESS_QA.md).
+
+
+## NG-48 — Per-viseme class shape accuracy QA
+
+The decoded lip-sync report now breaks the NG-45 mouth-shape agreement result down by authored viseme class. Each class reports visible sample count, matched count, match rate, mean log-shape error and an explicit insufficient/review status. This helps isolate which mouth-shape classes need inspection instead of relying only on one aggregate score. The check is read-only and remains a renderer-specific geometry heuristic, not semantic mouth recognition or perceptual lip-sync certification.
