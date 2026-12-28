@@ -760,6 +760,11 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     turn_speaking_values, turn_non_speaking_values,
                     has_speaking_intervals=bool(speaking),
                 )
+                if turn_diagnostics["status"] == "OFF_TURN_MOUTH_ACTIVITY_REVIEW":
+                    report["warnings"].append(
+                        f"{speaker}: decoded mouth activity outside authored speaking intervals exceeds "
+                        f"{turn_diagnostics['max_off_turn_activity_rate']:.2f}; inspect the turn timing."
+                    )
                 occlusion_summary = {
                     "minimum_visibility": min(visibility_values) if visibility_values else None,
                     "mean_visibility": round(sum(visibility_values) / len(visibility_values), 4) if visibility_values else None,
