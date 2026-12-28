@@ -74,11 +74,11 @@ def audit_visual_quality(video_path, *, sample_interval=1.0, black_luma_threshol
         "black_frame_samples": [], "frozen_runs": [], "frames": [],
         "contact_sheet": None,
     }
-    if not media.is_file():
-        report["errors"].append("Video file does not exist.")
-        return report
     if sample_interval <= 0 or frame_width < 16 or frozen_run_threshold < 2:
         report["errors"].append("Invalid visual QA sampling configuration.")
+        return report
+    if not media.is_file():
+        report["errors"].append("Video file does not exist.")
         return report
     try:
         frames = _sample_frames(media, sample_interval, frame_width)
