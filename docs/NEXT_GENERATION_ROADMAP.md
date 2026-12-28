@@ -147,3 +147,11 @@ A milestone is complete only when:
 4. Visual output is reviewed; CI success is not substituted for this.
 5. The branch diff is reviewed for compatibility and scope.
 6. A draft PR may be opened for review, but no merge to `main` occurs without explicit user approval.
+
+### NG-34 — Subtitle timing and lip-sync QA (implementation in progress)
+- Add deterministic caption interval validation, same-speaker overlap detection, cross-speaker overlap review warnings, and configurable reading-speed heuristics.
+- Compare caption boundaries with the attributed character's speaking intervals and report timing drift.
+- Validate optional phoneme ownership, interval overlap, speaking bounds and gaps; summarize caption/phoneme coverage and intended viseme samples.
+- Keep the audit non-mutating and explicit about audio-energy-only and estimated phoneme timing limitations.
+- Remaining: run unit/regression and existing 1-minute/5-minute E2E CI, review the branch diff, and perform a representative voiced render with human audio/video inspection.
+
