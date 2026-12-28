@@ -165,9 +165,15 @@ A milestone is complete only when:
 - Validation: synthetic FFmpeg decoded-video/audio regression tests and exact-head Python plus 1/5-minute E2E CI passed.
 - Remaining: inspect a representative real voiced render; improve ROI handling for occlusion and profile head motion. Correlation is not phoneme recognition or perceptual sign-off.
 
-### NG-36 — Camera-aware decoded lip-sync QA (in progress)
+### NG-36 — Camera-aware decoded lip-sync QA (merged to main)
 - Recalculate character mouth ROIs per decoded frame rather than using one static scene-coordinate crop.
 - Project actor motion through horizontal scene pan, active medium/close-up/two-shot framing, and animated camera pan/zoom using the renderer's transform helpers.
 - Account for profile-view mouth placement on the character's facing side.
 - Add synthetic regression tests for camera pan/zoom and profile-facing projection.
 - Remaining: validate against representative real voiced MP4s; improve profile head lean/nod and partial-occlusion handling. This remains renderer-specific signal QA, not phoneme recognition or human perceptual sign-off.
+
+### NG-37 — Head-motion-aware decoded lip-sync QA (in progress)
+- Project each sampled mouth ROI through the renderer's exact head bob, timed head nod, jump offset, profile body lean, and turn-compression state.
+- Mirror renderer-inferred travel-facing/profile state for characters whose position is animated across the scene.
+- Add regression tests for timed head nod, profile lean/facing mirror, and preserve existing camera/shot projection coverage.
+- Keep the analyzer read-only and preserve its explicit limitations: overlapping foreground objects, arbitrary pose geometry, phoneme identity, and human perceptual lip-sync remain outside this signal check.

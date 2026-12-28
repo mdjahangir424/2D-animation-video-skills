@@ -122,3 +122,27 @@ def test_profile_view_projects_mouth_to_facing_side():
     front_roi = _mouth_roi(front, (128, 128))
     assert profile_roi is not None and front_roi is not None
     assert (profile_roi[0] + profile_roi[2]) > (front_roi[0] + front_roi[2]) / 2
+
+
+def test_head_nod_moves_mouth_roi_with_rendered_head():
+    actor = {"type": "person", "preset": "boy", "x": 64, "y": 120,
+             "size": 100, "head": 0.205,
+             "actions": [{"at": 0, "head_nod": 0.15, "duration": 1.0}]}
+    neutral = _mouth_roi({"type": "person", "preset": "boy", "x": 64, "y": 120,
+                          "size": 100, "head": 0.205}, (128, 128))
+    nodded = _mouth_roi(actor, (128, 128), {"duration": 2}, 0.5)
+    assert neutral is not None and nodded is not None
+    neutral_y = (neutral[1] + neutral[3]) / 2
+    nodded_y = (nodded[1] + nodded[3]) / 2
+    assert nodded_y > neutral_y
+
+
+def test_profile_lean_and_facing_mirror_are_projected():
+    base = {"type": "person", "preset": "boy", "x": 64, "y": 120,
+            "size": 100, "head": 0.205, "view": "side", "facing": 1,
+            "walk": True, "body_lean": 0.15}
+    right = _mouth_roi(base, (128, 128))
+    left = _mouth_roi(dict(base, facing=-1), (128, 128))
+    assert right is not None and left is not None
+    assert (right[0] + right[2]) / 2 > 64
+    assert (left[0] + left[2]) / 2 < 64

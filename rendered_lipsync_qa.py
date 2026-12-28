@@ -85,7 +85,8 @@ def _mouth_roi(obj: dict, frame_size: tuple[int, int], scene: dict | None = None
                timestamp: float = 0.0):
     """Project a renderer-derived mouth ROI through actor motion and camera transforms."""
     from render import pan_offset, shot_view, value_at
-    from characters import acting_at
+    from characters import acting_at, _motion
+    from body_mechanics import resolve_body_mechanics
 
     width, height = frame_size
     duration = float((scene or {}).get("duration", 1.0))
@@ -97,11 +98,28 @@ def _mouth_roi(obj: dict, frame_size: tuple[int, int], scene: dict | None = None
     x = float(actor["x"]) - scroll
     y = float(actor["y"]) - size * (0.66 + 0.44 * head)
 
-    # Profile artwork places the mouth on the forward side of the head.
+    # Mirror the renderer's inferred travel-facing/profile state for moving actors.
+    destination_x = obj.get("to", {}).get("x")
+    if destination_x is not None and destination_x != obj.get("x"):
+        moving = float(obj.get("start", 0)) < timestamp < float(obj.get("end", duration))
+        actor["walk"] = moving and obj.get("walk", True)
+        if "facing" not in obj:
+            actor["facing"] = -1 if moving and destination_x < obj["x"] else 1
+        if moving and obj.get("gait") == "run" and "view" not in obj:
+            actor["view"] = "side"
+
+    # Match the renderer's head bob, nod and jump offsets at this exact sample.
     state = acting_at(actor, timestamp)
+    walking, running, gait_phase, gait, bob = _motion(actor, timestamp, state)
+    mechanics = resolve_body_mechanics(actor, timestamp, walking, running, gait)
+    y += size * (bob + state["head_nod"] * head - state["jump"])
+
+    # Profile mouth geometry follows the head's body-mechanics lean and facing.
+    turn_scale = max(0.2, float(state.get("turn", 1.0)))
     if state.get("view") == "side":
         facing = -1 if int(state.get("facing", 1)) < 0 else 1
-        x += facing * size * head * 0.62
+        profile_offset = mechanics["lean"] * 1.4 + head * 0.62
+        x += facing * size * profile_offset * turn_scale
 
     scale = 1.0
     if scene:
@@ -130,7 +148,7 @@ def _mouth_roi(obj: dict, frame_size: tuple[int, int], scene: dict | None = None
             scale *= camera_zoom
 
     radius = size * head * scale
-    half_w = max(3, round(radius * (0.42 if state.get("view") != "side" else 0.34)))
+    half_w = max(3, round(radius * (0.42 if state.get("view") != "side" else 0.34) * turn_scale))
     half_h = max(3, round(radius * 0.27))
     left, top = round(x - half_w), round(y - half_h)
     right, bottom = round(x + half_w), round(y + half_h)
@@ -232,7 +250,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
             for scene_start, scene_end, scene in scene_spans:
                 if scene.get("camera") or scene.get("pan") or scene.get("shots"):
                     report["warnings"].append(
-                        "Camera/pan/shot transforms are projected into per-frame mouth ROIs; profile head motion and occlusion remain approximate."
+                        "Camera/pan/shot transforms and renderer head bob, nod, jump, profile lean and turn compression are projected into per-frame mouth ROIs; occlusion remains approximate."
                     )
                 for obj in scene.get("objects", []):
                     if obj.get("type") != "person" or not obj.get("lip_sync"):
@@ -299,7 +317,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
             return report
         report["result"] = "PASS_WITH_LIMITATION" if report["warnings"] else "PASS"
         report["limitations"] = [
-            "Mouth ROIs are estimated from this renderer's scene geometry; camera motion, occlusion, profile views and unusual poses can reduce accuracy.",
+            "Mouth ROIs follow this renderer's scene geometry, head bob/nod, jump and profile lean; overlapping foreground objects and unusual poses can still reduce accuracy.",
             "The pixel mask detects the renderer's burgundy/pink mouth palette and may not generalize to arbitrary artwork or color themes.",
             "Audio RMS correlation measures activity timing, not phoneme identity, pronunciation, or semantic correctness.",
             "A high correlation is not proof of perceptually correct lip-sync; review representative voiced renders with sound.",
