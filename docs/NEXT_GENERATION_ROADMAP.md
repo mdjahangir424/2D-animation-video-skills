@@ -219,3 +219,12 @@ A milestone is complete only when:
 - Add regression tests for normal cycles, stuck-open, stuck-closed, rapid flicker, timestamp-aware run lengths, invalid inputs and decoded-report integration.
 - Limitations: threshold-based temporal heuristics can flag intentional held poses or stylized animation; they do not identify phonemes or certify perceptual lip-sync.
 - Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+
+### NG-43 — Character turn-taking lip-sync QA (feature branch; validation pending)
+- Compare each character's visibility-normalized decoded mouth-pixel activity inside and outside authored speaking intervals.
+- Report visible speaking/off-turn sample counts and mouth-active rates; flag excessive off-turn activity for human review.
+- Preserve the existing NG-35–NG-42 diagnostics and keep the analysis read-only.
+- Add regression coverage for clean turn-taking, off-turn mouth motion, missing/insufficient intervals, invalid samples and decoded-report integration.
+- Limitations: relies on authored speaker intervals and renderer-specific mouth pixels; intentional idle motion or incomplete metadata can trigger review. This is not speaker diarization, speech recognition or phoneme-level verification.
+- Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
