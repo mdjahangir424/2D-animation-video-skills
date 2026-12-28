@@ -22,6 +22,7 @@ def _fixture_video(tmp_path):
         amplitudes.append(amplitude)
         image = Image.new("RGB", (width, height), "#86A8C8")
         draw = ImageDraw.Draw(image)
+        draw.ellipse((50, 37, 78, 53), fill="#F1C29B")
         mouth_height = 6 if active else 1
         draw.ellipse((56, 45 - mouth_height, 72, 45 + mouth_height),
                      fill="#7E2036")
@@ -74,6 +75,11 @@ def test_decoded_mouth_pixels_are_compared_to_decoded_audio(tmp_path):
     assert character["best_alignment"] is not None
     assert character["best_alignment"]["correlation"] > 0.75
     assert character["mouth_activity_range"] > 0
+    assert character["occlusion"]["pixel_visibility_method"] == (
+        "renderer_skin_and_mouth_palette_coverage_normalized_to_scene_peak"
+    )
+    assert character["occlusion"]["minimum_geometric_visibility"] == 1.0
+    assert character["occlusion"]["minimum_visibility"] > 0.9
 
 
 def test_mouth_pixel_mask_ignores_plain_background():
