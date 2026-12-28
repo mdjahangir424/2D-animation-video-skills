@@ -255,3 +255,12 @@ A milestone is complete only when:
 - Read-only; does not alter phoneme timing, viseme mapping, audio or animation.
 - Limitation: renderer-specific bounding-box heuristic, not perceptual smoothness certification.
 - E2E rendering remains limited to 1 minute; do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+
+### NG-48 — Per-viseme class shape accuracy QA (feature branch; validation pending)
+- Extend the NG-45 aggregate decoded mouth-shape comparison with per-authored-viseme class sample counts, match rates and mean log-shape errors.
+- Flag individual classes with weak decoded geometry agreement so one strong class cannot hide a weak class in the aggregate score.
+- Preserve NG-45 aggregate results and NG-46/NG-47 diagnostics; keep all analysis read-only.
+- Add regression coverage for matching classes, class-specific mismatch, insufficient/missing timelines, invalid features and decoded-report integration.
+- Limitations: uses renderer-specific mouth-palette bounding boxes and authored viseme labels; class counts depend on visible decoded samples and timeline coverage. It is not semantic mouth recognition, phoneme correctness or perceptual lip-sync certification.
+- Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
