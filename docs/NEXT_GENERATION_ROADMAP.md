@@ -294,7 +294,7 @@ A milestone is complete only when:
 - Limitations: CI TTS audio is generated speech, not a consented human-recording gold set; decoded mouth/audio correlation measures activity timing, not phoneme identity, pronunciation accuracy or perceptual synchronization. Human audio/video review remains required.
 - No QA step modifies authored dialogue, voice audio, phoneme timing or animation.
 
-### NG-52 — Consented Bengali human-voice evaluation protocol (feature branch; validation pending)
+### NG-52 — Consented Bengali human-voice evaluation protocol (merged to main; PR #108)
 - Add a local-only runner for licensed/consented Bengali recordings using the existing gold-set provenance, consent, transcript, reviewer and checksum validator.
 - Bind the scene to the exact local audio path, verified transcript hash, character name and speaker ID.
 - Match reviewed word/phoneme intervals against the current renderer's per-character speaking intervals across scene offsets; the current scene format does not expose per-phoneme mouth-shape tracks.
@@ -303,3 +303,6 @@ A milestone is complete only when:
 - Keep raw human recordings, personal identifiers, consent documents and local reports out of Git and CI artifacts; CI uses synthetic fixtures only.
 - Keep automated E2E rendering at 1 minute maximum and create no 5-minute MP4 artifacts.
 - Limitations: this validates provenance and coarse dialogue timing, not acoustic phoneme correctness or per-phoneme mouth-shape synchronization. Decoded RMS/mouth-pixel analysis remains renderer-specific activity evidence; human audio/video review is required.
+
+- Validation: exact-head Python CI #973 and 1-minute E2E #704 passed on PR head `fd100cce851b07315ad2abd23937085c5856bf71`; squash-merged to `main` as PR #108 (merge commit `53066fd2bdfc4aa5de4ffa439696e47dd88c8dea`).
+- No 5-minute MP4 was generated; Python regression tests remain enabled.
