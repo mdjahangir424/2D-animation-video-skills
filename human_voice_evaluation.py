@@ -1,8 +1,9 @@
-"""Local-only evaluation of consented Bengali human recordings against authored lip-sync scenes.
+"""Local-only evaluation of consented Bengali human recordings against rendered scenes.
 
-Raw recordings and manifests are read locally. This module never uploads data or calls
-external speech services. A PASS establishes provenance and timeline linkage, not
-linguistic correctness or perceptual lip-sync.
+The current story compiler authors character speaking intervals, not per-phoneme
+mouth tracks. This runner therefore verifies that reviewed word/phone intervals
+are covered by the correct character's speaking intervals; it does not claim
+phoneme-level mouth-shape synchronization.
 """
 from __future__ import annotations
 
@@ -14,14 +15,6 @@ import subprocess
 from pathlib import Path
 
 from alignment_goldset import validate_goldset
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _probe_audio(path: Path) -> dict:
@@ -42,18 +35,20 @@ def _probe_audio(path: Path) -> dict:
     }
 
 
-def _timeline(items: list[dict]) -> list[tuple[str, float, float]]:
-    return [
-        (str(item.get("phoneme", "")), round(float(item["start"]), 4),
-         round(float(item["end"]), 4))
-        for item in items
-    ]
+def _intervals(items: list[dict]) -> list[tuple[float, float]]:
+    result = []
+    for item in items:
+        start, end = float(item["start"]), float(item["end"])
+        if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start:
+            raise ValueError("Reviewed phoneme timeline contains an invalid interval.")
+        result.append((start, end))
+    return result
 
 
 def evaluate_human_voice(manifest: dict, dataset_root: str | Path,
                          scene_path: str | Path, video_path: str | Path | None = None,
                          hypothesis_path: str | Path | None = None) -> dict:
-    """Validate consented recording provenance and exact reviewed-to-rendered timeline linkage."""
+    """Validate local consent/provenance and reviewed speech timing against scene speaking intervals."""
     root = Path(dataset_root).resolve()
     scene_file = Path(scene_path).resolve()
     report = {
@@ -65,8 +60,9 @@ def evaluate_human_voice(manifest: dict, dataset_root: str | Path,
         "decoded_signal": None,
         "errors": [],
         "limitations": [
-            "Manifest validation checks structure and provenance, not Bengali annotation quality.",
-            "Timeline equality proves authored linkage only; it does not prove acoustic phoneme correctness.",
+            "Manifest validation checks documented provenance and annotation structure, not Bengali annotation quality.",
+            "Current compiled scenes expose character speaking intervals, not authored per-phoneme mouth-shape tracks.",
+            "Speaking-interval coverage establishes coarse dialogue timing only; it does not prove phoneme-level mouth synchronization.",
             "Decoded mouth/audio activity is a broad signal diagnostic, not phoneme recognition or perceptual certification.",
             "A human audio track substituted into a TTS-authored mouth animation is not human-voice lip-sync evidence.",
         ],
@@ -111,29 +107,52 @@ def evaluate_human_voice(manifest: dict, dataset_root: str | Path,
         if resolved_scene_audio != audio_path:
             raise ValueError("Scene audio path does not resolve to the consented human recording.")
 
-        matches = []
-        for scene_index, item in enumerate(scene.get("scenes", [])):
-            for object_index, obj in enumerate(item.get("objects", [])):
+        scene_offset = 0.0
+        speaking_intervals = []
+        matched_objects = 0
+        for scene_index, scene_item in enumerate(scene.get("scenes", [])):
+            duration = float(scene_item["duration"])
+            if not math.isfinite(duration) or duration <= 0:
+                raise ValueError(f"Scene {scene_index} has an invalid duration.")
+            for obj in scene_item.get("objects", []):
                 if (obj.get("name") == binding["character_name"]
                         and obj.get("speaker_id") == binding["speaker_id"]):
-                    matches.append((scene_index, object_index, obj))
-        if len(matches) != 1:
-            raise ValueError("Exactly one scene character must match character_name and speaker_id.")
+                    matched_objects += 1
+                    for interval in obj.get("speaking", []):
+                        if not isinstance(interval, list) or len(interval) != 2:
+                            raise ValueError("Character speaking intervals must be [start, end] pairs.")
+                        start, end = float(interval[0]), float(interval[1])
+                        if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or end > duration + 0.05:
+                            raise ValueError("Character speaking interval is invalid or exceeds its scene.")
+                        speaking_intervals.append((scene_offset + start, scene_offset + end))
+            scene_offset += duration
+        if matched_objects == 0 or not speaking_intervals:
+            raise ValueError("No matching character with authored speaking intervals was found.")
+        if scene_offset + 0.08 < measured["duration_seconds"]:
+            raise ValueError("Scene duration is shorter than the consented recording.")
 
-        _, _, character = matches[0]
-        authored = character.get("phonemes")
-        reference = manifest["reference"]["phonemes"]
-        if not isinstance(authored, list) or not authored:
-            raise ValueError("Matched character has no authored phoneme timeline.")
-        if _timeline(authored) != _timeline(reference):
-            raise ValueError("Authored scene phoneme timeline differs from the reviewed human reference.")
+        reference = manifest["reference"]
+        phones = _intervals(reference["phonemes"])
+        uncovered = [
+            index for index, (start, end) in enumerate(phones)
+            if not any(start >= speech_start - 0.05 and end <= speech_end + 0.05
+                       for speech_start, speech_end in speaking_intervals)
+        ]
+        if uncovered:
+            raise ValueError(
+                f"{len(uncovered)} reviewed phoneme intervals fall outside the matched character's speaking intervals."
+            )
         report["scene_binding"] = {
             "result": "PASS",
             "character_name": binding["character_name"],
             "speaker_id": binding["speaker_id"],
             "timeline_source": binding["timeline_source"],
-            "phoneme_count": len(authored),
-            "timeline_match": True,
+            "matched_scene_objects": matched_objects,
+            "speaking_interval_count": len(speaking_intervals),
+            "reviewed_phoneme_count": len(phones),
+            "phonemes_covered_by_speaking_intervals": len(phones),
+            "coverage": 1.0,
+            "claim": "coarse speaker/dialogue timing coverage only; not phoneme-level mouth-shape validation",
             "scene_file": str(scene_file),
         }
         report["provenance"]["measured_audio"] = measured
@@ -143,8 +162,7 @@ def evaluate_human_voice(manifest: dict, dataset_root: str | Path,
             hypothesis = json.loads(Path(hypothesis_path).read_text(encoding="utf-8"))
             from alignment_benchmark import evaluate_alignment
             report["alignment"] = evaluate_alignment(
-                {"reference_id": manifest["dataset_id"], **manifest["reference"]},
-                hypothesis,
+                {"reference_id": manifest["dataset_id"], **reference}, hypothesis,
             )
         if video_path:
             qa_path = Path(video_path).with_suffix(".human-voice-lipsync-qa.json")
