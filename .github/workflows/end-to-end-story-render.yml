@@ -3,6 +3,7 @@ name: End-to-End Story Rendering (1m)
 on:
   push:
     branches:
+      - main
       - 'feature/**'
   pull_request:
     branches:
