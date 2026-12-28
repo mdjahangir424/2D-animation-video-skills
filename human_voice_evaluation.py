@@ -54,8 +54,17 @@ def _audio_identity_diagnostics(recording: Path, video: Path) -> dict:
     sample_rate = 8000
     if len(source) < sample_rate // 2 or len(rendered) < sample_rate // 2:
         raise ValueError("Source or rendered audio is too short for identity comparison.")
-    if min(len(source), len(rendered)) / max(len(source), len(rendered)) < 0.90:
-        raise ValueError("Rendered video audio duration does not sufficiently cover the consented recording.")
+    source_duration = len(source) / sample_rate
+    rendered_duration = len(rendered) / sample_rate
+    duration_delta = abs(source_duration - rendered_duration)
+    # AAC priming/padding and container rounding can shift duration slightly.
+    # Permit at most 80 ms for short clips, or 0.5% for longer recordings.
+    max_duration_delta = max(0.08, source_duration * 0.005)
+    if duration_delta > max_duration_delta:
+        raise ValueError(
+            "Rendered video audio duration differs from the consented recording "
+            f"by {duration_delta:.3f}s (maximum {max_duration_delta:.3f}s)."
+        )
 
     # Search a bounded offset window for encoder priming or a small render delay.
     max_lag = round(0.25 * sample_rate)
@@ -89,8 +98,10 @@ def _audio_identity_diagnostics(recording: Path, video: Path) -> dict:
         "best_offset_seconds": round(best["lag_samples"] / sample_rate, 4),
         "compared_samples": best["compared_samples"],
         "threshold": 0.90,
-        "source_duration_seconds": round(len(source) / sample_rate, 4),
-        "rendered_duration_seconds": round(len(rendered) / sample_rate, 4),
+        "duration_difference_seconds": round(duration_delta, 4),
+        "maximum_duration_difference_seconds": round(max_duration_delta, 4),
+        "source_duration_seconds": round(source_duration, 4),
+        "rendered_duration_seconds": round(rendered_duration, 4),
     }
     if best["correlation"] < 0.90:
         raise ValueError(
