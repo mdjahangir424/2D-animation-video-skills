@@ -610,6 +610,58 @@ def _turn_taking_diagnostics(speaking_mouth, non_speaking_mouth, *,
     return result
 
 
+
+def _phoneme_activity_diagnostics(expected_open_mouth, expected_closed_mouth, *,
+                                  mouth_floor=0.002,
+                                  mouth_relative_threshold=0.20,
+                                  max_closed_class_activity_rate=0.25,
+                                  min_class_samples=3,
+                                  has_phoneme_timeline=True):
+    """Compare decoded mouth activity with open-vs-closed phoneme viseme classes."""
+    if (not isinstance(expected_open_mouth, (list, tuple))
+            or not isinstance(expected_closed_mouth, (list, tuple))):
+        raise ValueError("Expected-open and expected-closed mouth samples must be arrays.")
+    settings = (mouth_floor, mouth_relative_threshold, max_closed_class_activity_rate)
+    if any(not math.isfinite(float(value)) for value in settings):
+        raise ValueError("Phoneme activity settings must be finite.")
+    if mouth_floor < 0 or mouth_relative_threshold < 0:
+        raise ValueError("Mouth thresholds must be non-negative.")
+    if not 0 <= max_closed_class_activity_rate <= 1 or min_class_samples < 1:
+        raise ValueError("Closed-class activity rate must be between 0 and 1 and minimum samples must be positive.")
+    opened = [float(value) for value in expected_open_mouth]
+    closed = [float(value) for value in expected_closed_mouth]
+    if any(not math.isfinite(value) or value < 0 for value in opened + closed):
+        raise ValueError("Mouth activity samples must be finite and non-negative.")
+    result = {
+        "method": "decoded_mouth_pixel_activity_vs_authored_open_and_closed_viseme_classes",
+        "expected_open_sample_count": len(opened),
+        "expected_closed_sample_count": len(closed),
+        "mouth_activity_threshold": None,
+        "mouth_active_rate_during_open_visemes": None,
+        "mouth_active_rate_during_closed_visemes": None,
+        "max_closed_viseme_activity_rate": float(max_closed_class_activity_rate),
+    }
+    if not has_phoneme_timeline:
+        result["status"] = "NO_PHONEME_TIMELINE"
+        return result
+    if len(opened) < min_class_samples or len(closed) < min_class_samples:
+        result["status"] = "INSUFFICIENT_PHONEME_SAMPLES"
+        return result
+    combined = opened + closed
+    threshold = max(float(mouth_floor), max(combined) * float(mouth_relative_threshold))
+    open_rate = sum(value >= threshold for value in opened) / len(opened)
+    closed_rate = sum(value >= threshold for value in closed) / len(closed)
+    result.update({
+        "mouth_activity_threshold": round(threshold, 6),
+        "mouth_active_rate_during_open_visemes": round(open_rate, 4),
+        "mouth_active_rate_during_closed_visemes": round(closed_rate, 4),
+        "status": ("PHONEME_ACTIVITY_MISMATCH_REVIEW"
+                   if open_rate < 0.5 or closed_rate > max_closed_class_activity_rate
+                   else "PHONEME_ACTIVITY_PATTERN_OBSERVED"),
+    })
+    return result
+
+
 def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                              max_lag_seconds=0.25, min_samples=12,
                              min_correlation=0.20):
@@ -675,7 +727,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                         "Camera/shot and renderer head-motion transforms are projected into per-frame mouth ROIs; foreground visibility uses conservative geometry."
                     )
                 for object_index, obj in enumerate(scene.get("objects", [])):
-                    if obj.get("type") != "person" or not obj.get("lip_sync"):
+                    if obj.get("type") != "person" or not (obj.get("lip_sync") or obj.get("phonemes")):
                         continue
                     speaker = str(obj.get("speaker_id") or obj.get("character_id") or obj.get("name") or "unnamed")
                     key = (speaker, scene_start, scene_end)
@@ -691,6 +743,10 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                 occluders_seen, unmodelled_seen = set(), set()
                 sample_candidates = []
                 turn_sample_candidates = []
+                phoneme_sample_candidates = []
+                phonemes = obj.get("phonemes") or []
+                if phonemes:
+                    from lip_sync import viseme_at
                 occluded_samples = 0
                 with Image.open(frame_paths[0]) as first:
                     frame_size = first.size
@@ -720,6 +776,12 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                         raw_activity, round(timestamp, 4), visible_fraction,
                         actor_pixel_ratio, in_speaking_interval,
                     ))
+                    if phonemes:
+                        expected_viseme = viseme_at(local_time, phonemes).get("viseme", "REST")
+                        phoneme_sample_candidates.append((
+                            raw_activity, visible_fraction, actor_pixel_ratio,
+                            expected_viseme not in ("REST", "MBP"),
+                        ))
                     if speaking and not in_speaking_interval:
                         continue
                     sample_candidates.append((
@@ -765,6 +827,31 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                         f"{speaker}: decoded mouth activity outside authored speaking intervals exceeds "
                         f"{turn_diagnostics['max_off_turn_activity_rate']:.2f}; inspect the turn timing."
                     )
+                phoneme_pixel_reference = max(
+                    (item[2] for item in phoneme_sample_candidates), default=0.0
+                )
+                phoneme_open_values, phoneme_closed_values = [], []
+                for raw_activity, geometric_visibility, pixel_ratio, expected_open in phoneme_sample_candidates:
+                    pixel_visibility = (
+                        min(1.0, pixel_ratio / phoneme_pixel_reference)
+                        if phoneme_pixel_reference > 1e-9 else 0.0
+                    )
+                    effective_visibility = min(geometric_visibility, pixel_visibility)
+                    if effective_visibility < 0.35:
+                        continue
+                    normalized_activity = min(1.0, raw_activity / max(effective_visibility, 1e-6))
+                    (phoneme_open_values if expected_open else phoneme_closed_values).append(
+                        normalized_activity
+                    )
+                phoneme_diagnostics = _phoneme_activity_diagnostics(
+                    phoneme_open_values, phoneme_closed_values,
+                    has_phoneme_timeline=bool(phonemes),
+                )
+                if phoneme_diagnostics["status"] == "PHONEME_ACTIVITY_MISMATCH_REVIEW":
+                    report["warnings"].append(
+                        f"{speaker}: decoded mouth activity does not contrast sufficiently between "
+                        "authored open and closed viseme classes; inspect phoneme timing and mouth motion."
+                    )
                 occlusion_summary = {
                     "minimum_visibility": min(visibility_values) if visibility_values else None,
                     "mean_visibility": round(sum(visibility_values) / len(visibility_values), 4) if visibility_values else None,
@@ -785,6 +872,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                             "best_alignment": None, "status": "OCCLUDED_OR_INSUFFICIENT_VISIBLE_ROI",
                             "occlusion": occlusion_summary,
                             "turn_taking": turn_diagnostics,
+                            "phoneme_activity": phoneme_diagnostics,
                         })
                     report["warnings"].append(f"{speaker}: no sufficiently visible mouth ROI samples remain after occlusion filtering or frame clipping.")
                     continue
@@ -795,6 +883,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                         "best_alignment": None, "status": "INSUFFICIENT_VISIBLE_SAMPLES",
                         "occlusion": occlusion_summary,
                         "turn_taking": turn_diagnostics,
+                        "phoneme_activity": phoneme_diagnostics,
                     })
                     report["warnings"].append(
                         f"{speaker}: only {len(values)} visible in-dialogue samples; at least {min_samples} are recommended."
@@ -815,6 +904,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     "speech_activity": _speech_activity_diagnostics(values, levels),
                     "temporal_stability": _mouth_motion_stability_diagnostics(values, times),
                     "turn_taking": turn_diagnostics,
+                    "phoneme_activity": phoneme_diagnostics,
                 }
                 if aligned is None:
                     item["status"] = "INSUFFICIENT_VARIATION"
@@ -841,6 +931,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
             "A high correlation is not proof of perceptually correct lip-sync; review representative voiced renders with sound.",
             "Temporal stability uses thresholded mouth-pixel runs and transition rates; thresholds can flag intentional held poses or stylized animation for review.",
             "Turn-taking QA compares mouth-pixel activity with authored speaking intervals; intentional idle motion or incomplete timing metadata can trigger review or insufficient-sample statuses.",
+            "Phoneme activity QA groups authored visemes into open (excluding REST and MBP) and closed classes; it checks activity contrast, not exact mouth-shape geometry or phonetic correctness."
         ]
         return report
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
