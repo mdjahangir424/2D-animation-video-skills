@@ -628,3 +628,59 @@ def test_analyzer_includes_viseme_transition_diagnostics(tmp_path):
     report = analyze_rendered_lipsync(video, story, min_samples=3)
     assert "viseme_transition" in report["characters"][0]
     assert report["characters"][0]["viseme_transition"]["candidate_transition_count"] > 0
+
+
+def test_viseme_class_diagnostics_breaks_down_shape_accuracy():
+    from viseme_shape_qa import viseme_class_diagnostics, _expected_profile
+    aa_width, aa_height = _expected_profile("AA")
+    rest_width, rest_height = _expected_profile("REST")
+    samples = (
+        [("AA", {"width_ratio": aa_width, "height_ratio": aa_height})] * 4
+        + [("REST", {"width_ratio": rest_width, "height_ratio": rest_height})] * 3
+    )
+    result = viseme_class_diagnostics(samples)
+    assert result["status"] == "VISEME_CLASS_PATTERN_OBSERVED"
+    assert result["class_count"] == 2
+    assert result["sample_count"] == 7
+    assert all(row["match_rate"] == 1.0 for row in result["classes"])
+
+
+def test_viseme_class_diagnostics_flags_class_specific_mismatch():
+    from viseme_shape_qa import viseme_class_diagnostics, _expected_profile
+    aa_width, aa_height = _expected_profile("AA")
+    result = viseme_class_diagnostics(
+        [("AA", {"width_ratio": aa_width, "height_ratio": aa_height})] * 3
+        + [("O", {"width_ratio": 0.02, "height_ratio": 0.02})] * 3
+    )
+    assert result["status"] == "VISEME_CLASS_SHAPE_REVIEW"
+    assert next(row for row in result["classes"] if row["viseme"] == "O")["status"] == "VISEME_CLASS_SHAPE_REVIEW"
+
+
+def test_viseme_class_diagnostics_handles_missing_and_insufficient_data():
+    from viseme_shape_qa import viseme_class_diagnostics
+    missing = viseme_class_diagnostics([], has_phoneme_timeline=False)
+    insufficient = viseme_class_diagnostics([
+        ("AA", {"width_ratio": 0.2, "height_ratio": 0.2})
+    ])
+    assert missing["status"] == "NO_PHONEME_TIMELINE"
+    assert insufficient["status"] == "INSUFFICIENT_CLASS_SAMPLES"
+
+
+def test_viseme_class_diagnostics_rejects_invalid_features():
+    import pytest
+    from viseme_shape_qa import viseme_class_diagnostics
+    with pytest.raises(ValueError, match="finite and positive"):
+        viseme_class_diagnostics([("AA", {"width_ratio": float("nan"), "height_ratio": 0.2})])
+
+
+def test_analyzer_includes_viseme_class_diagnostics(tmp_path):
+    video = _fixture_video(tmp_path)
+    story = _story()
+    story["scenes"][0]["objects"][0]["phonemes"] = [
+        {"start": i * .25, "end": (i + 1) * .25,
+         "phoneme": "a" if i % 2 == 0 else "m"} for i in range(8)
+    ]
+    report = analyze_rendered_lipsync(video, story, min_samples=3)
+    classes = report["characters"][0]["viseme_classes"]
+    assert classes["class_count"] > 0
+    assert classes["sample_count"] > 0

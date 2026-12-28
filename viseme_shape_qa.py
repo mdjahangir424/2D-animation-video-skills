@@ -54,6 +54,60 @@ def viseme_shape_diagnostics(samples, *, min_samples=3, log_tolerance=0.85,
     return result
 
 
+
+def viseme_class_diagnostics(samples, *, min_samples=3, log_tolerance=0.85,
+                             has_phoneme_timeline=True):
+    """Break down decoded mouth-shape agreement by authored viseme class."""
+    if min_samples < 1 or not math.isfinite(float(log_tolerance)) or log_tolerance <= 0:
+        raise ValueError("Class QA thresholds must be finite and positive.")
+    result = {
+        "method": "decoded_mouth_shape_match_rate_grouped_by_authored_viseme",
+        "class_count": 0, "sample_count": 0, "classes": [],
+    }
+    if not has_phoneme_timeline:
+        result["status"] = "NO_PHONEME_TIMELINE"
+        return result
+    grouped = {}
+    for sample in samples:
+        if not isinstance(sample, (list, tuple)) or len(sample) != 2:
+            raise ValueError("Each class sample must contain viseme and features.")
+        viseme, features = str(sample[0]).upper(), sample[1]
+        if features is None:
+            continue
+        width, height = float(features["width_ratio"]), float(features["height_ratio"])
+        if not math.isfinite(width) or not math.isfinite(height) or width <= 0 or height <= 0:
+            raise ValueError("Mouth shape features must be finite and positive.")
+        expected_width, expected_height = _expected_profile(viseme)
+        error = (abs(math.log(width / expected_width))
+                 + abs(math.log(height / expected_height))) / 2
+        grouped.setdefault(viseme, []).append(error)
+    rows = []
+    for viseme in sorted(grouped):
+        errors = grouped[viseme]
+        matched = sum(error <= log_tolerance for error in errors)
+        rate = matched / len(errors)
+        rows.append({
+            "viseme": viseme, "sample_count": len(errors),
+            "matched_sample_count": matched,
+            "match_rate": round(rate, 4),
+            "mean_log_shape_error": round(sum(errors) / len(errors), 4),
+            "status": ("INSUFFICIENT_CLASS_SAMPLES" if len(errors) < min_samples
+                       else "VISEME_CLASS_PATTERN_OBSERVED" if rate >= 0.5
+                       else "VISEME_CLASS_SHAPE_REVIEW"),
+        })
+    result.update({
+        "class_count": len(rows),
+        "sample_count": sum(row["sample_count"] for row in rows),
+        "classes": rows,
+    })
+    if not rows or all(row["sample_count"] < min_samples for row in rows):
+        result["status"] = "INSUFFICIENT_CLASS_SAMPLES"
+    elif any(row["status"] == "VISEME_CLASS_SHAPE_REVIEW" for row in rows):
+        result["status"] = "VISEME_CLASS_SHAPE_REVIEW"
+    else:
+        result["status"] = "VISEME_CLASS_PATTERN_OBSERVED"
+    return result
+
 def viseme_transition_diagnostics(samples, *, min_transitions=2,
                                    min_feature_delta=0.025,
                                    max_sample_gap_seconds=0.25,
