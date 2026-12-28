@@ -193,3 +193,25 @@ def test_analyzer_reports_occlusion_visibility_summary(tmp_path):
     assert occlusion["sample_count"] >= 12
     assert occlusion["minimum_visibility"] == 1.0
     assert occlusion["excluded_samples"] == 0
+
+
+def test_occlusion_visibility_reports_title_even_when_listed_before_speaker():
+    title = {"type": "text", "name": "Title", "x": 64, "y": 45, "text": "Title"}
+    speaker = {"type": "person", "name": "Speaker", "x": 64, "y": 120, "size": 100}
+    scene = {"duration": 2, "objects": [title, speaker]}
+    roi = _mouth_roi(speaker, (128, 128))
+    result = _occlusion_visibility(scene, 1, 0.5, (128, 128), roi)
+    assert result["unmodelled"] == [{"index": 0, "type": "text"}]
+
+
+def test_active_shot_uses_renderer_camera_compositing_rule():
+    actor = {"type": "person", "name": "A", "preset": "boy", "x": 64, "y": 120,
+             "size": 100, "head": 0.205}
+    shot_only = {"duration": 2, "objects": [actor],
+                 "shots": [{"at": 0, "shot": "closeup", "target": "A"}]}
+    shot_and_camera = {**shot_only, "camera": {
+        "from": {"x": 0, "y": 0, "zoom": 1},
+        "to": {"x": 12, "y": 5, "zoom": 2}, "start": 0, "end": 2}}
+    expected = _mouth_roi(actor, (128, 128), shot_only, 0.5)
+    actual = _mouth_roi(actor, (128, 128), shot_and_camera, 0.5)
+    assert actual == expected
