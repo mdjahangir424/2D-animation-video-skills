@@ -566,3 +566,65 @@ def test_analyzer_includes_turn_taking_threshold_sensitivity(tmp_path):
     sensitivity = report["characters"][0]["turn_taking"]["threshold_sensitivity"]
     assert sensitivity["status"] in ("THRESHOLD_ROBUST", "THRESHOLD_SENSITIVE_REVIEW")
     assert len(sensitivity["evaluations"]) == 4
+
+
+
+def test_viseme_transition_detects_geometry_changes():
+    from viseme_shape_qa import viseme_transition_diagnostics
+    samples = [
+        (0.0, "REST", {"width_ratio": .10, "height_ratio": .08}, 1.0),
+        (0.1, "AA", {"width_ratio": .30, "height_ratio": .22}, 1.0),
+        (0.2, "REST", {"width_ratio": .11, "height_ratio": .08}, 1.0),
+        (0.3, "O", {"width_ratio": .24, "height_ratio": .25}, 1.0),
+    ]
+    result = viseme_transition_diagnostics(samples)
+    assert result["status"] == "VISEME_TRANSITION_PATTERN_OBSERVED"
+    assert result["candidate_transition_count"] == 3
+    assert result["changed_transition_count"] == 3
+
+
+def test_viseme_transition_excludes_low_visibility_and_large_gaps():
+    from viseme_shape_qa import viseme_transition_diagnostics
+    samples = [
+        (0.0, "REST", {"width_ratio": .1, "height_ratio": .1}, 1),
+        (0.1, "AA", {"width_ratio": .3, "height_ratio": .2}, .2),
+        (0.2, "REST", {"width_ratio": .1, "height_ratio": .1}, 1),
+        (0.8, "O", {"width_ratio": .3, "height_ratio": .2}, 1),
+    ]
+    result = viseme_transition_diagnostics(samples, min_transitions=1)
+    assert result["excluded_low_visibility_count"] == 1
+    assert result["excluded_timestamp_gap_count"] == 1
+    assert result["status"] == "INSUFFICIENT_VISIBLE_TRANSITIONS"
+
+
+def test_viseme_transition_handles_missing_timeline_and_shape():
+    from viseme_shape_qa import viseme_transition_diagnostics
+    assert viseme_transition_diagnostics([], has_phoneme_timeline=False)["status"] == "NO_PHONEME_TIMELINE"
+    result = viseme_transition_diagnostics([
+        (0, "REST", None, 1), (.1, "AA", None, 1)])
+    assert result["status"] == "INSUFFICIENT_VISIBLE_TRANSITIONS"
+    assert result["missing_shape_count"] == 1
+
+
+def test_viseme_transition_rejects_invalid_data():
+    import pytest
+    from viseme_shape_qa import viseme_transition_diagnostics
+    with pytest.raises(ValueError, match="strictly increasing"):
+        viseme_transition_diagnostics([
+            (.1, "REST", {"width_ratio": .1, "height_ratio": .1}, 1),
+            (.1, "AA", {"width_ratio": .2, "height_ratio": .2}, 1)])
+    with pytest.raises(ValueError, match="finite and positive"):
+        viseme_transition_diagnostics([
+            (0, "REST", {"width_ratio": 0, "height_ratio": .1}, 1),
+            (.1, "AA", {"width_ratio": .2, "height_ratio": .2}, 1)])
+
+
+def test_analyzer_includes_viseme_transition_diagnostics(tmp_path):
+    video = _fixture_video(tmp_path)
+    story = _story()
+    story["scenes"][0]["objects"][0]["phonemes"] = [
+        {"start": i * .25, "end": (i + 1) * .25,
+         "phoneme": "a" if i % 2 == 0 else "m"} for i in range(8)]
+    report = analyze_rendered_lipsync(video, story, min_samples=3)
+    assert "viseme_transition" in report["characters"][0]
+    assert report["characters"][0]["viseme_transition"]["candidate_transition_count"] > 0

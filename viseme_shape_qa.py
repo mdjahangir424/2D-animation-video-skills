@@ -52,3 +52,74 @@ def viseme_shape_diagnostics(samples, *, min_samples=3, log_tolerance=0.85,
                    "status": "VISEME_SHAPE_PATTERN_OBSERVED" if matched/len(valid) >= 0.5
                              else "VISEME_SHAPE_MISMATCH_REVIEW"})
     return result
+
+
+def viseme_transition_diagnostics(samples, *, min_transitions=2,
+                                   min_feature_delta=0.025,
+                                   max_sample_gap_seconds=0.25,
+                                   min_visibility=0.35,
+                                   has_phoneme_timeline=True):
+    """Compare decoded mouth geometry across adjacent authored viseme changes."""
+    if min_transitions < 1:
+        raise ValueError("Minimum transition count must be positive.")
+    settings = (min_feature_delta, max_sample_gap_seconds, min_visibility)
+    if any(not math.isfinite(float(v)) for v in settings):
+        raise ValueError("Transition settings must be finite.")
+    if min_feature_delta < 0 or max_sample_gap_seconds <= 0 or not 0 <= min_visibility <= 1:
+        raise ValueError("Transition thresholds are outside their valid ranges.")
+    result = {
+        "method": "adjacent_decoded_mouth_bbox_delta_at_authored_viseme_changes",
+        "sample_count": len(samples), "candidate_transition_count": 0,
+        "evaluated_transition_count": 0, "excluded_low_visibility_count": 0,
+        "excluded_timestamp_gap_count": 0, "missing_shape_count": 0,
+        "changed_transition_count": 0, "change_rate": None,
+        "mean_width_delta": None, "mean_height_delta": None,
+    }
+    if not has_phoneme_timeline:
+        result["status"] = "NO_PHONEME_TIMELINE"
+        return result
+    rows, previous = [], None
+    for sample in samples:
+        if not isinstance(sample, (list, tuple)) or len(sample) != 4:
+            raise ValueError("Each sample must contain timestamp, viseme, features and visibility.")
+        timestamp, viseme, features, visibility = sample
+        timestamp, visibility = float(timestamp), float(visibility)
+        if not math.isfinite(timestamp) or not math.isfinite(visibility) or not 0 <= visibility <= 1:
+            raise ValueError("Timestamps and visibility must be finite; visibility must be between 0 and 1.")
+        if previous is not None and timestamp <= previous:
+            raise ValueError("Transition timestamps must be strictly increasing.")
+        previous = timestamp
+        rows.append((timestamp, str(viseme).upper(), features, visibility))
+    deltas = []
+    for a, b in zip(rows, rows[1:]):
+        t0, v0, f0, vis0 = a
+        t1, v1, f1, vis1 = b
+        if v0 == v1:
+            continue
+        result["candidate_transition_count"] += 1
+        if t1 - t0 > max_sample_gap_seconds:
+            result["excluded_timestamp_gap_count"] += 1
+            continue
+        if min(vis0, vis1) < min_visibility:
+            result["excluded_low_visibility_count"] += 1
+            continue
+        if f0 is None or f1 is None:
+            result["missing_shape_count"] += 1
+            continue
+        vals = [float(f["width_ratio"]) for f in (f0, f1)] + [float(f["height_ratio"]) for f in (f0, f1)]
+        if any(not math.isfinite(v) or v <= 0 for v in vals):
+            raise ValueError("Transition mouth-shape features must be finite and positive.")
+        deltas.append((abs(vals[1]-vals[0]), abs(vals[3]-vals[2])))
+    result["evaluated_transition_count"] = len(deltas)
+    if len(deltas) < min_transitions:
+        result["status"] = "INSUFFICIENT_VISIBLE_TRANSITIONS" if result["candidate_transition_count"] else "NO_VISEME_TRANSITIONS"
+        return result
+    changed = [w >= min_feature_delta or h >= min_feature_delta for w, h in deltas]
+    result.update({
+        "changed_transition_count": sum(changed),
+        "change_rate": round(sum(changed)/len(changed), 4),
+        "mean_width_delta": round(sum(w for w, _ in deltas)/len(deltas), 6),
+        "mean_height_delta": round(sum(h for _, h in deltas)/len(deltas), 6),
+        "status": "VISEME_TRANSITION_PATTERN_OBSERVED" if sum(changed)/len(changed) >= 0.5 else "VISEME_TRANSITION_CHANGE_REVIEW",
+    })
+    return result

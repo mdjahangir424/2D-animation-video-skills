@@ -246,3 +246,12 @@ A milestone is complete only when:
 - Keep the analysis read-only and add regression coverage for robust separation, threshold-fragile cases, insufficient samples, invalid settings and decoded-report integration.
 - Limitations: heuristic threshold robustness only; results depend on authored speaking intervals, visibility normalization and renderer-specific mouth pixels. This is not semantic mouth recognition, speaker diarization, phoneme correctness or perceptual lip-sync certification.
 - Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+
+### NG-47 — Viseme transition smoothness QA
+- Compare decoded mouth geometry across adjacent authored viseme changes.
+- Exclude low-visibility samples and pairs separated by large timestamp gaps.
+- Report transition counts, exclusions, missing shapes, width/height deltas and review status.
+- Read-only; does not alter phoneme timing, viseme mapping, audio or animation.
+- Limitation: renderer-specific bounding-box heuristic, not perceptual smoothness certification.
+- E2E rendering remains limited to 1 minute; do not generate 5-minute MP4 artifacts unless explicitly requested.

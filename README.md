@@ -182,3 +182,10 @@ This is an activity-contrast heuristic, not exact mouth-shape recognition, phone
 The decoded lip-sync report checks whether each character's NG-43 turn-taking classification remains consistent across relative mouth-activity thresholds. The `turn_taking.threshold_sensitivity` object reports each tested threshold, speaking/off-turn mouth-active rates, the classification at that threshold, and an overall `THRESHOLD_ROBUST` or `THRESHOLD_SENSITIVE_REVIEW` status. A sensitive result means the heuristic conclusion depends on the selected threshold and needs inspection.
 
 This is supporting evidence only; it does not replace the primary NG-43 classification or the NG-44/NG-45 phoneme and viseme diagnostics. It does not perform face recognition, speaker diarization, phoneme recognition or perceptual lip-sync certification. See [NG-46](docs/NG46_LIPSYNC_THRESHOLD_SENSITIVITY.md).
+
+
+## NG-47 — Viseme transition smoothness QA
+
+The decoded lip-sync report compares adjacent mouth bounding-box width and height at authored viseme changes. Low-visibility samples and pairs separated by large timestamp gaps are excluded. Per-character results include candidate/evaluated transitions, exclusions, missing shape samples, geometry deltas and a review status.
+
+This renderer-specific heuristic is not a perceptual smoothness metric or proof of phoneme correctness. See [NG-47 documentation](docs/NG47_VISEME_TRANSITION_SMOOTHNESS_QA.md).
