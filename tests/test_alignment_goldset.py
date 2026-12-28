@@ -33,6 +33,6 @@ def test_phone_word_and_speaker_ownership_checked(tmp_path):
 def test_cli_emits_json_report(tmp_path):
     m=fixture(tmp_path); mp=tmp_path/"manifest.json"; out=tmp_path/"report.json"
     mp.write_text(json.dumps(m,ensure_ascii=False),encoding="utf-8")
-    script=Path(__file__).resolve().parents[1]/"alignment_goldset.py"
+    script=Path(__file__).resolve().parents[1]/"voice"/"alignment_goldset.py"
     subprocess.run([sys.executable,str(script),str(mp),"-o",str(out)],check=True,capture_output=True,text=True)
     assert json.loads(out.read_text(encoding="utf-8"))["result"]=="PASS"

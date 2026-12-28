@@ -7,7 +7,7 @@ Add an optional OCR pass over timestamp-sampled MP4 frames. It records recognize
 Install FFmpeg and Tesseract OCR separately. Tesseract must include the requested language data; Bengali commonly uses `ben` and English uses `eng`.
 
 ```bash
-python caption_ocr_safe_area.py output.mp4 --languages eng+ben \
+python qa/caption_ocr_safe_area.py output.mp4 --languages eng+ben \
   --sample-interval 1 --safe-margin 0.05 \
   --contact-sheet artifacts/caption-ocr-overlay.png \
   --report artifacts/caption-ocr-report.json

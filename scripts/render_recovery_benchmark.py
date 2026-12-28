@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+import _paths  # noqa: E402,F401
 
 from media_qa import audit_media
 from scripts.render_checkpoint import render_resumable

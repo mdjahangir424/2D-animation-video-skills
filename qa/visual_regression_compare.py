@@ -1,6 +1,12 @@
 """Compare rendered videos against a reference render to detect visual regressions."""
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import _paths  # noqa: E402,F401  (adds the project folders)
+
 import argparse
 import json
 import subprocess

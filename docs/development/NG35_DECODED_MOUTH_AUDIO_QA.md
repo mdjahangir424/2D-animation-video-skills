@@ -9,7 +9,7 @@ Measure actual decoded MP4 mouth-region pixels against decoded audio energy. Thi
 Use the exact story JSON that produced the MP4:
 
 \`\`\`bash
-python rendered_lipsync_qa.py output.mp4 story.json \\
+python qa/rendered_lipsync_qa.py output.mp4 story.json \\
   --sample-fps 12 --max-lag-seconds 0.25 \\
   --report artifacts/rendered-lipsync-qa.json
 \`\`\`

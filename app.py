@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Local Streamlit UI for creating animated MP4 videos from stories and narration."""
 from __future__ import annotations
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[0]))
+import _paths  # noqa: E402,F401  (adds the project folders)
+
 import difflib, functools, importlib.util, json, math, re, subprocess, sys, tempfile, unicodedata
 from pathlib import Path
 from typing import Any

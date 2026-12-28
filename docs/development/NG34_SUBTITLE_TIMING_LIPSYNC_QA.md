@@ -7,7 +7,7 @@ Add a deterministic audit for caption intervals, speaker timing, subtitle overla
 After compiling a story to scene JSON:
 
 ```bash
-python subtitle_sync_qa.py scene.json --boundary-tolerance 0.08 \
+python qa/subtitle_sync_qa.py scene.json --boundary-tolerance 0.08 \
   --max-chars-per-second 22 --report subtitle-sync-qa.json
 ```
 

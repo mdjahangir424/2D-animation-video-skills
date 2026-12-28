@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Render animated scenes from JSON to MP4. Requires Pillow and FFmpeg."""
 from __future__ import annotations
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[0]))
+import _paths  # noqa: E402,F401  (adds the project folders)
+
 import array, json, math, multiprocessing, os, re, subprocess, sys, tempfile
 from collections import deque
 from concurrent.futures import ProcessPoolExecutor

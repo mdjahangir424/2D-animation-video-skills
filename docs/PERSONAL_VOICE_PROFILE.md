@@ -12,7 +12,7 @@ profile is enrolled.
 4. Run:
 
 ```bash
-python voice_profile.py enroll path/to/my_voice_sample.mp3 --name "My Bengali Voice" --confirm-own-voice
+python voice/voice_profile.py enroll path/to/my_voice_sample.mp3 --name "My Bengali Voice" --confirm-own-voice
 ```
 
 The sample is uploaded to ElevenLabs to create an Instant Voice Clone. The local
@@ -32,8 +32,8 @@ Without a profile, the existing built-in Bangla voices are used.
 Check or remove the local profile:
 
 ```bash
-python voice_profile.py status
-python voice_profile.py remove
+python voice/voice_profile.py status
+python voice/voice_profile.py remove
 ```
 
 The profile is stored outside the repository at

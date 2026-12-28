@@ -5,12 +5,13 @@ on:
     branches:
       - main
     paths:
-      - tts.py
+      - voice/tts.py
       - story.py
-      - lip_sync.py
-      - lip_sync_qa.py
-      - rendered_lipsync_qa.py
-      - media_qa.py
+      - _paths.py
+      - engine/lip_sync.py
+      - qa/lip_sync_qa.py
+      - qa/rendered_lipsync_qa.py
+      - qa/media_qa.py
       - tests/test_lip_sync_qa.py
       - tests/test_rendered_lipsync_qa.py
       - .github/workflows/voice-sample.yml
@@ -38,7 +39,7 @@ jobs:
           python story.py examples/story.txt voice-sample/scene.json --voice
       - name: Audit speaker-to-mouth timelines
         run: |
-          python lip_sync_qa.py voice-sample/scene.json -o voice-sample/lip-sync-qa.json
+          python qa/lip_sync_qa.py voice-sample/scene.json -o voice-sample/lip-sync-qa.json
           python - <<'PY'
           import json
           from pathlib import Path
@@ -50,7 +51,7 @@ jobs:
       - name: Render voiced story and run media QA
         run: |
           python render.py voice-sample/scene.json voice-sample/story_voice.mp4
-          python media_qa.py voice-sample/story_voice.mp4 --require-audio
+          python qa/media_qa.py voice-sample/story_voice.mp4 --require-audio
       - name: Enforce one-minute sample limit
         run: |
           duration=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 voice-sample/story_voice.mp4)
@@ -65,7 +66,7 @@ jobs:
           PY
       - name: Analyze decoded Bengali voice and mouth synchronization
         run: |
-          python rendered_lipsync_qa.py voice-sample/story_voice.mp4 voice-sample/scene.json \
+          python qa/rendered_lipsync_qa.py voice-sample/story_voice.mp4 voice-sample/scene.json \
             --sample-fps 12 --max-lag-seconds 0.25 \
             --report voice-sample/rendered-lipsync-qa.json
           python - <<'PY'

@@ -22,4 +22,4 @@ The manifest must include:
 - Audio is read locally for checksum verification only; it is not uploaded or transmitted.
 - PASS means metadata and structural checks passed, not that human phonetic labels or boundaries are linguistically correct. Independent review remains mandatory.
 
-Run: python alignment_goldset.py path/to/manifest.json -o validation.json
+Run: python voice/alignment_goldset.py path/to/manifest.json -o validation.json

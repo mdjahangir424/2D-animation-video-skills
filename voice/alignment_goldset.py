@@ -1,5 +1,11 @@
 """Validate provenance, consent, audio integrity and annotations in a Bengali alignment gold set."""
 from __future__ import annotations
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import _paths  # noqa: E402,F401  (adds the project folders)
+
 import argparse, hashlib, json, math
 from datetime import datetime
 from pathlib import Path

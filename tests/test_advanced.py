@@ -79,7 +79,7 @@ def test_short_narration_does_not_truncate_video(tmp_path):
 
 
 def test_all_examples_validate():
-    for path in [ROOT / "demo.json", *sorted((ROOT / "examples").glob("*.json"))]:
+    for path in sorted((ROOT / "examples").glob("*.json")):
         render.load_config(path)
 
 @pytest.mark.parametrize("phonemes", [
