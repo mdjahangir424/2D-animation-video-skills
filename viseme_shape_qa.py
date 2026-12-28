@@ -222,6 +222,12 @@ def viseme_response_timing_diagnostics(samples, *, min_transitions=2,
         if previous_time is not None and timestamp <= previous_time:
             raise ValueError("Response timestamps must be strictly increasing.")
         previous_time = timestamp
+        if features is not None:
+            if not isinstance(features, dict) or not {"width_ratio", "height_ratio"} <= set(features):
+                raise ValueError("Response mouth-shape features must include width_ratio and height_ratio.")
+            feature_values = (float(features["width_ratio"]), float(features["height_ratio"]))
+            if any(not math.isfinite(value) or value <= 0 for value in feature_values):
+                raise ValueError("Response mouth-shape features must be finite and positive.")
         rows.append((timestamp, str(viseme).upper(), features, visibility))
     delays = []
     for index in range(1, len(rows)):
