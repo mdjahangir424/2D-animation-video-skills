@@ -961,6 +961,12 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                 if transition_diagnostics["status"] == "VISEME_TRANSITION_CHANGE_REVIEW":
                     report["warnings"].append(
                         f"{speaker}: decoded mouth geometry changes weakly across authored viseme transitions; review timing, ROI and palette.")
+                from viseme_shape_qa import viseme_class_diagnostics
+                class_diagnostics = viseme_class_diagnostics(
+                    visible_shapes, has_phoneme_timeline=bool(phonemes))
+                if class_diagnostics["status"] == "VISEME_CLASS_SHAPE_REVIEW":
+                    report["warnings"].append(
+                        f"{speaker}: one or more authored viseme classes have weak decoded shape agreement; inspect per-class results.")
                 occlusion_summary = {
                     "minimum_visibility": min(visibility_values) if visibility_values else None,
                     "mean_visibility": round(sum(visibility_values) / len(visibility_values), 4) if visibility_values else None,
@@ -984,6 +990,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                             "phoneme_activity": phoneme_diagnostics,
                             "viseme_shape": shape_diagnostics,
                             "viseme_transition": transition_diagnostics,
+                            "viseme_classes": class_diagnostics,
                         })
                     report["warnings"].append(f"{speaker}: no sufficiently visible mouth ROI samples remain after occlusion filtering or frame clipping.")
                     continue
@@ -997,6 +1004,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                         "phoneme_activity": phoneme_diagnostics,
                             "viseme_shape": shape_diagnostics,
                             "viseme_transition": transition_diagnostics,
+                            "viseme_classes": class_diagnostics,
                     })
                     report["warnings"].append(
                         f"{speaker}: only {len(values)} visible in-dialogue samples; at least {min_samples} are recommended."
@@ -1020,6 +1028,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     "phoneme_activity": phoneme_diagnostics,
                     "viseme_shape": shape_diagnostics,
                     "viseme_transition": transition_diagnostics,
+                            "viseme_classes": class_diagnostics,
                 }
                 if aligned is None:
                     item["status"] = "INSUFFICIENT_VARIATION"
