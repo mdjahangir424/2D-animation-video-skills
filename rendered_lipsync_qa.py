@@ -67,6 +67,37 @@ def _audio_rms(video: Path, fps: float, duration: float, sample_rate: int = 8000
     return levels
 
 
+def _pixel_visibility_ratio(image: Image.Image, skin_color="#F1C29B") -> float:
+    """Measure renderer-character palette coverage inside a decoded mouth ROI.
+
+    Skin pixels plus the renderer's burgundy/pink mouth pixels form a conservative
+    actor-pixel mask. The analyzer normalizes this fraction against the strongest
+    observed sample for the same speaker, so partial pixel occlusion can be estimated
+    without relying only on rectangular foreground bounds.
+    """
+    from PIL import ImageColor
+
+    rgb = image.convert("RGB")
+    try:
+        skin = ImageColor.getrgb(skin_color)
+    except (ValueError, TypeError):
+        skin = ImageColor.getrgb("#F1C29B")
+    pixels = list(rgb.getdata())
+    if not pixels:
+        return 0.0
+
+    def near_skin(pixel):
+        return all(abs(int(pixel[channel]) - skin[channel]) <= 30 for channel in range(3))
+
+    actor_pixels = sum(
+        1 for pixel in pixels
+        if near_skin(pixel)
+        or (pixel[0] >= 65 and pixel[0] > pixel[1] * 1.28
+            and pixel[0] > pixel[2] * 1.12 and pixel[1] < 190)
+    )
+    return actor_pixels / len(pixels)
+
+
 def _mouth_pixel_ratio(image: Image.Image) -> float:
     """Fraction of ROI pixels matching the renderer's burgundy/pink mouth palette."""
     rgb = image.convert("RGB")
@@ -446,7 +477,9 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                         f"{speaker}: no speaking intervals; correlation uses the full scene window."
                     )
                 values, levels, times = [], [], []
-                visibility_values, occluders_seen, unmodelled_seen = [], set(), set()
+                visibility_values, geometric_visibility_values = [], []
+                occluders_seen, unmodelled_seen = set(), set()
+                sample_candidates = []
                 occluded_samples = 0
                 with Image.open(frame_paths[0]) as first:
                     frame_size = first.size
@@ -462,20 +495,42 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                         continue
                     visibility = _occlusion_visibility(scene, object_index, local_time, frame_size, roi, story_config.get("font"))
                     visible_fraction = visibility["visibility"]
-                    visibility_values.append(visible_fraction)
+                    geometric_visibility_values.append(visible_fraction)
                     occluders_seen.update(visibility["occluders"])
                     unmodelled_seen.update(item["type"] for item in visibility["unmodelled"])
-                    if visible_fraction < 0.35:
+                    with Image.open(frame_paths[index]) as frame:
+                        crop = frame.crop(roi)
+                        raw_activity = _mouth_pixel_ratio(crop)
+                        actor_pixel_ratio = _pixel_visibility_ratio(
+                            crop, obj.get("skin", "#F1C29B")
+                        )
+                    sample_candidates.append((
+                        raw_activity, audio[index], round(timestamp, 4),
+                        visible_fraction, actor_pixel_ratio,
+                    ))
+                pixel_reference = max(
+                    (item[4] for item in sample_candidates), default=0.0
+                )
+                for raw_activity, audio_level, sample_time, geometric_visibility, pixel_ratio in sample_candidates:
+                    pixel_visibility = (
+                        min(1.0, pixel_ratio / pixel_reference)
+                        if pixel_reference > 1e-9 else 0.0
+                    )
+                    effective_visibility = min(geometric_visibility, pixel_visibility)
+                    visibility_values.append(effective_visibility)
+                    if effective_visibility < 0.35:
                         occluded_samples += 1
                         continue
-                    with Image.open(frame_paths[index]) as frame:
-                        raw_activity = _mouth_pixel_ratio(frame.crop(roi))
-                    values.append(min(1.0, raw_activity / max(visible_fraction, 1e-6)))
-                    levels.append(audio[index])
-                    times.append(round(timestamp, 4))
+                    values.append(min(1.0, raw_activity / max(effective_visibility, 1e-6)))
+                    levels.append(audio_level)
+                    times.append(sample_time)
                 occlusion_summary = {
                     "minimum_visibility": min(visibility_values) if visibility_values else None,
                     "mean_visibility": round(sum(visibility_values) / len(visibility_values), 4) if visibility_values else None,
+                    "minimum_geometric_visibility": min(geometric_visibility_values) if geometric_visibility_values else None,
+                    "mean_geometric_visibility": round(sum(geometric_visibility_values) / len(geometric_visibility_values), 4) if geometric_visibility_values else None,
+                    "pixel_visibility_method": "renderer_skin_and_mouth_palette_coverage_normalized_to_scene_peak",
+                    "pixel_reference_coverage": round(pixel_reference, 6),
                     "sample_count": len(visibility_values),
                     "excluded_samples": occluded_samples,
                     "occluders": sorted(occluders_seen),
@@ -531,10 +586,10 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
             return report
         report["result"] = "PASS_WITH_LIMITATION" if report["warnings"] else "PASS"
         report["limitations"] = [
-            "Foreground occlusion is estimated from conservative bounds for later-drawn people, animals, props and primitive/image objects; this is not pixel-level silhouette segmentation.",
-            "Text and speech-bubble overlays are reported but not geometrically masked; transparent artwork and unusual poses can reduce visibility accuracy.",
+            "Pixel visibility uses renderer skin and mouth-palette coverage normalized to the strongest sample in each speaker/scene; similarly colored foreground artwork can be mistaken for actor pixels.",
+            "Geometric visibility remains a conservative bounds estimate for foreground objects and overlays; exact per-object alpha/silhouette ownership is not reconstructed.",
             "Mouth ROIs follow this renderer's scene geometry, head bob/nod, jump and profile lean; unusual poses can still reduce accuracy.",
-            "The pixel mask detects the renderer's burgundy/pink mouth palette and may not generalize to arbitrary artwork or color themes.",
+            "The mouth-activity mask detects the renderer's burgundy/pink palette; the visibility mask also uses the configured skin color and may not generalize to arbitrary artwork or color themes.",
             "Audio RMS correlation measures activity timing, not phoneme identity, pronunciation, or semantic correctness.",
             "A high correlation is not proof of perceptually correct lip-sync; review representative voiced renders with sound.",
         ]
