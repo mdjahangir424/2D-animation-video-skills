@@ -141,11 +141,11 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
         "errors": [], "warnings": [], "method": "decoded_mouth_roi_color_activity_vs_decoded_audio_rms",
         "claim": "decoded mouth-region pixel activity and audio-energy timing compared; phoneme correctness not verified",
     }
-    if not video.is_file():
-        report["errors"].append("Video file does not exist.")
-        return report
     if not isinstance(story_config, dict) or not isinstance(story_config.get("scenes"), list):
         report["errors"].append("Story config must contain a scenes array.")
+        return report
+    if not video.is_file():
+        report["errors"].append("Video file does not exist.")
         return report
     try:
         metadata = _probe(video)
