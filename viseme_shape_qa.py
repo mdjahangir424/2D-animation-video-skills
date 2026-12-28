@@ -56,7 +56,7 @@ def viseme_shape_diagnostics(samples, *, min_samples=3, log_tolerance=0.85,
 
 def viseme_transition_smoothness_diagnostics(samples, *, min_transitions=3,
                                               max_log_shape_jump=1.10,
-                                              max_sample_gap_seconds=0.20):
+                                              max_sample_gap_seconds=0.20, has_phoneme_timeline=True):
     """Review decoded shape jumps between adjacent authored viseme changes.
 
     Each sample is (timestamp_seconds, expected_viseme, feature_dict). Only
