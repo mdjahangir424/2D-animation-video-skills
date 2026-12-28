@@ -215,3 +215,19 @@ def test_active_shot_uses_renderer_camera_compositing_rule():
     expected = _mouth_roi(actor, (128, 128), shot_only, 0.5)
     actual = _mouth_roi(actor, (128, 128), shot_and_camera, 0.5)
     assert actual == expected
+
+
+def test_analyzer_keeps_visibility_report_when_mouth_is_fully_occluded(tmp_path):
+    video = _fixture_video(tmp_path)
+    story = _story()
+    story["scenes"][0]["objects"].append({
+        "type": "person", "name": "Foreground", "preset": "boy",
+        "x": 64, "y": 120, "size": 100,
+    })
+    report = analyze_rendered_lipsync(video, story, min_samples=12)
+    assert report["result"] == "PASS_WITH_LIMITATION"
+    character = report["characters"][0]
+    assert character["status"] == "OCCLUDED_OR_INSUFFICIENT_VISIBLE_ROI"
+    assert character["occlusion"]["minimum_visibility"] < 0.35
+    assert character["occlusion"]["excluded_samples"] > 0
+    assert "Foreground" in character["occlusion"]["occluders"]
