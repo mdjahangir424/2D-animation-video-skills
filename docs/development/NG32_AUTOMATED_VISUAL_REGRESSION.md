@@ -11,7 +11,7 @@
 ## Usage
 
 ```bash
-python visual_regression_compare.py approved_reference.mp4 candidate.mp4 \
+python qa/visual_regression_compare.py approved_reference.mp4 candidate.mp4 \
   --sample-interval 1 \
   --contact-sheet artifacts/regression-comparison.png \
   --report artifacts/regression-report.json

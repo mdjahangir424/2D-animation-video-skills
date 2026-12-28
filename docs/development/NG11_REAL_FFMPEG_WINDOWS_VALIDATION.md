@@ -44,7 +44,7 @@ For a reproducible comparison, record:
    Task Manager. Keep the `output.checkpoint` directory.
 4. Run the exact same command again. Confirm that the reported
    `resumed_from_frame` is greater than zero and that the output MP4 is created.
-5. Run `python media_qa.py output.mp4` and play the MP4 from beginning to end.
+5. Run `python qa/media_qa.py output.mp4` and play the MP4 from beginning to end.
 6. Run the benchmark command and save the JSON report with the hardware details.
 
 A Ctrl+C/Task Manager stop validates process interruption only. A real power-loss

@@ -120,7 +120,7 @@ def test_cli_writes_valid_json_report(tmp_path):
     report_path = tmp_path / "report.json"
     gold.write_text(json.dumps(reference, ensure_ascii=False), encoding="utf-8")
     candidate.write_text(json.dumps(hypothesis, ensure_ascii=False), encoding="utf-8")
-    script = Path(__file__).resolve().parents[1] / "alignment_benchmark.py"
+    script = Path(__file__).resolve().parents[1] / "voice" / "alignment_benchmark.py"
     subprocess.run(
         [sys.executable, str(script), str(gold), str(candidate), "-o", str(report_path)],
         check=True, capture_output=True, text=True,

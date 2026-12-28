@@ -42,7 +42,7 @@ Each built-in character preset now has a deterministic performance profile for b
 
 The action timeline also supports reusable `walk_start`, `walk_stop`, `run_start`, `run_stop`, `turn_left`, `turn_right`, `wave`, `point`, `clap`, `happy_reaction`, `sad_reaction`, `hold_book`, and `release_item` primitives through `performance.expand_primitive(name, at)`. Walk/run state changes are applied by the character timeline rather than requiring a static object flag.
 
-Run `python motion_audit.py project.json` to check action timing and review recurring-character identity/wardrobe changes and approximate character silhouette overlaps. Overlap hints are conservative broad-phase estimates, not pixel-accurate limb collision detection; inspect the rendered frames before accepting a composition.
+Run `python qa/motion_audit.py project.json` to check action timing and review recurring-character identity/wardrobe changes and approximate character silhouette overlaps. Overlap hints are conservative broad-phase estimates, not pixel-accurate limb collision detection; inspect the rendered frames before accepting a composition.
 
 ### Automatic story-driven camera shots
 Script rendering now selects framing from the story beats automatically:
@@ -160,7 +160,7 @@ Any numeric value can animate: `"to": {"x": 800}, "start": 0, "end": 2, "easing"
 ## Bangla speech alignment (optional)
 ```bash
 python -m pip install -r requirements-speech.txt
-python speech_alignment.py narration.wav --model small --output speech_alignment.json
+python voice/speech_alignment.py narration.wav --model small --output speech_alignment.json
 ```
 Needs FFmpeg. eSpeak NG comes with `espeakng-loader` when none is installed. Copy the `phonemes` list to the speaking
 character, converting times to scene-relative. Timings are estimates from Whisper word
@@ -202,7 +202,7 @@ use `image` objects for custom art.
 After rendering, audit the MP4 before delivery:
 
 ```bash
-python media_qa.py output.mp4 --require-audio
+python qa/media_qa.py output.mp4 --require-audio
 ```
 
 The report verifies stream presence and dimensions, checks the audio/video start-time offset (default maximum 0.25 seconds), reports duration mismatch, and decodes the complete file through FFmpeg to detect corrupt frames or packets. Omit `--require-audio` for intentionally silent output. Automated checks cannot judge story quality, character appearance, visual continuity, or whether lip movements look correct; watch the output as a separate review step.
@@ -225,7 +225,7 @@ These checks build multi-scene 640x360, 4-fps story projects, generate a synthet
 Run the motion audit against a scene JSON project:
 
 ```bash
-python motion_audit.py project.json
+python qa/motion_audit.py project.json
 ```
 
 The audit validates action timelines, reports recurring-character identity changes,
@@ -236,7 +236,7 @@ these are geometric estimates; inspect the generated render before changing bloc
 Generate a repeatable character action contact sheet across all built-in presets:
 
 ```bash
-python visual_regression.py --output artifacts/ng2-character-contact-sheet.png
+python qa/visual_regression.py --output artifacts/ng2-character-contact-sheet.png
 ```
 
 The end-to-end GitHub Actions workflow also attaches this sheet to its 1-minute and
@@ -253,7 +253,7 @@ and finite positive `start`/`end` seconds. The hypothesis may include an
 `aligner` name and the reference may include a `reference_id`.
 
 ```bash
-python alignment_benchmark.py gold.json candidate.json --tolerance-ms 50 --minimum-coverage 0.95
+python voice/alignment_benchmark.py gold.json candidate.json --tolerance-ms 50 --minimum-coverage 0.95
 ```
 
 The report includes missing/unexpected IDs, invalid intervals, label mismatches,
@@ -275,10 +275,10 @@ Praat long-format TextGrid `words` and `phones` tiers, and exports normalized
 JSON compatible with `alignment_benchmark.py`.
 
 ```bash
-python bengali_forced_aligner.py narration.wav "বাংলা ট্রান্সক্রিপ্ট এখানে" \
+python voice/bengali_forced_aligner.py narration.wav "বাংলা ট্রান্সক্রিপ্ট এখানে" \
   --aligner-script /path/to/montreal_forced_aligner_bangla/align.py \
   --output aligned.json
-python alignment_benchmark.py gold.json aligned.json
+python voice/alignment_benchmark.py gold.json aligned.json
 ```
 
 The adapter does not download model weights, install Kaldi, or bundle third-party
@@ -295,7 +295,7 @@ against reviewed gold audio before using phone timings for character mouth motio
 
 Before comparing forced aligners, validate recording provenance, consent, transcript, independent annotation review, audio checksum, word/phoneme intervals and speaker ownership:
 
-    python alignment_goldset.py datasets/bn-rural-001/manifest.json -o validation.json
+    python voice/alignment_goldset.py datasets/bn-rural-001/manifest.json -o validation.json
 
 See docs/BENGALI_ALIGNMENT_GOLDSET.md for the manifest contract. Keep private audio out of Git; the validator reads it locally only to verify SHA-256 and never uploads it. A passing report is structural validation, not proof of linguistic annotation accuracy.
 
@@ -306,7 +306,7 @@ narration and dialogue. Install `requirements-voice.txt`, set `ELEVENLABS_API_KE
 then enroll a clean recording of your own voice:
 
 ```bash
-python voice_profile.py enroll path/to/my_voice_sample.mp3 --name "My Bengali Voice" --confirm-own-voice
+python voice/voice_profile.py enroll path/to/my_voice_sample.mp3 --name "My Bengali Voice" --confirm-own-voice
 python story.py script.txt output.mp4 --voice
 ```
 
@@ -356,13 +356,13 @@ or guaranteed expressive control. Keep markers balanced and review the rendered 
 
 ### Audio quality and synchronization QA (NG-7)
 
-Run `python audio_qa.py output.mp4` to report integrated loudness (LUFS), loudness range,
+Run `python qa/audio_qa.py output.mp4` to report integrated loudness (LUFS), loudness range,
 true/sample peaks, RMS level and silence intervals. Warnings identify levels that need
-listening review; the tool never changes the audio. Run `python media_qa.py output.mp4
+listening review; the tool never changes the audio. Run `python qa/media_qa.py output.mp4
 --require-audio` alongside it to check audio/video stream presence, start offset,
 duration difference and full-file decoding. These checks do not claim perceptual
 mix quality or phoneme-accurate lip-sync; review the rendered result by listening.
-See `docs/NG7_AUDIO_QA.md`.
+See `docs/development/NG7_AUDIO_QA.md`.
 
 ### NG-8 render performance and failure-safe recovery
 
@@ -387,7 +387,7 @@ memory. It excludes FFmpeg encoding and audio muxing. Failure-safe finalization 
 not frame-level resume; interrupted renders must currently be restarted. Run the
 full 1-minute and 5-minute E2E tests and perform a real Windows hardware benchmark
 before accepting performance claims.
-See `docs/NG8_RENDER_PERFORMANCE_RECOVERY.md`.
+See `docs/development/NG8_RENDER_PERFORMANCE_RECOVERY.md`.
 
 ### NG-9 frame-level checkpoint recovery
 
@@ -403,7 +403,7 @@ frames. The checkpoint fingerprint includes project settings and referenced asse
 content; changed inputs require `--reset`. Use `--checkpoint-dir PATH` to choose
 another location. Checkpoint PNGs require substantial disk space at high resolutions.
 The final MP4 is assembled and audio muxed only after all frames are available.
-See `docs/NG9_FRAME_CHECKPOINT_RECOVERY.md`.
+See `docs/development/NG9_FRAME_CHECKPOINT_RECOVERY.md`.
 
 ### NG-10 integrated resumable render and interruption recovery
 
@@ -417,7 +417,7 @@ python scripts/render_checkpoint.py project.json output.mp4
 If interrupted, rerun the same command to reuse completed frames. The E2E
 workflow now runs a simulated mid-render interruption/resume integration test
 alongside the 1-minute and 5-minute render checks. See
-`docs/NG10_RESUMABLE_RENDER_INTEGRATION.md`.
+`docs/development/NG10_RESUMABLE_RENDER_INTEGRATION.md`.
 
 
 
@@ -444,7 +444,7 @@ python scripts/render_recovery_benchmark.py project.json output.mp4 --report art
 
 The report records platform, CPU count, Python/FFmpeg versions, elapsed time,
 end-to-end FPS, output/checkpoint sizes, resume cursor, and media QA. Follow
-`docs/NG11_REAL_FFMPEG_WINDOWS_VALIDATION.md` for the Windows interruption checklist
+`docs/development/NG11_REAL_FFMPEG_WINDOWS_VALIDATION.md` for the Windows interruption checklist
 and the required hardware details. CI does not replace a real Windows hardware test.
 
 
@@ -464,14 +464,14 @@ Project files currently preserve scene configuration, not uploaded audio/font/im
 
 The Studio's **মিডিয়া ও অ্যাসেট** panel audits local audio, music, font and scene image references. If a JSON project was moved to another computer and media paths are missing, select the replacement file for each missing reference and choose **মিডিয়া রিলিংক করুন**. When all local files are available, export **সম্পূর্ণ প্রজেক্ট + মিডিয়া ডাউনলোড (.zip)**. Open the ZIP on another computer to restore the project and its media together. JSON-only export remains available when media is managed separately.
 
-The portable ZIP stores `project.json`, a SHA-256 `asset_manifest.json`, and deduplicated files under `assets/`. Import rejects path traversal, unexpected paths, excessive archive sizes/counts and checksum mismatches. Remote HTTP(S), data and blob URLs remain external; they are not downloaded. Bundle limits are 512 MB total, 200 MB per asset and 500 assets. This is a local portable bundle, not cloud sync or a persistent media library. See `docs/NG13_ASSET_MANAGEMENT.md`.
+The portable ZIP stores `project.json`, a SHA-256 `asset_manifest.json`, and deduplicated files under `assets/`. Import rejects path traversal, unexpected paths, excessive archive sizes/counts and checksum mismatches. Remote HTTP(S), data and blob URLs remain external; they are not downloaded. Bundle limits are 512 MB total, 200 MB per asset and 500 assets. This is a local portable bundle, not cloud sync or a persistent media library. See `docs/development/NG13_ASSET_MANAGEMENT.md`.
 
 
 ## NG-14 multi-track timeline editor
 
-The Studio timeline presents Video, Character, Dialogue, Voice, Music and SFX tracks on one cumulative project-time axis. Dialogue and SFX clips can be selected and moved or trimmed using absolute seconds; edits are converted back to scene-local timestamps and constrained to the owning scene. Video, character, voice and music tracks are currently read-only. See `docs/NG14_MULTITRACK_TIMELINE.md` for supported operations and limitations.
+The Studio timeline presents Video, Character, Dialogue, Voice, Music and SFX tracks on one cumulative project-time axis. Dialogue and SFX clips can be selected and moved or trimmed using absolute seconds; edits are converted back to scene-local timestamps and constrained to the owning scene. Video, character, voice and music tracks are currently read-only. See `docs/development/NG14_MULTITRACK_TIMELINE.md` for supported operations and limitations.
 
 
 ## NG-15 interactive timeline controls
 
-The Studio shows synchronized visual lanes for Video, Character, Dialogue, Voice, Music and SFX. Dialogue and SFX support move/trim, split, duplicate and delete operations; clip edits are restricted to the owning scene. Voice and Music have independent linear gain controls. FFmpeg-generated RMS samples provide a compact waveform preview when the media can be decoded. The timeline currently uses Streamlit controls and visual clip bars, not pointer-driven drag-and-drop. See `docs/NG15_INTERACTIVE_TIMELINE.md`.
+The Studio shows synchronized visual lanes for Video, Character, Dialogue, Voice, Music and SFX. Dialogue and SFX support move/trim, split, duplicate and delete operations; clip edits are restricted to the owning scene. Voice and Music have independent linear gain controls. FFmpeg-generated RMS samples provide a compact waveform preview when the media can be decoded. The timeline currently uses Streamlit controls and visual clip bars, not pointer-driven drag-and-drop. See `docs/development/NG15_INTERACTIVE_TIMELINE.md`.

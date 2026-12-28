@@ -2,6 +2,12 @@
 """Measure rendered audio loudness, peaks, clipping risk, silence, and decode health."""
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import _paths  # noqa: E402,F401  (adds the project folders)
+
 import argparse
 import array
 import math

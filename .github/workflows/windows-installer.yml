@@ -56,13 +56,16 @@ jobs:
         shell: pwsh
         run: |
           conda run --name animation-build pyinstaller --noconfirm --clean --onedir --name BanglaAnimationStudio `
+            --paths . --paths engine --paths direction --paths audio --paths voice --paths studio --paths qa `
             --collect-all streamlit --collect-all PIL --collect-all edge_tts `
             --collect-all faster_whisper --collect-all ctranslate2 --collect-all onnxruntime `
             --collect-all phonemizer --collect-all espeakng_loader `
             --collect-all segments --collect-all csvw --collect-all language_tags `
             --hidden-import render --hidden-import lip_sync --hidden-import characters --hidden-import environments --hidden-import animals --hidden-import weather --hidden-import sfx --hidden-import story --hidden-import editor --hidden-import speech_alignment --hidden-import tts `
-            --add-data "app.py;." --add-data "render.py;." --add-data "lip_sync.py;." `
-            --add-data "characters.py;." --add-data "environments.py;." --add-data "animals.py;." --add-data "weather.py;." --add-data "sfx.py;." --add-data "story.py;." --add-data "editor.py;." --add-data "speech_alignment.py;." --add-data "tts.py;." --add-data "assets;assets" `
+            --add-data "app.py;." --add-data "render.py;." --add-data "engine/lip_sync.py;." `
+            --add-data "engine/characters.py;." --add-data "engine/environments.py;." --add-data "engine/animals.py;." --add-data "engine/weather.py;." --add-data "audio/sfx.py;." --add-data "story.py;." --add-data "studio/editor.py;." --add-data "voice/speech_alignment.py;." --add-data "voice/tts.py;." --add-data "assets;assets" `
+            --add-data "_paths.py;." --hidden-import _paths `
+            --add-data "studio/timeline_component;timeline_component" `
             --add-binary "packaging\bin\ffmpeg.exe;." `
             --add-binary "packaging\bin\ffprobe.exe;." `
             packaging\windows_launcher.py
