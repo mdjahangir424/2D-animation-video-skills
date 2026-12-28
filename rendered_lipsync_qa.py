@@ -892,7 +892,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                             "occlusion": occlusion_summary,
                             "turn_taking": turn_diagnostics,
                             "phoneme_activity": phoneme_diagnostics,
-                            "viseme_shape": shape_diagnostics,
+                            "viseme_shape": shape_diagnostics,\n                            "viseme_transition_smoothness": transition_diagnostics,
                         })
                     report["warnings"].append(f"{speaker}: no sufficiently visible mouth ROI samples remain after occlusion filtering or frame clipping.")
                     continue
