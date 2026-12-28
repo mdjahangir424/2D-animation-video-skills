@@ -124,7 +124,7 @@ The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compil
 
 ### NG-7 — Render reliability and quality assurance
 - Add frame sampling, black/frozen-frame checks, caption-safe-area checks, visual regression artifacts, memory/performance benchmarks, and resumable rendering.
-- Keep 1/5-minute E2E tests; add a longer benchmark only when CI runtime and artifact storage permit.
+- Keep the 1-minute E2E render as the default CI artifact; do not generate 5-minute MP4s unless the user explicitly requests them.
 - Separate structural QA from human visual review.
 
 ### NG-8 — Windows Studio productization
@@ -199,3 +199,12 @@ A milestone is complete only when:
 - Report effective pixel visibility separately from geometric visibility and retain conservative exclusion of heavily obscured samples.
 - Add regression coverage for partial pixel coverage, palette recognition and end-to-end report metadata.
 - Limitation: color segmentation is not semantic/per-object alpha segmentation; similarly colored foreground artwork and custom palettes can affect accuracy.
+
+
+### NG-41 — Speech-activity-aware decoded lip-sync diagnostics (in progress)
+- Split decoded audio samples within each authored speaking interval into higher-energy (voiced-proxy) and quieter windows using an adaptive RMS threshold.
+- Compare visibility-normalized decoded mouth-pixel activity across both classes; report mouth-active rate during voiced audio, mouth activity during quiet audio, missed-activity rate and unnecessary-activity rate.
+- Keep this as a per-character diagnostic alongside NG-35–NG-40 cross-correlation and visibility evidence; do not silently rewrite animation or audio.
+- Add regression coverage for correct activity contrast, mouth motion during quiet windows, insufficient classes, invalid inputs and analyzer report integration.
+- Limitations: RMS is not a trained voice-activity detector; music, ambience, low-volume speech and compression can affect classification. This does not identify phonemes or certify perceptual lip-sync.
+- Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
