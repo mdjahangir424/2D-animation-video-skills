@@ -153,3 +153,32 @@ def test_rejects_truncated_video_audio_track(tmp_path):
     result = evaluate_human_voice(manifest, tmp_path, scene, video_path=video)
     assert result["result"] == "FAIL"
     assert any("duration differs" in error.lower() for error in result["errors"])
+
+
+def test_rejects_silent_video_audio_track(tmp_path):
+    manifest, scene = _fixture(tmp_path)
+    silent = tmp_path / "silent.wav"
+    _write_tone(silent, 0)
+    video = tmp_path / "silent.mp4"
+    _make_video(video, silent)
+    try:
+        _audio_identity_diagnostics(tmp_path / "human.wav", video)
+    except ValueError as exc:
+        assert "non-silent" in str(exc).lower()
+    else:
+        raise AssertionError("silent rendered audio must be rejected")
+
+
+def test_rejects_video_without_audio_stream(tmp_path):
+    video = tmp_path / "no-audio.mp4"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-y",
+        "-f", "lavfi", "-i", "color=c=black:s=160x120:r=10:d=1",
+        "-an", "-c:v", "mpeg4", str(video),
+    ], check=True, capture_output=True)
+    try:
+        _audio_identity_diagnostics(tmp_path / "human.wav", video)
+    except subprocess.CalledProcessError:
+        pass
+    else:
+        raise AssertionError("video without an audio stream must be rejected")
