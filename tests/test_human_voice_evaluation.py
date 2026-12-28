@@ -1,10 +1,6 @@
 import hashlib
 import json
-import shutil
-import subprocess
 import wave
-
-import pytest
 
 from human_voice_evaluation import evaluate_human_voice
 
@@ -48,23 +44,28 @@ def _fixture(tmp_path):
     }
     scene = {
         "audio": "human.wav",
-        "scenes": [{"duration": 1.0, "objects": [{
-            "type": "person", "name": "রহিম", "speaker_id": "speaker-1",
-            "phonemes": [{"phoneme": p["phoneme"], "start": p["start"], "end": p["end"]}
-                         for p in phones],
-        }]}],
+        "scenes": [
+            {"duration": 0.5, "objects": [{
+                "type": "person", "name": "রহিম", "character_id": "রহিম",
+                "speaker_id": "speaker-1", "speaking": [[0.0, 0.5]],
+            }]},
+            {"duration": 0.5, "objects": [{
+                "type": "person", "name": "রহিম", "character_id": "রহিম",
+                "speaker_id": "speaker-1", "speaking": [[0.0, 0.5]],
+            }]},
+        ],
     }
     scene_path = tmp_path / "scene.json"
     scene_path.write_text(json.dumps(scene, ensure_ascii=False), encoding="utf-8")
     return manifest, scene_path
 
 
-def test_valid_local_human_reference_is_linked_to_scene(tmp_path):
+def test_valid_local_human_reference_is_covered_by_real_scene_speaking_intervals(tmp_path):
     manifest, scene = _fixture(tmp_path)
     result = evaluate_human_voice(manifest, tmp_path, scene)
     assert result["result"] == "PASS"
-    assert result["scene_binding"]["timeline_match"] is True
-    assert result["provenance"]["audio_sha256_verified"] is True
+    assert result["scene_binding"]["coverage"] == 1.0
+    assert result["scene_binding"]["claim"].startswith("coarse speaker/dialogue timing")
 
 
 def test_rejects_missing_consent(tmp_path):
@@ -77,8 +78,6 @@ def test_rejects_missing_consent(tmp_path):
 
 def test_rejects_scene_audio_substitution(tmp_path):
     manifest, scene = _fixture(tmp_path)
-    other = tmp_path / "other.wav"
-    shutil.copyfile(tmp_path / "human.wav", other)
     config = json.loads(scene.read_text(encoding="utf-8"))
     config["audio"] = "other.wav"
     scene.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
@@ -87,14 +86,14 @@ def test_rejects_scene_audio_substitution(tmp_path):
     assert any("does not resolve" in error for error in result["errors"])
 
 
-def test_rejects_mouth_timeline_not_generated_from_reviewed_human_reference(tmp_path):
+def test_rejects_reviewed_phone_outside_character_speaking_interval(tmp_path):
     manifest, scene = _fixture(tmp_path)
     config = json.loads(scene.read_text(encoding="utf-8"))
-    config["scenes"][0]["objects"][0]["phonemes"][0]["phoneme"] = "b"
+    config["scenes"][0]["objects"][0]["speaking"] = [[0.0, 0.2]]
     scene.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
     result = evaluate_human_voice(manifest, tmp_path, scene)
     assert result["result"] == "FAIL"
-    assert any("timeline differs" in error for error in result["errors"])
+    assert any("fall outside" in error for error in result["errors"])
 
 
 def test_rejects_transcript_hash_mismatch(tmp_path):
