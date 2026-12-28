@@ -400,6 +400,78 @@ def _best_alignment(mouth, audio, max_lag_frames):
     return best
 
 
+
+def _speech_activity_diagnostics(mouth_activity, audio_rms, *,
+                                 audio_floor=0.008, mouth_floor=0.002,
+                                 audio_relative_threshold=0.12,
+                                 mouth_relative_threshold=0.20,
+                                 min_class_samples=3):
+    """Compare visible mouth activity during voiced and quiet in-dialogue windows.
+
+    Audio RMS is only a conservative energy proxy, not a voice-activity detector.
+    Mouth activity is the decoded burgundy/pink pixel ratio after visibility
+    normalization. The function is deterministic and does not modify either signal.
+    """
+    if len(mouth_activity) != len(audio_rms):
+        raise ValueError("Mouth and audio arrays must have equal lengths.")
+    if len(mouth_activity) < 3:
+        raise ValueError("At least three paired samples are required.")
+    settings = (audio_floor, mouth_floor, audio_relative_threshold,
+                mouth_relative_threshold)
+    if any(not math.isfinite(float(value)) or float(value) < 0 for value in settings):
+        raise ValueError("Activity thresholds must be finite and non-negative.")
+    if min_class_samples < 1:
+        raise ValueError("min_class_samples must be positive.")
+    mouth = [float(value) for value in mouth_activity]
+    audio = [float(value) for value in audio_rms]
+    if any(not math.isfinite(value) or value < 0 for value in mouth + audio):
+        raise ValueError("Activity samples must be finite and non-negative.")
+
+    audio_threshold = max(float(audio_floor), max(audio) * float(audio_relative_threshold))
+    mouth_threshold = max(
+        float(mouth_floor),
+        min(mouth) + (max(mouth) - min(mouth)) * float(mouth_relative_threshold),
+    )
+    voiced = [i for i, value in enumerate(audio) if value >= audio_threshold]
+    quiet = [i for i, value in enumerate(audio) if value < audio_threshold]
+    mouth_open = [value >= mouth_threshold for value in mouth]
+
+    def rate(indices):
+        return (sum(1 for index in indices if mouth_open[index]) / len(indices)
+                if indices else None)
+
+    voiced_rate, quiet_rate = rate(voiced), rate(quiet)
+    if len(voiced) < min_class_samples:
+        status = "INSUFFICIENT_VOICED_SAMPLES"
+    elif len(quiet) < min_class_samples:
+        status = "INSUFFICIENT_QUIET_SAMPLES"
+    elif voiced_rate >= 0.5 and quiet_rate <= 0.5:
+        status = "ACTIVITY_CONTRAST_OBSERVED"
+    else:
+        status = "ACTIVITY_MISMATCH_REVIEW"
+    return {
+        "status": status,
+        "method": "adaptive_audio_rms_threshold_vs_visibility_normalized_mouth_pixel_activity",
+        "sample_count": len(mouth),
+        "voiced_sample_count": len(voiced),
+        "quiet_sample_count": len(quiet),
+        "audio_rms_threshold": round(audio_threshold, 6),
+        "mouth_activity_threshold": round(mouth_threshold, 6),
+        "mouth_active_rate_during_voiced_audio": (
+            round(voiced_rate, 4) if voiced_rate is not None else None
+        ),
+        "mouth_active_rate_during_quiet_audio": (
+            round(quiet_rate, 4) if quiet_rate is not None else None
+        ),
+        "missed_mouth_activity_rate_during_voiced_audio": (
+            round(1.0 - voiced_rate, 4) if voiced_rate is not None else None
+        ),
+        "unnecessary_mouth_activity_rate_during_quiet_audio": (
+            round(quiet_rate, 4) if quiet_rate is not None else None
+        ),
+    }
+
+
 def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                              max_lag_seconds=0.25, min_samples=12,
                              min_correlation=0.20):
@@ -569,6 +641,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     "best_alignment": aligned,
                     "timestamps_seconds": times,
                     "occlusion": occlusion_summary,
+                    "speech_activity": _speech_activity_diagnostics(values, levels),
                 }
                 if aligned is None:
                     item["status"] = "INSUFFICIENT_VARIATION"
@@ -591,6 +664,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
             "Mouth ROIs follow this renderer's scene geometry, head bob/nod, jump and profile lean; unusual poses can still reduce accuracy.",
             "The mouth-activity mask detects the renderer's burgundy/pink palette; the visibility mask also uses the configured skin color and may not generalize to arbitrary artwork or color themes.",
             "Audio RMS correlation measures activity timing, not phoneme identity, pronunciation, or semantic correctness.",
+            "Speech/quiet classification uses adaptive RMS energy thresholds, not a trained voice-activity detector; music, ambience and low-volume speech can affect the split.",
             "A high correlation is not proof of perceptually correct lip-sync; review representative voiced renders with sound.",
         ]
         return report
