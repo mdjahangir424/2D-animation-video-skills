@@ -10,6 +10,3 @@ render-output/
 smoke-output/
 e2e-output/
 installer-output/
-*.mp4
-*.wav
-*.webm
