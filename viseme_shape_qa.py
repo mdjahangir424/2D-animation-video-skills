@@ -177,3 +177,124 @@ def viseme_transition_diagnostics(samples, *, min_transitions=2,
         "status": "VISEME_TRANSITION_PATTERN_OBSERVED" if sum(changed)/len(changed) >= 0.5 else "VISEME_TRANSITION_CHANGE_REVIEW",
     })
     return result
+
+
+
+def viseme_response_timing_diagnostics(samples, *, min_transitions=2,
+                                        max_response_seconds=0.20,
+                                        max_sample_gap_seconds=0.25,
+                                        min_visibility=0.35,
+                                        has_phoneme_timeline=True):
+    """Estimate decoded shape response delay after sampled authored viseme changes.
+
+    The first decoded sample carrying the new authored class is the timing anchor.
+    A response is observed when a later visible sample is geometrically closer to
+    the new class profile than to the preceding class profile. This is a bounded
+    renderer-specific heuristic, not an acoustic or perceptual lip-sync measure.
+    """
+    if min_transitions < 1:
+        raise ValueError("Minimum transition count must be positive.")
+    settings = (max_response_seconds, max_sample_gap_seconds, min_visibility)
+    if any(not math.isfinite(float(value)) for value in settings):
+        raise ValueError("Response timing settings must be finite.")
+    if max_response_seconds < 0 or max_sample_gap_seconds <= 0 or not 0 <= min_visibility <= 1:
+        raise ValueError("Response timing thresholds are outside their valid ranges.")
+    result = {
+        "method": "decoded_shape_preference_delay_after_sampled_authored_viseme_change",
+        "candidate_transition_count": 0, "evaluated_transition_count": 0,
+        "excluded_low_visibility_count": 0, "excluded_timestamp_gap_count": 0,
+        "missing_shape_count": 0, "delayed_transition_count": 0,
+        "mean_response_delay_seconds": None, "max_response_delay_seconds": None,
+        "transitions": [],
+    }
+    if not has_phoneme_timeline:
+        result["status"] = "NO_PHONEME_TIMELINE"
+        return result
+    rows = []
+    previous_time = None
+    for sample in samples:
+        if not isinstance(sample, (list, tuple)) or len(sample) != 4:
+            raise ValueError("Each response sample must contain timestamp, viseme, features and visibility.")
+        timestamp, viseme, features, visibility = sample
+        timestamp, visibility = float(timestamp), float(visibility)
+        if not math.isfinite(timestamp) or not math.isfinite(visibility) or not 0 <= visibility <= 1:
+            raise ValueError("Timestamps and visibility must be finite; visibility must be between 0 and 1.")
+        if previous_time is not None and timestamp <= previous_time:
+            raise ValueError("Response timestamps must be strictly increasing.")
+        previous_time = timestamp
+        if features is not None:
+            if not isinstance(features, dict) or not {"width_ratio", "height_ratio"} <= set(features):
+                raise ValueError("Response mouth-shape features must include width_ratio and height_ratio.")
+            feature_values = (float(features["width_ratio"]), float(features["height_ratio"]))
+            if any(not math.isfinite(value) or value <= 0 for value in feature_values):
+                raise ValueError("Response mouth-shape features must be finite and positive.")
+        rows.append((timestamp, str(viseme).upper(), features, visibility))
+    delays = []
+    for index in range(1, len(rows)):
+        old_time, old_viseme, _, _ = rows[index - 1]
+        new_time, new_viseme, new_features, new_visibility = rows[index]
+        if old_viseme == new_viseme:
+            continue
+        result["candidate_transition_count"] += 1
+        if new_time - old_time > max_sample_gap_seconds:
+            result["excluded_timestamp_gap_count"] += 1
+            continue
+        if new_visibility < min_visibility:
+            result["excluded_low_visibility_count"] += 1
+            continue
+        if new_features is None:
+            result["missing_shape_count"] += 1
+            continue
+        observed_delay = None
+        for timestamp, viseme, features, visibility in rows[index:]:
+            if timestamp - new_time > max_response_seconds:
+                break
+            if viseme != new_viseme:
+                break
+            if visibility < min_visibility or features is None:
+                continue
+            values = (float(features["width_ratio"]), float(features["height_ratio"]))
+            if any(not math.isfinite(value) or value <= 0 for value in values):
+                raise ValueError("Response mouth-shape features must be finite and positive.")
+            new_error = _shape_error(new_viseme, features)
+            old_error = _shape_error(old_viseme, features)
+            if new_error <= old_error:
+                observed_delay = timestamp - new_time
+                break
+        if observed_delay is None:
+            result["delayed_transition_count"] += 1
+            result["transitions"].append({
+                "from_viseme": old_viseme, "to_viseme": new_viseme,
+                "anchor_time_seconds": round(new_time, 4),
+                "response_delay_seconds": None, "status": "RESPONSE_NOT_OBSERVED_WITHIN_WINDOW",
+            })
+        else:
+            delays.append(observed_delay)
+            result["transitions"].append({
+                "from_viseme": old_viseme, "to_viseme": new_viseme,
+                "anchor_time_seconds": round(new_time, 4),
+                "response_delay_seconds": round(observed_delay, 4),
+                "status": "SHAPE_RESPONSE_OBSERVED",
+            })
+    result["evaluated_transition_count"] = len(delays) + result["delayed_transition_count"]
+    if result["evaluated_transition_count"] < min_transitions:
+        result["status"] = ("NO_VISEME_TRANSITIONS" if not result["candidate_transition_count"]
+                            else "INSUFFICIENT_VISIBLE_TRANSITIONS")
+        return result
+    result.update({
+        "mean_response_delay_seconds": round(sum(delays) / len(delays), 4) if delays else None,
+        "max_response_delay_seconds": round(max(delays), 4) if delays else None,
+        "status": ("VISEME_RESPONSE_TIMING_OBSERVED"
+                   if result["delayed_transition_count"] == 0
+                   else "VISEME_RESPONSE_TIMING_REVIEW"),
+    })
+    return result
+
+
+def _shape_error(viseme, features):
+    width, height = float(features["width_ratio"]), float(features["height_ratio"])
+    if not math.isfinite(width) or not math.isfinite(height) or width <= 0 or height <= 0:
+        raise ValueError("Response mouth-shape features must be finite and positive.")
+    expected_width, expected_height = _expected_profile(viseme)
+    return (abs(math.log(width / expected_width))
+            + abs(math.log(height / expected_height))) / 2

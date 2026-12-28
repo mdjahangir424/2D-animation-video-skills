@@ -264,3 +264,12 @@ A milestone is complete only when:
 - Add regression coverage for matching classes, class-specific mismatch, insufficient/missing timelines, invalid features and decoded-report integration.
 - Limitations: uses renderer-specific mouth-palette bounding boxes and authored viseme labels; class counts depend on visible decoded samples and timeline coverage. It is not semantic mouth recognition, phoneme correctness or perceptual lip-sync certification.
 - Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
+
+
+### NG-49 — Viseme response timing QA (feature branch; validation pending)
+- Estimate decoded mouth-shape response delay after sampled authored viseme-class changes by comparing the decoded shape's error against the previous and new renderer viseme profiles.
+- Report candidate/evaluated transitions, low-visibility and timestamp-gap exclusions, missing shapes, per-transition response delay, and bounded-window review statuses.
+- Preserve NG-45 per-class shape accuracy and NG-47 transition-change diagnostics; keep the new analysis read-only.
+- Add regression tests for immediate response, delayed response, unobserved response, missing/insufficient data, invalid timestamps/features, and analyzer integration.
+- Limitations: the anchor is the first decoded sample carrying the new authored class, so timing resolution is limited by sample rate; geometry is renderer-specific and does not establish acoustic phoneme correctness or perceptual lip-sync.
+- Storage policy: Python tests remain enabled; E2E rendering remains limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.

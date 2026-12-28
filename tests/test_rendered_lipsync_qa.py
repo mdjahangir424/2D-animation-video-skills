@@ -684,3 +684,61 @@ def test_analyzer_includes_viseme_class_diagnostics(tmp_path):
     classes = report["characters"][0]["viseme_classes"]
     assert classes["class_count"] > 0
     assert classes["sample_count"] > 0
+
+
+
+def test_viseme_response_timing_observes_immediate_and_delayed_shape_response():
+    from viseme_shape_qa import viseme_response_timing_diagnostics, _expected_profile
+    rest = _expected_profile("REST")
+    aa = _expected_profile("AA")
+    result = viseme_response_timing_diagnostics([
+        (0.0, "REST", {"width_ratio": rest[0], "height_ratio": rest[1]}, 1.0),
+        (0.1, "AA", {"width_ratio": aa[0], "height_ratio": aa[1]}, 1.0),
+        (0.2, "AA", {"width_ratio": aa[0], "height_ratio": aa[1]}, 1.0),
+        (0.3, "REST", {"width_ratio": aa[0], "height_ratio": aa[1]}, 1.0),
+        (0.4, "REST", {"width_ratio": rest[0], "height_ratio": rest[1]}, 1.0),
+    ], min_transitions=2)
+    assert result["status"] == "VISEME_RESPONSE_TIMING_OBSERVED"
+    assert result["evaluated_transition_count"] == 2
+    assert result["transitions"][0]["response_delay_seconds"] == 0.0
+    assert result["transitions"][1]["response_delay_seconds"] == 0.1
+
+
+def test_viseme_response_timing_reports_unobserved_and_exclusions():
+    from viseme_shape_qa import viseme_response_timing_diagnostics, _expected_profile
+    rest = _expected_profile("REST")
+    result = viseme_response_timing_diagnostics([
+        (0.0, "REST", {"width_ratio": rest[0], "height_ratio": rest[1]}, 1.0),
+        (0.1, "AA", {"width_ratio": rest[0], "height_ratio": rest[1]}, 1.0),
+        (0.2, "REST", None, 0.2),
+        (0.8, "O", None, 1.0),
+    ], min_transitions=1)
+    assert result["delayed_transition_count"] == 1
+    assert result["excluded_low_visibility_count"] == 1
+    assert result["excluded_timestamp_gap_count"] == 1
+    assert result["status"] == "VISEME_RESPONSE_TIMING_REVIEW"
+
+
+def test_viseme_response_timing_handles_missing_timeline_and_invalid_inputs():
+    import pytest
+    from viseme_shape_qa import viseme_response_timing_diagnostics
+    assert viseme_response_timing_diagnostics([], has_phoneme_timeline=False)["status"] == "NO_PHONEME_TIMELINE"
+    with pytest.raises(ValueError, match="strictly increasing"):
+        viseme_response_timing_diagnostics([
+            (0.1, "REST", {"width_ratio": .1, "height_ratio": .1}, 1),
+            (0.1, "AA", {"width_ratio": .2, "height_ratio": .2}, 1)])
+    with pytest.raises(ValueError, match="finite and positive"):
+        viseme_response_timing_diagnostics([
+            (0, "REST", {"width_ratio": 0, "height_ratio": .1}, 1),
+            (.1, "AA", {"width_ratio": .2, "height_ratio": .2}, 1)])
+
+
+def test_analyzer_includes_viseme_response_timing_diagnostics(tmp_path):
+    video = _fixture_video(tmp_path)
+    story = _story()
+    story["scenes"][0]["objects"][0]["phonemes"] = [
+        {"start": i * .25, "end": (i + 1) * .25,
+         "phoneme": "a" if i % 2 == 0 else "m"} for i in range(8)]
+    report = analyze_rendered_lipsync(video, story, min_samples=3)
+    assert "viseme_response_timing" in report["characters"][0]
+    assert report["characters"][0]["viseme_response_timing"]["candidate_transition_count"] > 0
