@@ -6,11 +6,12 @@
 - Keep `main` protected; never merge or push roadmap changes to it without the user's explicit approval.
 - Preserve existing script syntax, JSON scene format, Bengali font support, Windows packaging, and current rendering behavior unless a tested additive change is explicitly approved.
 - Every milestone must include unit tests, regression tests, a rendered sample, and a review of the actual output. Passing CI alone is not a visual-quality sign-off.
+- Storage policy: keep Python tests enabled and limit automated E2E video rendering to 1 minute. Do not generate 5-minute MP4 artifacts unless the user explicitly requests them.
 - Keep optional network services optional. Offline/local rendering must remain possible.
 
 ## Baseline observed before development
 
-The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compiler, six character presets, gesture and expression timelines, story-driven camera shots, recurring-character stage continuity, Bengali voice generation, estimated phoneme timelines, scene ambience, media decode QA, and 1/5-minute render tests. Current phoneme timing is estimated rather than forced alignment. The local Streamlit MVP is template-driven and does not semantically understand arbitrary stories or generate custom artwork.
+The existing engine already has a Pillow/FFmpeg renderer, dialogue-script compiler, six character presets, gesture and expression timelines, story-driven camera shots, recurring-character stage continuity, Bengali voice generation, estimated phoneme timelines, scene ambience, media decode QA, and a 1-minute E2E render workflow. Older 5-minute workflow references below are historical; 5-minute MP4 artifacts are not part of current validation. Current phoneme timing is estimated rather than forced alignment. The local Streamlit MVP is template-driven and does not semantically understand arbitrary stories or generate custom artwork.
 
 ## Milestones
 
@@ -248,34 +249,38 @@ A milestone is complete only when:
 - Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
 
 
-### NG-47 — Viseme transition smoothness QA
+### NG-47 — Viseme transition smoothness QA (merged to main; PR #102)
 - Compare decoded mouth geometry across adjacent authored viseme changes.
 - Exclude low-visibility samples and pairs separated by large timestamp gaps.
 - Report transition counts, exclusions, missing shapes, width/height deltas and review status.
 - Read-only; does not alter phoneme timing, viseme mapping, audio or animation.
+- Validation: Python CI and 1-minute E2E render/media QA passed on the PR head; squash-merged to `main` as PR #102.
 - Limitation: renderer-specific bounding-box heuristic, not perceptual smoothness certification.
 - E2E rendering remains limited to 1 minute; do not generate 5-minute MP4 artifacts unless explicitly requested.
 
 
-### NG-48 — Per-viseme class shape accuracy QA (feature branch; validation pending)
+### NG-48 — Per-viseme class shape accuracy QA (merged to main; PR #103)
 - Extend the NG-45 aggregate decoded mouth-shape comparison with per-authored-viseme class sample counts, match rates and mean log-shape errors.
 - Flag individual classes with weak decoded geometry agreement so one strong class cannot hide a weak class in the aggregate score.
 - Preserve NG-45 aggregate results and NG-46/NG-47 diagnostics; keep all analysis read-only.
 - Add regression coverage for matching classes, class-specific mismatch, insufficient/missing timelines, invalid features and decoded-report integration.
 - Limitations: uses renderer-specific mouth-palette bounding boxes and authored viseme labels; class counts depend on visible decoded samples and timeline coverage. It is not semantic mouth recognition, phoneme correctness or perceptual lip-sync certification.
+- Validation: exact-head Python CI and 1-minute E2E story render/media QA passed; squash-merged to `main` as PR #103.
 - Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
 
 
-### NG-49 — Viseme response timing QA (feature branch; validation pending)
+### NG-49 — Viseme response timing QA (merged to main; PR #104)
 - Estimate decoded mouth-shape response delay after sampled authored viseme-class changes by comparing the decoded shape's error against the previous and new renderer viseme profiles.
 - Report candidate/evaluated transitions, low-visibility and timestamp-gap exclusions, missing shapes, per-transition response delay, and bounded-window review statuses.
 - Preserve NG-45 per-class shape accuracy and NG-47 transition-change diagnostics; keep the new analysis read-only.
 - Add regression tests for immediate response, delayed response, unobserved response, missing/insufficient data, invalid timestamps/features, and analyzer integration.
 - Limitations: the anchor is the first decoded sample carrying the new authored class, so timing resolution is limited by sample rate; geometry is renderer-specific and does not establish acoustic phoneme correctness or perceptual lip-sync.
+- Validation: exact-head Python CI and 1-minute E2E story render/media QA passed; squash-merged to `main` as PR #104.
+- Validation: exact-head Python CI #932 and 1-minute E2E #667 passed, including full story render and media QA; squash-merged to `main` as PR #105 (merge commit `5fd2b6f2b0671912164c15805abc98f856aea577`).
 - Storage policy: Python tests remain enabled; E2E rendering remains limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
 
 
-### NG-50 — Viseme hold stability QA (feature branch; validation pending)
+### NG-50 — Viseme hold stability QA (merged to main; PR #105)
 - Measure decoded mouth-shape agreement and within-run error drift during contiguous authored viseme holds.
 - Report candidate/evaluated hold runs, sample counts, duration, mean/max log-shape error, drift, match rate, and exclusions for short runs, low visibility and missing shapes.
 - Split runs at authored viseme changes and large timestamp gaps; keep the diagnostic read-only.
