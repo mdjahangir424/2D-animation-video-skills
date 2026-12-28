@@ -129,7 +129,7 @@ def _mouth_roi(obj: dict, frame_size: tuple[int, int], scene: dict | None = None
             x, y, scale = (x - left) * zoom, (y - top) * zoom, scale * zoom
 
         camera = scene.get("camera") or {}
-        if camera:
+        if camera and not view:
             start = float(camera.get("start", 0))
             end = float(camera.get("end", duration))
             from render import ease
@@ -177,11 +177,11 @@ def _occlusion_visibility(scene: dict, speaker_index: int, timestamp: float,
     camera = scene.get("camera") or {}
     occluders, unmodelled = [], []
     for index, original in enumerate(scene.get("objects", [])):
-        if index <= speaker_index:
-            continue
         kind = original.get("type")
         if kind in ("text", "bubble"):
             unmodelled.append({"index": index, "type": kind})
+            continue
+        if index <= speaker_index:
             continue
         if kind not in ("person", "animal", "rect", "circle", "image", "prop"):
             continue
@@ -365,7 +365,7 @@ def analyze_rendered_lipsync(video_path, story_config, *, sample_fps=None,
                     levels.append(audio[index])
                     times.append(round(timestamp, 4))
                 if not values:
-                    report["warnings"].append(f"{speaker}: projected mouth ROI is outside the decoded frame.")
+                    report["warnings"].append(f"{speaker}: no sufficiently visible mouth ROI samples remain after occlusion filtering or frame clipping.")
                     continue
                 if len(values) < min_samples:
                     report["warnings"].append(
