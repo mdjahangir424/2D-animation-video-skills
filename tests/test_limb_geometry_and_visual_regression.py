@@ -63,3 +63,15 @@ def test_articulated_hand_has_separated_fingers_and_pointing_pose():
     assert pointing.getbbox() is not None
     assert idle.tobytes() != pointing.tobytes()
     assert idle.tobytes() != profile.tobytes()
+
+
+def test_tapered_anatomical_limb_renders_joint_and_narrowing():
+    image = Image.new("RGBA", (280, 280), (0, 0, 0, 0))
+    pen = _Pen(ImageDraw.Draw(image), 140, 140, 220)
+    pen.tapered_limb(
+        [(-0.16, -0.38), (0.0, -0.18), (0.08, 0.02)],
+        "#D99B78", "#29232A", (0.10, 0.068, 0.038), joint_radius=0.04,
+    )
+    alpha = image.getchannel("A")
+    assert alpha.getbbox() is not None
+    assert sum(1 for value in alpha.getdata() if value) > 250
