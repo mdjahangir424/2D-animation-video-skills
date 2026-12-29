@@ -224,6 +224,55 @@ def _held(pen, item, x, y, line):
                                 fill="#C98A3D", outline=line, width=edge)
 
 
+
+def _draw_hand(pen, wrist, elbow, skin, line, pose="idle", side_view=False):
+    """Draw an articulated, readable hand aligned to the forearm direction.
+
+    The wrist is the arm endpoint. A tapered palm, four separated fingers and
+    an opposing thumb replace the old featureless circular hand marker.
+    Geometry is kept in character units so it scales with the rig.
+    """
+    dx, dy = wrist[0] - elbow[0], wrist[1] - elbow[1]
+    length = math.hypot(dx, dy)
+    if length < 1e-6:
+        dx, dy, length = 0.0, 1.0, 1.0
+    ux, uy = dx / length, dy / length
+    # Perpendicular axis; hand width is reduced in profile to show its edge.
+    px, py = -uy, ux
+    width_scale = 0.68 if side_view else 1.0
+    palm_len, palm_half = 0.052, 0.023 * width_scale
+
+    def point(forward, across):
+        return (wrist[0] + ux * forward + px * across,
+                wrist[1] + uy * forward + py * across)
+
+    palm = [point(-0.012, -palm_half * 0.72), point(0.008, -palm_half),
+            point(0.038, -palm_half * 0.78), point(palm_len, -palm_half * 0.38),
+            point(palm_len, palm_half * 0.38), point(0.038, palm_half * 0.78),
+            point(0.008, palm_half), point(-0.012, palm_half * 0.72)]
+    pen.d.polygon([pen.p(*q) for q in palm], fill=skin)
+    pen.line(palm + [palm[0]], line, 0.007, round_ends=False)
+
+    # Fingers have staggered lengths and individual contours. A point gesture
+    # extends the index finger while the remaining fingers stay curled.
+    offsets = (-0.014, -0.004, 0.006, 0.015)
+    lengths = (0.034, 0.044, 0.040, 0.032)
+    for i, (offset, finger_len) in enumerate(zip(offsets, lengths)):
+        if pose == "point" and i == 1:
+            finger_len = 0.064
+        elif pose == "point":
+            finger_len = 0.018 + (0.004 if i == 2 else 0.0)
+        start = point(0.041, offset * width_scale)
+        end = point(0.041 + finger_len, offset * width_scale * 1.12)
+        pen.limb([start, end], skin, 0.009 * width_scale, line)
+
+    # Thumb opposes the fingers rather than continuing the same round blob.
+    thumb_base = point(0.012, -palm_half * 0.72)
+    thumb_mid = point(0.026, -palm_half * 1.65)
+    thumb_tip = point(0.046, -palm_half * 1.48)
+    pen.limb([thumb_base, thumb_mid, thumb_tip], skin, 0.011 * width_scale, line)
+
+
 def _motion(o, t, act):
     walking = bool(o.get("walk"))
     running = walking and act["gait"] == "run"
@@ -305,7 +354,7 @@ def _draw(pen, o, t, act):
         pen.limb([(sx, sy), ((sx + elbow[0]) / 2, (sy + elbow[1]) / 2)], shirt, 0.058, line)
         if side == 1 and act["hold"]:
             _held(pen, act["hold"], hand[0], hand[1], line)
-        pen.ellipse(hand[0], hand[1], 0.036, 0.036, fill=skin, outline=line)
+        _draw_hand(pen, hand, elbow, skin, line, pose=pose)
         if pose == "point" and side == 1 and mix > 0.5 and not act["hold"]:
             pen.limb([hand, (hand[0] + 0.07, hand[1] - 0.008)], skin, 0.02, line)
 
@@ -370,7 +419,7 @@ def _draw_side(pen, o, t, act):
         pen.limb([(sx, sy), ((sx + elbow[0]) / 2, (sy + elbow[1]) / 2)], shirt, 0.058, line)
         if near and act["hold"]:
             _held(pen, act["hold"], hand[0], hand[1], line)
-        pen.ellipse(hand[0], hand[1], 0.036, 0.036, fill=skin, outline=line)
+        _draw_hand(pen, hand, elbow, skin, line, pose=pose, side_view=True)
 
     leg(-1)
     arm(0, -1, False)
