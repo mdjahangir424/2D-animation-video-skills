@@ -115,7 +115,7 @@ def diagnose_scene(scene: dict, fps: float = 24.0) -> dict:
                 missing_word_ids += 1
             source = phone.get("timing_source")
             if source is not None:
-                if source not in {"estimated", "reviewed", "forced_alignment"}:
+                if not isinstance(source, str) or source not in {"estimated", "reviewed", "forced_alignment"}:
                     invalid_provenance += 1
                 else:
                     provenance_counts[source] = provenance_counts.get(source, 0) + 1
