@@ -10,6 +10,7 @@ NG-58 prioritizes the perceived quality of the complete 2D image before addition
 - Draw a tapered palm, four separately readable fingers with staggered lengths, and an opposing thumb.
 - Extend the index finger for the existing `point` pose; keep the other fingers shorter.
 - Reduce hand width in profile view so it reads as a side silhouette.
+- Replace oval shoe markers with shaped front/profile silhouettes that distinguish heel, instep and toe, including a restrained sole edge.
 - Preserve existing action pose coordinates, arm rig, held-object support, presets, scene schema, lip-sync and camera behavior.
 - Continue with proportion and articulation improvements for shoulders, elbows, wrists, hips, knees, ankles, feet and facial structure.
 
@@ -23,7 +24,7 @@ Improve layered perspective, depth, scale, material cues and natural variation f
 
 ## Visual benchmark and acceptance
 
-- Human: front and profile hands, point/wave/hold gestures, multiple character presets and close-up/wide framing.
+- Human: front and profile hands and shoes, point/wave/hold gestures, multiple character presets and close-up/wide framing.
 - Animals: every supported species in idle and walk poses.
 - Environment: rural/urban scenes containing grass, road, shop, river and boat.
 - Run Python CI and the existing 60-second E2E workflow on the feature branch/PR.
@@ -36,6 +37,7 @@ Improve layered perspective, depth, scale, material cues and natural variation f
 - [x] Add a regression test comparing neutral, pointing and profile hand silhouettes.
 - [ ] Review rendered hand samples at native resolution and tune proportions/overlap.
 - [ ] Improve human anatomy and full-body proportions.
+- [x] Replace oval foot markers with shaped front/profile shoe silhouettes and add regression coverage.
 - [x] Add distinct dog/cat/goat tail silhouettes, muzzle details and goat beard/horn cues.
 - [x] Add render and species-silhouette regression tests for supported animals.
 - [ ] Improve full-body species proportions, jointed gait and fur/feather/scale detail.
