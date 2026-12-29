@@ -12,7 +12,7 @@ NG-58 prioritizes the perceived quality of the complete 2D image before addition
 - Reduce hand width in profile view so it reads as a side silhouette.
 - Replace oval shoe markers with shaped front/profile silhouettes that distinguish heel, instep and toe, including a restrained sole edge.
 - Preserve existing action pose coordinates, arm rig, held-object support, presets, scene schema, lip-sync and camera behavior.
-- Continue with proportion and articulation improvements for shoulders, elbows, wrists, hips, knees, ankles, feet and facial structure.
+- Continue with proportion and articulation improvements for shoulders, elbows, wrists, hips, knees, ankles, feet and facial structure. The current facial pass slightly reduces oversized eye proportions, adds a restrained upper eyelid contour, and clarifies the nose bridge, tip and nostrils; native-size visual review is still required across all presets and expressions.
 
 ## Animals
 
