@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import math
 
-from characters import SIT_DROP, _arm_points, _motion, acting_at, state_at
+import anatomy
+from characters import _arm_points, _motion, acting_at, state_at
 from body_mechanics import resolve_body_mechanics
 
 
@@ -31,67 +32,63 @@ def character_limb_segments(obj, t):
         segments.append({"name": name, "a": points[0], "b": points[1],
                          "radius": size * radius})
 
-    hip_y = -0.36 + bob
-    shoulder_y = -0.62 + bob
+    preset = obj.get("preset", "boy")
+    body = anatomy.body(preset)
+    shoulder_y = body["shoulder"] + bob + mechanics["breath"] * 0.55
+    sit = act["sit"]
+
+    def add_arm(label, joints):
+        add(f"{label}_arm_upper", joints[0], joints[1], 0.029)
+        add(f"{label}_arm_lower", joints[1], joints[2], 0.023)
+
+    def add_leg(label, joints):
+        add(f"{label}_leg_upper", joints[0], joints[1], 0.036)
+        add(f"{label}_leg_lower", joints[1], joints[2], 0.030)
 
     if act["view"] == "side":
-        lean = mechanics["lean"]
+        lean = mechanics["lean"] + mechanics["torso_sway"]
+        stride, step = (0.2, 0.13) if running else (0.13, 0.05)
+        stride *= mechanics["stride_scale"]
+        step *= mechanics["stride_scale"]
         for side, label in ((-1, "rear"), (1, "front")):
-            swing = gait * side
-            step = (0.13 if running else 0.05) * mechanics["stride_scale"]
-            stride = (0.2 if running else 0.13) * mechanics["stride_scale"]
-            lift = (max(0.0, math.cos(phase) * side) * step if walking else 0.0)
+            lift = max(0.0, math.cos(phase) * side) * step if walking else 0.0
             lift += act["jump"] * 0.35
-            foot = (swing * stride, -0.035 - lift)
-            knee = (swing * stride * 0.55 + 0.025 + lift * 0.4, -0.19 - lift * 0.5)
-            foot = (foot[0] + (0.17 - foot[0]) * act["sit"], foot[1])
-            knee = (knee[0] + (0.17 - knee[0]) * act["sit"],
-                    knee[1] + (hip_y + 0.01 - knee[1]) * act["sit"])
-            add(f"{label}_leg_upper", (0, hip_y), knee, 0.035)
-            add(f"{label}_leg_lower", knee, foot, 0.035)
+            add_leg(label, anatomy.side_leg(preset, gait * side, stride, lift, sit, bob))
         for index, way, label in ((0, -1, "rear"), (1, 1, "front")):
             a = _arm_points(previous, index, 1, t)
             b = _arm_points(pose, index, 1, t)
             ex, ey, hx, hy = (a[i] + (b[i] - a[i]) * mix for i in range(4))
             if pose in ("swing", "idle"):
-                swing = -gait * way
-                ex, hx = swing * (0.13 if running else 0.07), swing * (0.2 if running else 0.13)
-                ey, hy = 0.14, 0.27
+                swing = -gait * way * mechanics["stride_scale"]
+                ex, hx = swing * (0.13 if running else 0.07) - 0.012, swing * (0.2 if running else 0.13)
+                ex += mechanics["counterbalance"] * 0.08
+                hx += mechanics["counterbalance"] * 0.12
+                ey, hy = 0.155, 0.30
                 if running:
-                    hx, hy = hx + 0.09, 0.13
-            shoulder = (lean, shoulder_y + 0.03)
-            elbow, hand = (lean + ex, shoulder[1] + ey), (lean + hx, shoulder[1] + hy)
-            add(f"{label}_arm_upper", shoulder, elbow, 0.029)
-            add(f"{label}_arm_lower", elbow, hand, 0.023)
+                    hx, hy = hx + 0.11, 0.16
+            add_arm(label, anatomy.arm(preset, (lean, shoulder_y + 0.04), (ex, ey), (hx, hy)))
     else:
-        stride, step = (0.15, 0.11) if running else (0.11, 0.05)
+        stride, step = (0.15, 0.11) if running else (0.09, 0.05)
         stride *= mechanics["stride_scale"]
         step *= mechanics["stride_scale"]
+        sway = mechanics["torso_sway"]
         for side, label in ((-1, "left"), (1, "right")):
-            swing = gait * side
-            lift = max(0.0, __import__("math").cos(phase) * side) * step if walking else 0.0
+            lift = max(0.0, math.cos(phase) * side) * step if walking else 0.0
             lift += act["jump"] * 0.35
-            foot = (side * 0.065 + swing * stride, -0.035 - lift)
-            knee = (side * 0.062 + swing * stride / 2 + (0.02 if walking else 0), -0.19 - lift * 0.5)
-            foot = (foot[0] + (side * 0.13 - foot[0]) * act["sit"], foot[1])
-            knee = (knee[0] + (side * 0.15 - knee[0]) * act["sit"],
-                    knee[1] + (hip_y + 0.015 - knee[1]) * act["sit"])
-            hip = (side * 0.055, hip_y)
-            add(f"{label}_leg_upper", hip, knee, 0.034)
-            add(f"{label}_leg_lower", knee, foot, 0.034)
+            add_leg(label, anatomy.front_leg(preset, side, gait * side, stride, lift, sit, bob, walking))
         for index, side, label in ((0, -1, "left"), (1, 1, "right")):
             a = _arm_points(previous, index, side, t)
             b = _arm_points(pose, index, side, t)
             ex, ey, hx, hy = (a[i] + (b[i] - a[i]) * mix for i in range(4))
             if walking and pose == "swing":
-                reach = 1.8 if running else 1.0
+                reach = (1.8 if running else 1.0) * mechanics["stride_scale"]
                 ex -= gait * side * 0.035 * reach
-                hx -= gait * side * 0.08 * reach
+                hx -= gait * side * 0.06 * reach
+                ex += mechanics["counterbalance"] * 0.08
+                hx += mechanics["counterbalance"] * 0.12
                 hy -= 0.1 if running else 0.0
-            shoulder = (side * 0.108, shoulder_y + 0.03)
-            elbow, hand = (shoulder[0] + ex, shoulder[1] + ey), (shoulder[0] + hx, shoulder[1] + hy)
-            add(f"{label}_arm_upper", shoulder, elbow, 0.029)
-            add(f"{label}_arm_lower", elbow, hand, 0.023)
+            shoulder = (side * body["shoulder_w"] * 0.9 + sway, shoulder_y + 0.035)
+            add_arm(label, anatomy.arm(preset, shoulder, (ex, ey), (hx, hy)))
     return segments
 
 

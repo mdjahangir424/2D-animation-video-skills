@@ -24,8 +24,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PRESET_HEAD = {
-    "boy": 0.205, "girl": 0.205, "man": 0.17, "woman": 0.17,
-    "elder": 0.175, "teacher": 0.175,
+    "boy": 0.14, "girl": 0.14, "man": 0.115, "woman": 0.115,
+    "elder": 0.117, "teacher": 0.115,
 }
 
 
@@ -123,6 +123,7 @@ def _mouth_roi(obj: dict, frame_size: tuple[int, int], scene: dict | None = None
     """Project a renderer-derived mouth ROI through actor motion and camera transforms."""
     from render import pan_offset, shot_view, value_at
     from characters import acting_at, _motion
+    from anatomy import mouth_center
     from body_mechanics import resolve_body_mechanics
 
     width, height = frame_size
@@ -133,7 +134,7 @@ def _mouth_roi(obj: dict, frame_size: tuple[int, int], scene: dict | None = None
     head = float(actor.get("head", PRESET_HEAD.get(preset, PRESET_HEAD["boy"])))
     scroll = pan_offset(scene, timestamp) if scene else 0.0
     x = float(actor["x"]) - scroll
-    y = float(actor["y"]) - size * (0.66 + 0.44 * head)
+    y = float(actor["y"]) + size * mouth_center(preset, head)
 
     # Mirror the renderer's inferred travel-facing/profile state for moving actors.
     destination_x = obj.get("to", {}).get("x")
@@ -155,7 +156,7 @@ def _mouth_roi(obj: dict, frame_size: tuple[int, int], scene: dict | None = None
     turn_scale = max(0.2, float(state.get("turn", 1.0)))
     if state.get("view") == "side":
         facing = -1 if int(state.get("facing", 1)) < 0 else 1
-        profile_offset = mechanics["lean"] * 1.4 + head * 0.62
+        profile_offset = mechanics["lean"] * 1.4 + head * 0.74
         x += facing * size * profile_offset * turn_scale
 
     scale = 1.0
