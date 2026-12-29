@@ -392,12 +392,14 @@ def _draw(pen, o, t, act):
     head_pen = _Pen(pen.d, pen.ox + mechanics["head_lag"] * pen.k, pen.oy, pen.k)
     for side in (-1, 1):
         head_pen.ellipse(side * hr * 0.98, head_cy + hr * 0.08, hr * 0.17, hr * 0.22, fill=skin, outline=line)
+    # Back hair must be behind the skull/face. Drawing it after the face base
+    # covered the entire cheek area for the long-hair preset.
+    _hair_back(head_pen, style, hair, hr, head_cy, line, t, phase)
     head_outline = _front_head_outline()
     head_pixels = [head_pen.p(x * hr, head_cy + y * hr) for x, y in head_outline]
     head_pen.d.polygon(head_pixels, fill=skin)
     head_pen.d.line(head_pixels + [head_pixels[0]], fill=line,
                     width=head_pen.w(0.009), joint="curve")
-    _hair_back(head_pen, style, hair, hr, head_cy, line, t, phase)
     _hair_front(head_pen, style, hair, hr, head_cy)
     _face(head_pen, o, t, expression, hr, head_cy, line, hair)
 
