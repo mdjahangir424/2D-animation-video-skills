@@ -192,7 +192,7 @@ def draw_environment(frame, name, t, scroll=0.0, dark=0.0):
             d.line((x, y, x + length * 0.45, y - u * 0.003,
                     x + length, y), fill=(220, 244, 250, rng.randint(55, 125)),
                    width=max(1, int(u * 0.0025)))
-        draw_prop(d, "boat", (w * 0.2 + t * 18 - scroll * 0.6) % (w * 1.2), g - u * 0.18, u * 0.2, t)
+        draw_prop(d, "boat", (w * 0.24 + t * 18 - scroll * 0.6) % (w * 1.2), g - u * 0.18, u * 0.32, t)
         d.rectangle((0, g - u * 0.13, w, h), fill="#6FA356")
     elif name == "field":  # paddy field
         d.rectangle((0, g - u * 0.08, w, h), fill="#C9B85A")
