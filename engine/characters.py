@@ -565,10 +565,14 @@ def _face(pen, o, t, expression, hr, cy, line, hair):
         else:
             big = 1.18 if expression == "surprised" else 1.0
             eye_height = max(0.025, float(o.get("_facial_eye_open", 1.0)) * (1.0 - blink * 0.9) * (1.0 - 0.65 * float(o.get("_facial_squint", 0.0))))
-            pen.ellipse(ex, eye_y, hr * 0.17 * big, hr * 0.2 * big * eye_height, fill="#FFFFFF", outline=line, width=0.005)
-            px = ex + look * hr * 1.4
-            pen.ellipse(px, eye_y + hr * 0.03, hr * 0.095, hr * 0.11 * eye_height, fill="#2A1E1C")
-            pen.ellipse(px - hr * 0.03, eye_y - hr * 0.01, hr * 0.03, hr * 0.03, fill="#FFFFFF")
+            # More restrained eye proportions reduce the oversized, toy-like look.
+            pen.ellipse(ex, eye_y, hr * 0.15 * big, hr * 0.18 * big * eye_height, fill="#FFFFFF", outline=line, width=0.005)
+            px = ex + look * hr * 1.25
+            pen.ellipse(px, eye_y + hr * 0.025, hr * 0.082, hr * 0.098 * eye_height, fill="#2A1E1C")
+            pen.ellipse(px - hr * 0.026, eye_y - hr * 0.012, hr * 0.024, hr * 0.024, fill="#FFFFFF")
+            # A soft upper lid gives the eye a defined socket without heavy cartoon outlines.
+            pen.d.arc(pen.box(ex - hr * 0.155, eye_y - hr * 0.17, ex + hr * 0.155, eye_y + hr * 0.12),
+                      195, 345, fill=line, width=pen.w(hr * 0.025))
         inner, outer = -0.37, -0.34
         if expression == "angry":
             inner, outer = -0.22, -0.40
@@ -579,8 +583,13 @@ def _face(pen, o, t, expression, hr, cy, line, hair):
         brow_lift = float(o.get("_facial_brow_raise", 0.0)) * 0.18
         pen.line([(side * hr * 0.24, cy + hr * (inner - brow_lift)), (side * hr * 0.57, cy + hr * (outer - brow_lift))], hair, hr * 0.075)
         pen.ellipse(side * hr * 0.64, cy + hr * 0.3, hr * 0.15, hr * 0.075, fill=(236, 128, 118, 95))
-    pen.line([(hr * 0.02, cy + hr * 0.13), (hr * 0.08, cy + hr * 0.27), (hr * 0.0, cy + hr * 0.29)],
-             "#B97D68", hr * 0.045)
+    # Define a subtle bridge and rounded tip; keep nostrils understated at normal scale.
+    pen.line([(hr * 0.015, cy + hr * 0.10), (hr * 0.055, cy + hr * 0.235),
+              (hr * 0.015, cy + hr * 0.275)], "#B97D68", hr * 0.026)
+    pen.d.arc(pen.box(-hr * 0.075, cy + hr * 0.205, hr * 0.085, cy + hr * 0.315),
+              12, 168, fill="#A96E5D", width=pen.w(hr * 0.025))
+    pen.ellipse(-hr * 0.052, cy + hr * 0.275, hr * 0.018, hr * 0.012, fill="#A96E5D")
+    pen.ellipse(hr * 0.052, cy + hr * 0.275, hr * 0.018, hr * 0.012, fill="#A96E5D")
     if o.get("beard"):
         pen.d.chord(pen.box(-hr * 0.78, cy - hr * 0.1, hr * 0.78, cy + hr * 1.18), 25, 155, fill=o["beard"])
     _mouth(pen, o, t, expression, hr, cy + hr * 0.56, line)
