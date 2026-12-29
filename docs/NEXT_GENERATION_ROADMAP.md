@@ -316,10 +316,10 @@ A milestone is complete only when:
 
 ### NG-53 — Per-phoneme viseme timeline contract and provenance QA (in progress)
 - Define a backward-compatible per-phoneme timeline contract with stable phone/word identifiers, speaker ownership, scene-relative intervals, and explicit timing provenance (estimated, manually reviewed, or externally forced-aligned).
-- Extend speaker-aware QA to validate word-to-phone references, speaker ownership, interval coverage, timeline ordering, confidence/provenance consistency, and scene/audio bounds without silently modifying authored timing.
+- Extend speaker-aware QA to validate non-empty word linkage when a phone ID is supplied, speaker ownership, speaking-interval coverage, chronological order, overlap, and allowed provenance labels without silently modifying authored timing.
 - Preserve the existing renderer's legacy `{start, end, phoneme}` support and current viseme geometry; additive metadata must not change existing renders.
 - Keep estimated Whisper/eSpeak interpolation clearly distinguished from reviewed or externally aligned boundaries. Do not label estimated timing as acoustic forced alignment.
 - Use only synthetic fixtures in CI. Any human Bengali recording evaluation remains local and requires documented consent, provenance, transcript review, and checksum verification under NG-52.
-- Acceptance: unit/regression tests for valid legacy and enriched timelines, missing/duplicate IDs, unknown word references, speaker mismatch, gaps/overlaps, out-of-bounds intervals, and invalid provenance/confidence; Python CI plus the existing 1-minute E2E workflow.
-- Limitations: this milestone establishes auditable phone-to-word/speaker timing and renderer consumption, not phonetic correctness or perceptual audio-mouth synchronization. Acoustic alignment accuracy requires a separately validated aligner and reviewed Bengali gold set.
+- Acceptance: unit/regression tests for valid legacy and enriched timelines, missing/duplicate IDs, speaker mismatch, out-of-order/overlapping intervals, invalid phone bounds, and invalid provenance; Python CI plus the existing 1-minute E2E workflow.
+- Limitations: word IDs are carried as traceability metadata but are not yet cross-checked against a canonical transcript inventory; confidence semantics and media-duration bounds also remain future schema work. This milestone does not establish phonetic correctness or perceptual audio-mouth synchronization. Acoustic alignment accuracy requires a separately validated aligner and reviewed Bengali gold set.
 - Storage policy: E2E render maximum 1 minute; no 5-minute MP4 artifacts.
