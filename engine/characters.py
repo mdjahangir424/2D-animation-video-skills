@@ -269,7 +269,6 @@ def _draw(pen, o, t, act):
         pen.limb([(side * 0.055, hip_y), knee, foot], pants, 0.068, line)
         pen.ellipse(foot[0] + 0.022, foot[1] + 0.012, 0.062, 0.03, fill=shoe, outline=line)
 
-    _hair_back(pen, style, hair, hr, head_cy, line, t, phase)
 
     # Torso and neck.
     sway = mechanics["torso_sway"]
