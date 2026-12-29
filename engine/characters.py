@@ -331,7 +331,11 @@ def _draw(pen, o, t, act):
     head_pen = _Pen(pen.d, pen.ox + mechanics["head_lag"] * pen.k, pen.oy, pen.k)
     for side in (-1, 1):
         head_pen.ellipse(side * hr * 0.98, head_cy + hr * 0.08, hr * 0.17, hr * 0.22, fill=skin, outline=line)
-    head_pen.ellipse(0, head_cy, hr, hr, fill=skin, outline=line, width=0.009)
+    head_outline = _front_head_outline()
+    head_pixels = [head_pen.p(x * hr, head_cy + y * hr) for x, y in head_outline]
+    head_pen.d.polygon(head_pixels, fill=skin)
+    head_pen.d.line(head_pixels + [head_pixels[0]], fill=line,
+                    width=head_pen.w(0.009), joint="curve")
     _hair_back(head_pen, style, hair, hr, head_cy, line, t, phase)
     _hair_front(head_pen, style, hair, hr, head_cy)
     _face(head_pen, o, t, expression, hr, head_cy, line, hair)
@@ -492,6 +496,17 @@ def _hair_front(pen, style, hair, hr, cy):
     poly(arc + front)
 
 
+def _front_head_outline():
+    """Normalized front-view skull contour with cheek width and a tapered jaw."""
+    return [
+        (0.0, -1.0), (0.42, -0.96), (0.74, -0.82), (0.93, -0.52),
+        (1.0, -0.12), (0.94, 0.30), (0.78, 0.66), (0.52, 0.91),
+        (0.28, 1.02), (0.0, 1.06), (-0.28, 1.02), (-0.52, 0.91),
+        (-0.78, 0.66), (-0.94, 0.30), (-1.0, -0.12), (-0.93, -0.52),
+        (-0.74, -0.82), (-0.42, -0.96),
+    ]
+
+
 def _face(pen, o, t, expression, hr, cy, line, hair):
     period = float(o.get("blink_period", 3.7))
     blink = max(float(o.get("_blink", 0.0)),
@@ -507,10 +522,11 @@ def _face(pen, o, t, expression, hr, cy, line, hair):
         else:
             big = 1.18 if expression == "surprised" else 1.0
             eye_height = max(0.025, float(o.get("_facial_eye_open", 1.0)) * (1.0 - blink * 0.9) * (1.0 - 0.65 * float(o.get("_facial_squint", 0.0))))
-            pen.ellipse(ex, eye_y, hr * 0.17 * big, hr * 0.2 * big * eye_height, fill="#FFFFFF", outline=line, width=0.005)
-            px = ex + look * hr * 1.4
-            pen.ellipse(px, eye_y + hr * 0.03, hr * 0.095, hr * 0.11 * eye_height, fill="#2A1E1C")
-            pen.ellipse(px - hr * 0.03, eye_y - hr * 0.01, hr * 0.03, hr * 0.03, fill="#FFFFFF")
+            # Reduce the oversized eye-to-face ratio; retain readable pupils at wide shot scale.
+            pen.ellipse(ex, eye_y, hr * 0.135 * big, hr * 0.155 * big * eye_height, fill="#FFFFFF", outline=line, width=0.005)
+            px = ex + look * hr * 1.15
+            pen.ellipse(px, eye_y + hr * 0.025, hr * 0.073, hr * 0.09 * eye_height, fill="#2A1E1C")
+            pen.ellipse(px - hr * 0.023, eye_y - hr * 0.005, hr * 0.022, hr * 0.022, fill="#FFFFFF")
         inner, outer = -0.37, -0.34
         if expression == "angry":
             inner, outer = -0.22, -0.40
