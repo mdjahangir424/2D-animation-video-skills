@@ -25,3 +25,11 @@ def test_river_highlights_move_without_changing_frame_geometry():
     first, later = _scene("river", 0.0), _scene("river", 0.7)
     assert first.size == later.size
     assert first.tobytes() != later.tobytes()
+
+def test_river_boat_has_wooden_hull_planks_and_highlights():
+    frame = _scene("river", 0.0).convert("RGB")
+    colors = set(frame.getdata())
+    assert (166, 109, 63) in colors  # warm wooden hull
+    assert (216, 168, 117) in colors  # raised gunwale highlight
+    assert (77, 53, 39) in colors  # dark hull underside
+    assert _scene("river", 0.0).tobytes() == _scene("river", 0.0).tobytes()
