@@ -131,3 +131,19 @@ def test_holding_hand_uses_curled_finger_grip_in_front_and_profile_views():
         assert open_hand.getbbox() is not None
         assert grip_hand.getbbox() is not None
         assert open_hand.tobytes() != grip_hand.tobytes()
+
+def test_held_book_is_visibly_overlapped_by_gripping_fingers():
+    image = Image.new("RGBA", (300, 360), (255, 255, 255, 255))
+    draw_person(image, {
+        "type": "person", "preset": "boy", "x": 150, "y": 340, "size": 190,
+        "view": "front", "expression": "neutral", "hold": "book",
+    }, 0.0)
+
+    # The book is centred on the right wrist. Skin pixels inside its expected
+    # footprint prove the fingers cross the prop's near edge in the composite.
+    skin = (241, 194, 155)
+    book_red = (217, 72, 95)
+    grip_region = image.crop((172, 260, 204, 300)).convert("RGB")
+    pixels = list(grip_region.getdata())
+    assert sum(1 for pixel in pixels if pixel == book_red) > 20
+    assert sum(1 for pixel in pixels if pixel == skin) > 3
