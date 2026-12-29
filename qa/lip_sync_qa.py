@@ -101,11 +101,13 @@ def diagnose_scene(scene: dict, fps: float = 24.0) -> dict:
         sampled, invalid_phones, ownership_errors = [], 0, 0
         phone_ids, provenance_counts = set(), {}
         duplicate_phone_ids, missing_word_ids, invalid_provenance = 0, 0, 0
+        phone_spans = []
         for phone in phones:
             span = _span(phone)
             if span is None:
                 invalid_phones += 1
                 continue
+            phone_spans.append(span)
             phone_id = phone.get("phone_id")
             if phone_id is not None:
                 if not str(phone_id).strip() or str(phone_id) in phone_ids:
@@ -134,6 +136,13 @@ def diagnose_scene(scene: dict, fps: float = 24.0) -> dict:
                             "mouth_shape": shape})
         if invalid_phones:
             errors.append(f"{speaker!r} has {invalid_phones} invalid phoneme interval(s).")
+        for left, right in zip(phone_spans, phone_spans[1:]):
+            if right[0] < left[0]:
+                errors.append(f"{speaker!r} has phoneme intervals out of chronological order.")
+                break
+            if right[0] < left[1]:
+                errors.append(f"{speaker!r} has overlapping phoneme intervals.")
+                break
         if ownership_errors:
             errors.append(f"{speaker!r} has {ownership_errors} phoneme interval(s) outside its speaker timeline.")
         if duplicate_phone_ids:
