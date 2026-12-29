@@ -128,10 +128,22 @@ def draw_animal(layer, obj, t):
         bx, by = 0.36 * big, 0.2 * big
         body_y = -0.38 * big
         wag = math.sin(t * (9 if kind == "dog" else 3)) * 0.08
-        line([(-bx * 0.9, body_y), (-bx - 0.12, body_y - 0.12 + wag)], LINE, 0.055)
-        line([(-bx * 0.9, body_y), (-bx - 0.12, body_y - 0.12 + wag)], coat, 0.032)
+        if kind == "cat":
+            tail = [(-bx * 0.9, body_y), (-bx - 0.08, body_y - 0.16),
+                    (-bx - 0.07 + wag * 0.25, body_y - 0.34),
+                    (-bx + 0.015 + wag * 0.35, body_y - 0.43)]
+        elif kind == "goat":
+            tail = [(-bx * 0.9, body_y), (-bx - 0.08, body_y - 0.04),
+                    (-bx - 0.11, body_y + 0.035)]
+        else:
+            tail = [(-bx * 0.9, body_y), (-bx - 0.08, body_y - 0.08 + wag * 0.35),
+                    (-bx - 0.15, body_y - 0.17 + wag)]
+        line(tail, LINE, 0.055)
+        line(tail, coat, 0.032)
         legs(coat, (-bx * 0.65, -bx * 0.4, bx * 0.4, bx * 0.65), body_y, 0.055 * big)
         e(0, body_y, bx, by, coat)
+        # Shoulder/chest mass and a subtle belly plane give the torso more anatomy.
+        e(bx * 0.52, body_y - 0.035, bx * 0.36, by * 0.78, coat)
         hx, hy, hr = bx + 0.02, body_y - 0.2 * big + nod, 0.17 * big
         if kind == "goat":
             for way in (-1, 1):
@@ -146,16 +158,31 @@ def draw_animal(layer, obj, t):
         if kind == "dog":
             for way in (-1, 1):
                 e(hx + way * hr * 0.9, hy + hr * 0.05, hr * 0.3, hr * 0.65, "#8A5A32")
-        e(hx, hy + hr * 0.45, hr * 0.55, hr * 0.42, "#F7EBDD")
-        e(hx, hy + hr * 0.3, hr * 0.13, hr * 0.09, "#5A3A36", outline=None)
-        eye(hx - hr * 0.4, hy - hr * 0.2)
-        eye(hx + hr * 0.4, hy - hr * 0.2)
-        if kind == "goat":
-            poly([(hx - hr * 0.25, hy + hr * 0.82), (hx + hr * 0.25, hy + hr * 0.82), (hx, hy + hr * 1.4)], "#A8947A")
-        if kind == "cat":
+        if kind == "dog":
+            # Forward muzzle and dark nose establish a canine profile.
+            e(hx + hr * 0.48, hy + hr * 0.43, hr * 0.48, hr * 0.27, "#F0D9BF")
+            poly([(hx + hr * 0.78, hy + hr * 0.31), (hx + hr * 0.98, hy + hr * 0.38),
+                  (hx + hr * 0.8, hy + hr * 0.49)], "#352B2A")
+            e(hx - hr * 0.12, hy + hr * 0.48, hr * 0.42, hr * 0.32, "#F0D9BF")
+        elif kind == "cat":
+            # Short feline muzzle, split nose and whisker pads.
+            e(hx + hr * 0.1, hy + hr * 0.43, hr * 0.32, hr * 0.22, "#F5E7D8")
+            poly([(hx + hr * 0.05, hy + hr * 0.35), (hx + hr * 0.2, hy + hr * 0.35),
+                  (hx + hr * 0.125, hy + hr * 0.45)], "#B96D78")
             for way in (-1, 1):
                 for dy in (0.38, 0.55):
-                    line([(hx + way * hr * 0.45, hy + hr * dy), (hx + way * hr * 1.35, hy + hr * (dy - 0.06))], LINE, 0.006)
+                    line([(hx + way * hr * 0.25, hy + hr * dy),
+                          (hx + way * hr * 1.05, hy + hr * (dy - 0.05))], "#E9D9C8", 0.009)
+        else:
+            # Goat has a narrow muzzle, horns and a short beard.
+            e(hx + hr * 0.28, hy + hr * 0.48, hr * 0.35, hr * 0.2, "#E9DCC0")
+            poly([(hx + hr * 0.12, hy - hr * 0.88), (hx + hr * 0.18, hy - hr * 1.48),
+                  (hx + hr * 0.38, hy - hr * 0.92)], "#E9DCC0")
+            poly([(hx - hr * 0.08, hy + hr * 0.68), (hx + hr * 0.34, hy + hr * 0.68),
+                  (hx + hr * 0.2, hy + hr * 1.35)], "#A8947A")
+        e(hx + hr * 0.05, hy + hr * 0.3, hr * 0.11, hr * 0.08, "#5A3A36", outline=None)
+        eye(hx - hr * 0.4, hy - hr * 0.2)
+        eye(hx + hr * 0.4, hy - hr * 0.2)
     elif kind == "duck":
         coat = obj.get("color", "#FFFFFF")
         legs("#F29A38", (-0.05, 0.06), -0.14, 0.03)

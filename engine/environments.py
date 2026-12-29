@@ -113,6 +113,21 @@ def draw_environment(frame, name, t, scroll=0.0, dark=0.0):
             cx = (rng.random() * w + t * (8 + i * 5) - scroll * 0.1) % (w * 1.4) - w * 0.2
             draw_prop(d, "cloud", cx, h * (0.10 + 0.09 * i), u * (0.16 + 0.04 * i), t)
 
+    def grass_tufts(y0, y1, count):
+        """Deterministic foreground blades with varied height, lean and tone."""
+        greens = ("#477D3D", "#568E43", "#6A9D4B", "#3F7139")
+        for _ in range(count):
+            gx = rng.uniform(-u * 0.02, w + u * 0.02)
+            gy = rng.uniform(y0, y1)
+            height = rng.uniform(u * 0.012, u * 0.038)
+            lean = rng.uniform(-0.55, 0.55) * height
+            tone = rng.choice(greens)
+            for blade in (-1, 0, 1):
+                spread = blade * height * 0.2
+                d.line((gx + spread, gy, gx + spread + lean * (1 + blade * 0.2),
+                        gy - height * rng.uniform(0.65, 1.0)),
+                       fill=tone, width=max(1, int(u * 0.003)))
+
     def sky_light():
         draw_prop(d, "moon" if dark > 0.5 else "sun", w * 0.82, h * 0.13, u * 0.14)
 
@@ -131,17 +146,30 @@ def draw_environment(frame, name, t, scroll=0.0, dark=0.0):
             fx = rng.choice((rng.uniform(0, 0.18), rng.uniform(0.82, 1)))
             draw_prop(d, "flower", at(w * fx), rng.uniform(g + u * 0.07, h), u * 0.07,
                       color=rng.choice(("#F06BA8", "#FFFFFF", "#FF8C42")))
+        grass_tufts(g + u * 0.02, h, 110)
     elif name == "village":
         d.rectangle((0, g, w, h), fill="#C89B66")
         draw_prop(d, "house", at(w * 0.18), g + u * 0.01, u * 0.34)
         draw_prop(d, "house", at(w * 0.86), g, u * 0.26, color="#E9C39B")
         draw_prop(d, "tree", at(w * 0.68), g, u * 0.34, t)
+        grass_tufts(g + u * 0.015, h, 85)
     elif name == "river":
         d.rectangle((0, g - u * 0.25, w, g - u * 0.13), fill="#3F8FC4")  # far behind, also in medium shots
+        # Layered current bands and broken highlights make the river read as water,
+        # not a single flat blue rectangle.
+        d.rectangle((0, g - u * 0.22, w, g - u * 0.19), fill="#4D9BC7")
+        d.rectangle((0, g - u * 0.19, w, g - u * 0.16), fill="#5AA6D0")
         for i in range(14):
             x = (rng.random() * w + t * 30 - scroll * 0.6) % w
             y = rng.uniform(g - u * 0.23, g - u * 0.145)
             d.line((x, y, x + u * 0.05, y), fill=(255, 255, 255, 130), width=max(2, int(u * 0.004)))
+        for i in range(24):
+            x = (rng.random() * w + t * (12 + i % 4 * 5) - scroll * 0.55) % w
+            y = rng.uniform(g - u * 0.225, g - u * 0.15)
+            length = u * rng.uniform(0.012, 0.05)
+            d.line((x, y, x + length * 0.45, y - u * 0.003,
+                    x + length, y), fill=(220, 244, 250, rng.randint(55, 125)),
+                   width=max(1, int(u * 0.0025)))
         draw_prop(d, "boat", (w * 0.2 + t * 18 - scroll * 0.6) % (w * 1.2), g - u * 0.18, u * 0.2, t)
         d.rectangle((0, g - u * 0.13, w, h), fill="#6FA356")
     elif name == "field":  # paddy field

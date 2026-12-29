@@ -1,10 +1,10 @@
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from limb_geometry import character_limb_segments, limb_collision_warnings
 from visual_regression import ACTIONS, build_contact_sheet
-from characters import PRESETS
+from characters import PRESETS, _Pen, _draw_hand
 
 
 def _person(character_id, x, **extra):
@@ -45,3 +45,21 @@ def test_contact_sheet_contains_all_presets_and_action_variants(tmp_path):
         assert sheet.format == "PNG"
         assert sheet.size == ((len(ACTIONS) + 1) * 240, (len(PRESETS) + 1) * 260)
         assert sheet.getbbox() is not None
+
+
+
+def test_articulated_hand_has_separated_fingers_and_pointing_pose():
+    def hand_image(pose="idle", side_view=False):
+        image = Image.new("RGBA", (260, 260), (0, 0, 0, 0))
+        pen = _Pen(ImageDraw.Draw(image), 130, 70, 220)
+        _draw_hand(pen, (0.0, 0.0), (0.0, -0.1), "#D99B78", "#29232A",
+                   pose=pose, side_view=side_view)
+        return image
+
+    idle = hand_image()
+    pointing = hand_image("point")
+    profile = hand_image(side_view=True)
+    assert idle.getbbox() is not None
+    assert pointing.getbbox() is not None
+    assert idle.tobytes() != pointing.tobytes()
+    assert idle.tobytes() != profile.tobytes()
