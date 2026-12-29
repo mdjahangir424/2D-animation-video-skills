@@ -380,9 +380,15 @@ def _draw(pen, o, t, act):
     # A restrained waist seam gives the pelvis/torso transition some structure.
     pen.line([(-0.082 + sway, hip_y - 0.025), (0.082 + sway, hip_y - 0.025)],
              line, 0.004, round_ends=False)
-    pen.d.rounded_rectangle(pen.box(-0.038 + sway, shoulder_y - 0.075, 0.038 + sway, shoulder_y),
-                            radius=pen.w(0.02), fill=skin)
-    pen.d.polygon([pen.p(-0.05 + sway, shoulder_y - 0.02), pen.p(sway, shoulder_y + 0.045), pen.p(0.05 + sway, shoulder_y - 0.02)], fill=skin)
+    # Neck narrows below the jaw and widens into the trapezius at the collar.
+    neck = [(-0.031 + sway, shoulder_y - 0.105), (0.031 + sway, shoulder_y - 0.105),
+            (0.039 + sway, shoulder_y - 0.012), (0.064 + sway, shoulder_y + 0.035),
+            (sway, shoulder_y + 0.055), (-0.064 + sway, shoulder_y + 0.035),
+            (-0.039 + sway, shoulder_y - 0.012)]
+    pen.d.polygon([pen.p(*point) for point in neck], fill=skin, outline=line)
+    # Shirt collar overlaps the neck base, preserving a clear neck-to-shoulder transition.
+    pen.line([(-0.052 + sway, shoulder_y + 0.006), (sway, shoulder_y + 0.045),
+              (0.052 + sway, shoulder_y + 0.006)], line, 0.006, round_ends=False)
 
     # Head follows the torso with a small, delayed counter-motion.
     head_pen = _Pen(pen.d, pen.ox + mechanics["head_lag"] * pen.k, pen.oy, pen.k)
@@ -494,7 +500,13 @@ def _draw_side(pen, o, t, act):
     pen.d.polygon([pen.p(-0.075, shoulder_y - 0.02 + 0.03), pen.p(0.075 + lean, shoulder_y - 0.02),
                    pen.p(0.085, hip_y + 0.035), pen.p(-0.085, hip_y + 0.035)], fill=shirt, outline=line)
     pen.ellipse(lean / 2, shoulder_y + 0.025, 0.08, 0.05, fill=shirt)
-    pen.d.rectangle(pen.box(hx - 0.035, shoulder_y - 0.075, hx + 0.035, shoulder_y), fill=skin)
+    # Profile neck tapers beneath the skull and blends into the upper chest.
+    neck = [(hx - 0.035, shoulder_y - 0.11), (hx + 0.028, shoulder_y - 0.11),
+            (hx + 0.045, shoulder_y + 0.018), (hx + 0.075, shoulder_y + 0.045),
+            (hx - 0.045, shoulder_y + 0.045), (hx - 0.028, shoulder_y + 0.018)]
+    pen.d.polygon([pen.p(*point) for point in neck], fill=skin, outline=line)
+    pen.line([(hx - 0.025, shoulder_y + 0.015), (hx + 0.045, shoulder_y + 0.015)],
+             "#B97D68", 0.003, round_ends=False)
 
     # Head: nose breaks the outline, one eye and brow, ear towards the back.
     pen.ellipse(hx + hr * 0.98, head_cy + hr * 0.16, hr * 0.19, hr * 0.15, fill=skin, outline=line)
