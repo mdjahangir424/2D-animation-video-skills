@@ -315,10 +315,11 @@ def _draw_hand(pen, wrist, elbow, skin, line, pose="idle", side_view=False):
             end = point(0.041 + finger_len, offset * width_scale * 1.12)
             pen.limb([start, end], skin, 0.009 * width_scale, line)
         elif pose == "hold":
-            # Curl the fingers around the near edge of a held prop instead of
-            # leaving four straight, open fingers detached from the object.
-            bend = point(0.052, offset * width_scale * 1.28)
-            tip = point(0.044, offset * width_scale * 1.75)
+            # The prop is centred at the wrist. Curl the fingers back toward
+            # the forearm so they cross its near edge instead of extending
+            # away from the object beyond the wrist.
+            bend = point(0.004, offset * width_scale * 1.35)
+            tip = point(-0.028, offset * width_scale * 1.55)
             pen.limb([start, bend, tip], skin, 0.009 * width_scale, line)
         else:
             end = point(0.041 + finger_len, offset * width_scale * 1.12)
@@ -326,9 +327,10 @@ def _draw_hand(pen, wrist, elbow, skin, line, pose="idle", side_view=False):
 
     # Thumb opposes the fingers and turns inward for a supported grip.
     thumb_base = point(0.012, -palm_half * 0.72)
-    thumb_mid = point(0.026, -palm_half * (1.65 if pose != "hold" else 1.25))
-    thumb_tip = point(0.046 if pose != "hold" else 0.035,
-                      -palm_half * (1.48 if pose != "hold" else 0.55))
+    thumb_mid = point(0.026 if pose != "hold" else -0.004,
+                      -palm_half * (1.65 if pose != "hold" else 1.45))
+    thumb_tip = point(0.046 if pose != "hold" else -0.027,
+                      -palm_half * (1.48 if pose != "hold" else 0.62))
     pen.limb([thumb_base, thumb_mid, thumb_tip], skin, 0.011 * width_scale, line)
 
 
