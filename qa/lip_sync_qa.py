@@ -10,7 +10,7 @@ import argparse
 import json
 import math
 from pathlib import Path
-from lip_sync import phoneme_to_viseme, viseme_at, viseme_geometry
+from lip_sync import phoneme_to_viseme, viseme_at, viseme_geometry\nfrom transcript_timeline_validation import validate_transcript_timeline
 
 
 def _span(item):
@@ -169,7 +169,7 @@ def diagnose_scene(scene: dict, fps: float = 24.0) -> dict:
             1 for c in scene.get("captions", [])
             if c.get("speaker_id") is None and c.get("speaker") == "narrator"
         ),
-        "characters": character_reports, "errors": errors, "warnings": warnings,
+        "characters": character_reports, "transcript_validation": transcript_validation, "errors": errors, "warnings": warnings,
         "claim": "speaker_timeline_and_renderer_data_checked; acoustic_forced_alignment_not_verified",
     }
 
