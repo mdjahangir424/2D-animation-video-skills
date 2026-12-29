@@ -42,7 +42,8 @@ Improve layered perspective, depth, scale, material cues and natural variation f
 - [x] Add varied foreground grass blades to park and village environments.
 - [x] Add layered river color bands and moving water highlights.
 - [x] Add environment render/determinism/river-motion regression tests.
-- [ ] Improve shop/road/boat/house perspective, materials and prop detail.
+- [x] Add dimensional market stalls with sloped striped canopies, timber supports, counter fascia, separate produce baskets and fruit highlights; cover materials and determinism with regression tests.
+- [ ] Improve road/boat perspective and materials; review house and market props at native resolution in rendered scenes.
 - [ ] Complete cross-scene visual consistency review.
 
 ## Storage and workflow constraints
