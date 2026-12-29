@@ -356,3 +356,16 @@ A milestone is complete only when:
 - Acceptance: Python CI and the existing 1-minute E2E story render on the feature branch/PR; inspect the generated contact sheet and rendered sample for visible but non-distracting motion.
 - Limitations: procedural stylized motion only; no physics solver, inverse kinematics, motion capture, learned animation model, or guarantee of perceptual naturalness. Visual review remains required.
 - Storage policy: no 5-minute MP4 artifacts; do not trigger rendering on pushes to `main`.
+
+
+### NG-58 — Natural human, animal, and environment artwork realism (highest priority; in progress)
+- Prioritize perceptual artwork quality before adding further secondary-motion features: the 2D output must read as intentionally designed, natural artwork rather than generic primitive shapes.
+- Human anatomy and posing: improve head/face proportions, neck/shoulder transitions, torso and pelvis structure, articulated upper/lower arms and legs, elbows, wrists, anatomically plausible hands with palm, thumb and individually readable fingers, and feet/shoes. Ensure hand silhouettes remain convincing across front/profile views, gestures, held props, and scale changes.
+- Animal design: give each supported species a distinct, recognizable anatomy and silhouette (head/muzzle/beak, ears/horns, torso, joints, paws/hooves/wings/fins/tail), with species-appropriate proportions, surface markings and locomotion. Do not reuse a generic quadruped body for all animals.
+- Environment and prop artwork: develop coherent layered scenes with perspective, scale, depth, natural variation and material cues for grass, trees, foliage, fields, roads, paths, shops, houses, boats, rivers and water edges. Add context-aware details and avoid repetitive flat primitive patterns.
+- 2D art direction: establish a consistent visual style, line weight, shape language, palette, lighting/shadow, texture density and foreground/midground/background separation across characters, animals, props and environments.
+- Animation quality: preserve model proportions and identity across poses, camera shots and adjacent frames; use articulated joint motion, contact/weight cues, overlap, anticipation and follow-through. Artwork must remain readable and stable during motion, not only in a still frame.
+- Build a representative visual benchmark: front/profile/three-quarter human poses and hand gestures; supported animal species in idle/walk; rural/urban scenes with grass, road, shop, river and boat; close-up and wide shots. Review rendered images/contact sheets manually in addition to automated regression tests.
+- Acceptance gates: add anatomy/silhouette and scene-composition tests where measurable; Python CI plus the existing 1-minute E2E render on the feature branch/PR; visually inspect outputs at native resolution and in motion. CI passing alone is not visual sign-off.
+- Constraints: preserve scene JSON compatibility, existing script syntax, Bengali text, character IDs/wardrobe/voice/lip-sync, camera and Windows packaging. Make changes additive and staged by renderer subsystem. Keep offline rendering supported.
+- Storage policy: only 1-minute E2E renders; no 5-minute MP4 artifacts unless explicitly requested. Never trigger E2E rendering on pushes to main.
