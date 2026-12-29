@@ -7,6 +7,7 @@
 - Preserve existing script syntax, JSON scene format, Bengali font support, Windows packaging, and current rendering behavior unless a tested additive change is explicitly approved.
 - Every milestone must include unit tests, regression tests, a rendered sample, and a review of the actual output. Passing CI alone is not a visual-quality sign-off.
 - Storage policy: keep Python tests enabled and limit automated E2E video rendering to 1 minute. Do not generate 5-minute MP4 artifacts unless the user explicitly requests them.
+- E2E render workflow runs on feature branch pushes, pull requests targeting `main`, and manual dispatch; it must not run on pushes to `main` after merge. Python CI continues on `main`.
 - Keep optional network services optional. Offline/local rendering must remain possible.
 
 ## Baseline observed before development
@@ -325,11 +326,12 @@ A milestone is complete only when:
 - Storage policy: E2E render maximum 1 minute; no 5-minute MP4 artifacts.
 \n\n### NG-54 — Transcript inventory, confidence metadata and media-duration bounds (merged to main; PR #113)\n- Add optional scene-level canonical transcript word inventory with unique word IDs, non-empty tokens and valid scene-relative intervals.\n- Cross-check each enriched phoneme's word ID against the canonical inventory and verify optional phone word text matches the canonical token.\n- Define optional producer-scoped confidence metadata: finite score in [0, 1], required source and meaning; do not assume calibration or compare scores across providers.\n- Add optional media duration bounds and reject word/phoneme intervals extending beyond the declared duration.\n- Keep validation read-only and backward-compatible: scenes without the additive inventory/duration fields retain existing QA behavior.\n- Acceptance: unit/regression tests for valid and invalid inventory links, duplicate IDs, confidence metadata, duration overruns and legacy scenes; Python CI and existing E2E workflow capped at 60 seconds.\n- Limitations: confidence is not calibrated probability; declared duration is not independently verified media metadata. No claim of acoustic forced alignment or perceptual lip-sync certification.\n- Storage policy: no 5-minute MP4 artifacts.\n
 
-### NG-55 — Bengali transcript token normalization (in progress)
+### NG-55 — Bengali transcript token normalization (merged to main; PR #114)
 - Normalize transcript tokens for comparison using Unicode NFC and whitespace trimming/collapse.
 - Apply normalization only to canonical transcript-to-phoneme word-text comparisons; never mutate authored scene data.
 - Preserve punctuation, spelling distinctions, vowel signs and Bengali orthographic variants; do not transliterate, stem, strip punctuation or claim phonetic equivalence.
 - Report the normalization policy in validation output.
 - Acceptance: regression tests for Bengali canonical Unicode equivalence, whitespace handling, punctuation preservation and distinct-token mismatches; Python CI and the existing E2E workflow capped at 60 seconds.
+- Validation: Python animation skill CI and the 1-minute E2E story render passed on the PR head; squash-merged to `main` as PR #114 (merge commit `0b5807ff7c0b385d8e130b5bec3b0ce7223853ab`).
 - Limitations: NFC handles canonical Unicode equivalence only; it does not resolve Bengali spelling variants, pronunciation, tokenization or acoustic alignment.
 - Storage policy: no 5-minute MP4 artifacts.
