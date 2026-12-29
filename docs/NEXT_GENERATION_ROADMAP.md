@@ -337,7 +337,7 @@ A milestone is complete only when:
 - Storage policy: no 5-minute MP4 artifacts.
 
 
-### NG-56 — Bengali alignment quality diagnostics (in progress)
+### NG-56 — Bengali alignment quality diagnostics (merged to main; PR #117)
 - Extend the existing reviewed-reference benchmark with signed start/end boundary bias, duration MAE, interval intersection-over-union (IoU), and per-token boundary error examples.
 - Keep the benchmark read-only: compare normalized aligner output with a manually reviewed reference; never rewrite source audio, transcript, reference annotations, or authored phoneme timing.
 - Report aggregate metrics and the ten worst boundary examples per tier so systematic early/late drift and interval-shape errors are visible.
@@ -346,3 +346,13 @@ A milestone is complete only when:
 - Acceptance: tests for signed bias, duration error, overlapping/non-overlapping IoU, worst-example ordering, existing coverage gates, and CLI JSON output; Python CI and existing 1-minute E2E workflow only.
 - Limitations: interval overlap and timestamp error are diagnostic metrics, not phonetic correctness or perceptual lip-sync certification. A real reviewed Bengali gold set and human audio review remain required.
 - Storage policy: no 5-minute MP4 artifacts; no human recordings or private annotations in Git/CI.
+
+
+### NG-57 — Natural character secondary motion and acting polish (in progress)
+- Add deterministic, per-character phase variation for subtle breathing, upper-body sway, and delayed head counter-motion so characters do not move in mechanical unison.
+- Integrate secondary motion into front and profile character drawing while preserving existing character presets, wardrobe, authored poses, dialogue ownership, lip-sync, scene positions, and camera behavior.
+- Keep motion amplitudes bounded and restrained; walking/running retain gait-driven counterbalance, while idle motion remains subtle and reproducible across machines.
+- Add regression tests for deterministic identity-based variation, temporal movement, bounded amplitudes, and unchanged legacy body-mechanics controls.
+- Acceptance: Python CI and the existing 1-minute E2E story render on the feature branch/PR; inspect the generated contact sheet and rendered sample for visible but non-distracting motion.
+- Limitations: procedural stylized motion only; no physics solver, inverse kinematics, motion capture, learned animation model, or guarantee of perceptual naturalness. Visual review remains required.
+- Storage policy: no 5-minute MP4 artifacts; do not trigger rendering on pushes to `main`.
