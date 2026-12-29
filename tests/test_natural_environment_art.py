@@ -35,3 +35,17 @@ def test_river_boat_has_wooden_hull_planks_and_highlights():
     first, second = _scene("river", 0.0), _scene("river", 0.0)
     assert first is not second
     assert first.tobytes() == second.tobytes()
+
+def test_river_boat_stays_inside_frame_throughout_scene():
+    for t in (0, 15, 30, 45, 60):
+        frame = _scene("river", t).convert("RGB")
+        wood_pixels = [
+            (x, y)
+            for y in range(frame.height)
+            for x in range(frame.width)
+            if frame.getpixel((x, y)) == (166, 109, 63)
+        ]
+        assert wood_pixels, f"boat wood is missing at t={t}"
+        xs = [point[0] for point in wood_pixels]
+        assert min(xs) > 80, f"boat clips left edge at t={t}"
+        assert max(xs) < frame.width - 20, f"boat clips right edge at t={t}"
