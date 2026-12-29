@@ -212,7 +212,7 @@ A milestone is complete only when:
 
 
 
-### NG-42 — Temporal mouth-motion stability QA (feature branch; validation pending)
+### NG-42 — Temporal mouth-motion stability QA (merged to main; PR #96)
 - Analyze visibility-normalized decoded mouth-pixel activity over actual sample timestamps.
 - Detect prolonged open/closed mouth states and unusually rapid state transitions that may indicate frozen or flickering mouth animation.
 - Report per-character state counts, transition rate, longest open/closed runs and a review status alongside NG-35–NG-41 evidence.
@@ -222,7 +222,7 @@ A milestone is complete only when:
 - Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
 
 
-### NG-43 — Character turn-taking lip-sync QA (feature branch; validation pending)
+### NG-43 — Character turn-taking lip-sync QA (merged to main; PR #97)
 - Compare each character's visibility-normalized decoded mouth-pixel activity inside and outside authored speaking intervals.
 - Report visible speaking/off-turn sample counts and mouth-active rates; flag excessive off-turn activity for human review.
 - Preserve the existing NG-35–NG-42 diagnostics and keep the analysis read-only.
@@ -231,7 +231,7 @@ A milestone is complete only when:
 - Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
 
 
-### NG-44 — Phoneme-to-viseme decoded activity QA (feature branch; validation pending)
+### NG-44 — Phoneme-to-viseme decoded activity QA (merged to main; PR #99)
 - Compare visibility-normalized decoded mouth-pixel activity against authored phoneme timelines after mapping phonemes to renderer viseme classes.
 - Group open articulatory visemes separately from closed REST/MBP classes; report visible sample counts, mouth-active rates, adaptive threshold and explicit review/insufficient-data statuses.
 - Preserve all NG-35–NG-43 diagnostics and keep the analysis read-only.
@@ -240,7 +240,7 @@ A milestone is complete only when:
 - Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
 
 
-### NG-46 — Lip-sync threshold sensitivity QA (feature branch; validation pending)
+### NG-46 — Lip-sync threshold sensitivity QA (merged to main; PR #98)
 - Re-evaluate NG-43 character turn-taking classifications across a bounded sweep of relative decoded mouth-activity thresholds.
 - Report per-threshold speaking/off-turn activity rates and whether the classification remains stable or becomes threshold-sensitive.
 - Preserve the primary NG-43 classification and the separate NG-44 phoneme activity / NG-45 viseme shape diagnostics; expose sensitivity as supporting evidence and warn when classifications change.
@@ -248,6 +248,13 @@ A milestone is complete only when:
 - Limitations: heuristic threshold robustness only; results depend on authored speaking intervals, visibility normalization and renderer-specific mouth pixels. This is not semantic mouth recognition, speaker diarization, phoneme correctness or perceptual lip-sync certification.
 - Storage policy: Python tests remain enabled; E2E video rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
 
+
+### NG-45 — Viseme shape accuracy QA (merged to main; PR #100)
+- Compare decoded mouth geometry with authored viseme classes and report aggregate shape agreement, sample counts, and review status.
+- Keep the diagnostic read-only and preserve the existing decoded lip-sync evidence.
+- Validation: merged to `main` as PR #100; later NG-48 adds per-viseme-class detail without replacing the aggregate diagnostic.
+- Limitation: renderer-specific mouth-palette geometry is not semantic mouth recognition or perceptual lip-sync certification.
+- Storage policy: Python tests remain enabled; E2E rendering is limited to 1 minute. Do not generate 5-minute MP4 artifacts unless explicitly requested.
 
 ### NG-47 — Viseme transition smoothness QA (merged to main; PR #102)
 - Compare decoded mouth geometry across adjacent authored viseme changes.
