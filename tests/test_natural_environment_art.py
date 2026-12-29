@@ -1,6 +1,6 @@
-from PIL import Image
+from PIL import Image, ImageDraw
 
-from environments import draw_environment
+from environments import draw_environment, draw_prop
 
 
 def _scene(name, t=0.0):
@@ -25,3 +25,15 @@ def test_river_highlights_move_without_changing_frame_geometry():
     first, later = _scene("river", 0.0), _scene("river", 0.7)
     assert first.size == later.size
     assert first.tobytes() != later.tobytes()
+
+
+
+def test_house_prop_has_distinct_roof_wall_window_and_door_materials():
+    frame = Image.new("RGBA", (320, 240), (255, 255, 255, 255))
+    draw_prop(ImageDraw.Draw(frame), "house", 160, 205, 130)
+    rgb = frame.convert("RGB")
+    colors = set(rgb.getdata())
+    assert (198, 106, 76) in colors  # roof plane
+    assert (142, 201, 232) in colors  # window glass
+    assert (139, 91, 60) in colors  # door panel
+    assert len(colors) > 12
