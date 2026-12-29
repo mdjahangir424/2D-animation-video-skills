@@ -10,7 +10,8 @@ import argparse
 import json
 import math
 from pathlib import Path
-from lip_sync import phoneme_to_viseme, viseme_at, viseme_geometry\nfrom transcript_timeline_validation import validate_transcript_timeline
+from lip_sync import phoneme_to_viseme, viseme_at, viseme_geometry
+from transcript_timeline_validation import validate_transcript_timeline
 
 
 def _span(item):
