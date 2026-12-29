@@ -98,3 +98,25 @@ def test_unknown_timing_provenance_fails():
     report = diagnose_scene(data)
     assert report["result"] == "FAIL"
     assert any("invalid timing_source" in error for error in report["errors"])
+
+
+def test_out_of_order_phoneme_intervals_fail():
+    data = sample()
+    data["objects"][0]["phonemes"] = [
+        {"start": 0.9, "end": 1.1, "phoneme": "a", "speaker_id": "রাহিম"},
+        {"start": 0.6, "end": 0.8, "phoneme": "m", "speaker_id": "রাহিম"},
+    ]
+    report = diagnose_scene(data)
+    assert report["result"] == "FAIL"
+    assert any("out of chronological order" in error for error in report["errors"])
+
+
+def test_overlapping_phoneme_intervals_fail():
+    data = sample()
+    data["objects"][0]["phonemes"] = [
+        {"start": 0.5, "end": 0.9, "phoneme": "m", "speaker_id": "রাহিম"},
+        {"start": 0.8, "end": 1.1, "phoneme": "a", "speaker_id": "রাহিম"},
+    ]
+    report = diagnose_scene(data)
+    assert report["result"] == "FAIL"
+    assert any("overlapping phoneme intervals" in error for error in report["errors"])
