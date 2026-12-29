@@ -161,6 +161,15 @@ def diagnose_scene(scene: dict, fps: float = 24.0) -> dict:
             "timing_provenance_counts": provenance_counts,
         })
 
+    transcript_validation = None
+    if "transcript_words" in scene or "media_duration_seconds" in scene:
+        all_phones = [phone for actor in actors.values() for phone in (actor.get("phonemes") or [])]
+        transcript_validation = validate_transcript_timeline(
+            scene.get("transcript_words"), all_phones, scene.get("media_duration_seconds")
+        )
+        if transcript_validation["result"] == "FAIL":
+            errors.extend(transcript_validation["errors"])
+
     result = "FAIL" if errors else ("PASS_WITH_LIMITATION" if warnings else "PASS")
     return {
         "result": result, "fps": rate, "character_count": len(actors),
