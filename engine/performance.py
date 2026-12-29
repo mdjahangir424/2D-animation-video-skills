@@ -14,6 +14,12 @@ PROFILES = {
     "woman": {"blink_period": 3.8, "blink_offset": 0.65, "walk_speed": 7.9, "run_speed": 11.8, "idle_breath": 0.0038},
     "elder": {"blink_period": 4.5, "blink_offset": 0.45, "walk_speed": 6.8, "run_speed": 10.2, "idle_breath": 0.0026},
     "teacher": {"blink_period": 4.0, "blink_offset": 0.5, "walk_speed": 7.4, "run_speed": 11.1, "idle_breath": 0.0032},
+    "farmer": {"blink_period": 4.1, "blink_offset": 0.3, "walk_speed": 7.6, "run_speed": 11.4, "idle_breath": 0.0036},
+    "fisherman": {"blink_period": 4.3, "blink_offset": 0.6, "walk_speed": 7.5, "run_speed": 11.3, "idle_breath": 0.0034},
+    "bou": {"blink_period": 3.6, "blink_offset": 0.4, "walk_speed": 7.7, "run_speed": 11.4, "idle_breath": 0.0037},
+    "dadi": {"blink_period": 4.7, "blink_offset": 0.5, "walk_speed": 6.2, "run_speed": 9.4, "idle_breath": 0.0028},
+    "rakhal": {"blink_period": 3.3, "blink_offset": 0.2, "walk_speed": 8.8, "run_speed": 13.0, "idle_breath": 0.0046},
+    "kishori": {"blink_period": 3.4, "blink_offset": 0.6, "walk_speed": 8.4, "run_speed": 12.6, "idle_breath": 0.0043},
 }
 
 # Small, composable acting beats understood by the existing character timeline.

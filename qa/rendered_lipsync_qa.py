@@ -25,7 +25,8 @@ from PIL import Image, ImageDraw
 
 PRESET_HEAD = {
     "boy": 0.14, "girl": 0.14, "man": 0.115, "woman": 0.115,
-    "elder": 0.117, "teacher": 0.115,
+    "elder": 0.117, "teacher": 0.115, "farmer": 0.115, "fisherman": 0.115,
+    "bou": 0.115, "dadi": 0.117, "rakhal": 0.14, "kishori": 0.14,
 }
 
 

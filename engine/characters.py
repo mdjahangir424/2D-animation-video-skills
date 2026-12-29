@@ -9,6 +9,7 @@ from performance import resolve_profile
 from facial_performance import resolve_facial_state
 from body_mechanics import resolve_body_mechanics
 import anatomy
+from arm_motion import arm_joints
 from anatomy import SIT_DROP
 
 SS = 3  # supersampling factor
@@ -22,6 +23,21 @@ PRESETS = {
                 "beard": "#E6E6E6", "glasses": True},
     "teacher": {"shirt": "#6C4AB6", "pants": "#2B2D42", "hair": "#241C1C", "hair_style": "bun", "head": 0.117,
                 "glasses": True},
+    "farmer":    {"shirt": "#E9E4D4", "pants": "#4A5A3C", "hair": "#1F1A18", "hair_style": "short", "head": 0.115,
+                  "skin": "#C98F66", "lungi": "#2F6B4F", "gamcha": "#C8402F", "hat": "mathal", "barefoot": True},
+    "fisherman": {"shirt": "#4F7C8A", "pants": "#3B4A57", "hair": "#2A2422", "hair_style": "short", "head": 0.115,
+                  "skin": "#B9805A", "lungi": "#3D5A8C", "gamcha": "#E0A030", "headband": True,
+                  "beard": "#2E2725", "barefoot": True},
+    "bou":       {"shirt": "#D9486A", "pants": "#B83255", "hair": "#1C1416", "hair_style": "bun", "head": 0.115,
+                  "skin": "#E3AC82", "saree": "#E8A13A", "border": "#B8243C", "ghomta": True,
+                  "bangles": "#C0243C", "barefoot": True},
+    "dadi":      {"shirt": "#8A9BA8", "pants": "#ECE8DE", "hair": "#CFCBC6", "hair_style": "bun", "head": 0.117,
+                  "skin": "#D9A67E", "saree": "#F4F1E8", "border": "#3F6E66", "ghomta": True,
+                  "glasses": True, "barefoot": True},
+    "rakhal":    {"shirt": "#D98A2B", "pants": "#4D4A45", "hair": "#241A16", "hair_style": "short", "head": 0.14,
+                  "skin": "#C98F66", "lungi": "#7A3E48", "gamcha": "#3F8F5B", "barefoot": True},
+    "kishori":   {"shirt": "#2FA39A", "pants": "#35507A", "hair": "#1E1614", "hair_style": "braids", "head": 0.14,
+                  "skin": "#E0A87E", "ribbon": "#D8343F", "barefoot": True},
 }
 
 # Hand and elbow targets in units of character size, relative to the shoulder.
@@ -315,6 +331,23 @@ def _draw_shoe(pen, foot, shoe, line, side_view=False):
     pen.line([(cx - 0.036, cy + 0.019), (reach, cy + 0.019)], _shade(shoe, 1.3), 0.005)
 
 
+def _draw_foot(pen, o, foot, c, side_view=False):
+    if not o.get("barefoot"):
+        _draw_shoe(pen, foot, c["shoe"], c["line"], side_view=side_view)
+        return
+    x, y = foot[0], foot[1] + 0.016
+    if side_view:
+        shape = [(x - 0.028, y - 0.022), (x + 0.012, y - 0.024), (x + 0.045, y), (x + 0.085, y + 0.012),
+                 (x + 0.08, y + 0.026), (x - 0.03, y + 0.026)]
+    else:
+        shape = [(x - 0.024, y - 0.024), (x + 0.024, y - 0.024), (x + 0.038, y + 0.014),
+                 (x + 0.028, y + 0.028), (x - 0.028, y + 0.028), (x - 0.038, y + 0.014)]
+    pen.blob(shape, c["skin"], c["line"])
+    if not side_view:
+        for k in (-0.014, 0.0, 0.014):
+            pen.line([(x + k, y + 0.015), (x + k, y + 0.026)], c["line"], 0.003, round_ends=False)
+
+
 def _draw_hand(pen, wrist, elbow, skin, line, pose="idle", side_view=False):
     """Palm, four fingers and a thumb aligned to the forearm, as one silhouette."""
     dx, dy = wrist[0] - elbow[0], wrist[1] - elbow[1]
@@ -338,6 +371,8 @@ def _draw_hand(pen, wrist, elbow, skin, line, pose="idle", side_view=False):
         elif pose == "hold":
             # Curl back across the prop, which is centred on the wrist.
             fingers.append([start, point(0.008, across * 1.3), point(-0.026, across * 1.5)])
+        elif pose in ("idle", "swing"):
+            fingers.append([start, point(reach * 0.82, across * 1.2), point(reach * 0.93, across * 0.7)])
         else:
             fingers.append([start, point(reach, across * 1.25)])
     if pose == "hold":
@@ -380,15 +415,111 @@ def _colours(o):
             "hair": o["hair"], "shoe": o.get("shoes", "#2B2522")}
 
 
-def _draw_arm(pen, preset, joints, c, t, act, pose, holding, side_view=False):
+def _draw_arm(pen, joints, wrist_angle, c, o, act, pose, holding, side_view=False):
     shoulder, elbow, hand = joints
-    pen.chain([shoulder, elbow, hand], (0.050, 0.036, 0.025), c["skin"], c["line"], edge=0.006)
-    sleeve_end = tuple(s + (e - s) * 0.82 for s, e in zip(shoulder, elbow))
-    pen.chain([shoulder, sleeve_end], (0.062, 0.047), c["shirt"], c["line"], edge=0.006)
+    belly = tuple(e + (h - e) * 0.3 for e, h in zip(elbow, hand))
+    pen.chain([shoulder, elbow, belly, hand], (0.050, 0.034, 0.038, 0.023), c["skin"], c["line"], edge=0.006)
+    reach = 0.62 if o.get("lungi") or o.get("saree") else 0.82
+    sleeve_end = tuple(s + (e - s) * reach for s, e in zip(shoulder, elbow))
+    pen.chain([shoulder, sleeve_end], (0.062, 0.046), c["shirt"], c["line"], edge=0.006)
+    if o.get("bangles"):
+        dx, dy = hand[0] - elbow[0], hand[1] - elbow[1]
+        length = math.hypot(dx, dy) or 1.0
+        for back in (0.018, 0.033):
+            x, y = hand[0] - dx / length * back, hand[1] - dy / length * back
+            pen.line([(x - dy / length * 0.016, y + dx / length * 0.016),
+                      (x + dy / length * 0.016, y - dx / length * 0.016)], o["bangles"], 0.008)
     if holding:
         _held(pen, act["hold"], hand[0], hand[1], c["line"])
-    _draw_hand(pen, hand, elbow, c["skin"], c["line"], pose="hold" if holding else pose,
+    # The wrist turns independently of the forearm.
+    dx, dy = hand[0] - elbow[0], hand[1] - elbow[1]
+    a = 0.0 if holding else -wrist_angle
+    pivot = (hand[0] - (dx * math.cos(a) - dy * math.sin(a)), hand[1] - (dx * math.sin(a) + dy * math.cos(a)))
+    _draw_hand(pen, hand, pivot, c["skin"], c["line"], pose="hold" if holding else pose,
                side_view=side_view)
+
+
+def _gamcha(pen, o, sway, shoulder_y, hip_y, body):
+    """Striped village towel over one shoulder."""
+    colour, x = o["gamcha"], sway - body["shoulder_w"] * 0.62
+    low = shoulder_y + (hip_y - shoulder_y) * 0.82
+    pen.blob([(x - 0.028, shoulder_y - 0.008), (x + 0.028, shoulder_y - 0.014), (x + 0.036, low),
+              (x - 0.022, low + 0.012)], colour, _shade(colour, 0.6), smooth=False)
+    for k in (0.3, 0.72, 0.86):
+        y = shoulder_y + (low - shoulder_y) * k
+        pen.line([(x - 0.024, y + 0.003), (x + 0.032, y)], _shade(colour, 1.6), 0.007, round_ends=False)
+
+
+def _wrap_cloth(pen, o, waist_y, legs, half_w, sit, side_view=False):
+    """Lungi or saree skirt whose hem follows the legs while walking."""
+    colour = o.get("saree") or o["lungi"]
+    (_, lk, lf), (_, rk, rf) = legs
+    if lk[0] > rk[0]:
+        (lk, lf), (rk, rf) = (rk, rf), (lk, lf)
+
+    def hem(knee, foot):
+        k = 0.86 * (1 - sit)
+        return (knee[0] + (foot[0] - knee[0]) * k, knee[1] + (foot[1] - knee[1]) * k + 0.02 * sit)
+
+    left, right = hem(lk, lf), hem(rk, rf)
+    pad = 0.036 if side_view else 0.042
+    shape = [(-half_w, waist_y), (half_w, waist_y), (rk[0] + pad, rk[1]), (right[0] + pad, right[1]),
+             (left[0] - pad, left[1]), (lk[0] - pad, lk[1])]
+    pen.blob(shape, colour, _shade(colour, 0.55), smooth=False)
+    if o.get("saree"):
+        pen.line([(right[0] + pad, right[1] - 0.012), (left[0] - pad, left[1] - 0.012)], o["border"], 0.022,
+                 round_ends=False)
+        for k in (-0.35, 0.05, 0.4):
+            pen.stroke([(k * half_w, waist_y + 0.02),
+                        ((left[0] + right[0]) / 2 + k * 0.1, (left[1] + right[1]) / 2 - 0.035)],
+                       _shade(colour, 0.8), 0.005)
+    elif side_view:  # the moving silhouette only takes a waist fold
+        pen.line([(-half_w, waist_y + 0.008), (half_w, waist_y + 0.008)], _shade(colour, 0.7), 0.018,
+                 round_ends=False)
+    else:  # checked lungi
+        light = _shade(colour, 1.35)
+        for k in (0.3, 0.55, 0.8):
+            y0, y1 = waist_y + (left[1] - waist_y) * k, waist_y + (right[1] - waist_y) * k
+            x0, x1 = -half_w + (left[0] - pad + half_w) * k, half_w + (right[0] + pad - half_w) * k
+            pen.line([(x0, y0), (x1, y1)], light, 0.005, round_ends=False)
+        for k in (-0.5, 0.0, 0.5):
+            pen.line([(k * half_w, waist_y + 0.012),
+                      ((left[0] + right[0]) / 2 + k * (right[0] - left[0] + pad), (left[1] + right[1]) / 2 - 0.008)],
+                     light, 0.005, round_ends=False)
+        pen.line([(-half_w, waist_y + 0.008), (half_w, waist_y + 0.008)], _shade(colour, 0.7), 0.018,
+                 round_ends=False)
+
+
+def _headwear(pen, o, hr, cy):
+    def pts(values):
+        return [(x * hr, cy + y * hr) for x, y in values]
+
+    if o.get("headband"):
+        colour = o["gamcha"]
+        pen.blob(pts([(-1.08, -0.58), (-0.6, -0.86), (0.2, -0.90), (1.08, -0.60), (1.02, -0.34),
+                      (0.3, -0.64), (-0.5, -0.62), (-1.04, -0.32)]), colour, _shade(colour, 0.6))
+        pen.blob(pts([(-1.0, -0.45), (-1.45, -0.1), (-1.25, 0.4), (-1.0, -0.15)]), colour, _shade(colour, 0.6))
+    if o.get("hat") == "mathal":
+        straw, edge = "#D9B46A", "#8A6A34"
+        pen.blob(pts([(-1.85, -0.52), (-0.75, -1.18), (0, -1.55), (0.75, -1.18), (1.85, -0.52),
+                      (0.9, -0.68), (0, -0.74), (-0.9, -0.68)]), straw, edge, smooth=False)
+        for x in (-1.2, -0.55, 0.1, 0.75, 1.3):
+            pen.line(pts([(0, -1.5), (x, -0.66)]), edge, hr * 0.03, round_ends=False)
+
+
+def _ghomta_back(pen, o, hr, cy, line):
+    """Saree end drawn over the head, behind the face."""
+    colour = o["saree"]
+    shape = [(0, -1.36), (0.98, -1.10), (1.36, -0.28), (1.34, 0.72), (1.58, 1.55), (0.7, 1.75),
+             (0, 1.6), (-0.7, 1.75), (-1.58, 1.55), (-1.34, 0.72), (-1.36, -0.28), (-0.98, -1.10)]
+    pen.blob([(x * hr, cy + y * hr) for x, y in shape], colour, line)
+
+
+def _ghomta_front(pen, o, hr, cy):
+    edge = [(-1.14, 0.5), (-1.15, -0.45), (-0.82, -0.98), (0, -1.17), (0.82, -0.98), (1.15, -0.45), (1.14, 0.5)]
+    pts = [(x * hr, cy + y * hr) for x, y in edge]
+    pen.stroke(pts, o["saree"], hr * 0.26)
+    pen.stroke(pts, o["border"], hr * 0.11)
 
 
 def _draw(pen, o, t, act):
@@ -414,7 +545,8 @@ def _draw(pen, o, t, act):
     head_pen = _Pen(pen.d, pen.ox + mechanics["head_lag"] * pen.k, pen.oy, pen.k)
 
     # Hair that falls behind the body.
-    _hair_back(head_pen, style, c["hair"], hr, head_cy, line, t, phase)
+    if not o.get("ghomta"):
+        _hair_back(head_pen, style, c["hair"], hr, head_cy, line, t, phase)
 
     # Legs: the swinging foot lifts off the ground.
     legs = []
@@ -423,8 +555,9 @@ def _draw(pen, o, t, act):
         lift += act["jump"] * 0.35
         legs.append(anatomy.front_leg(preset, side, gait * side, stride, lift, sit, bob, walking))
     for hip, knee, foot in legs:
-        pen.chain([(hip[0], hip[1] + 0.022), knee, foot], (0.078, 0.060, 0.044), c["pants"], line)
-        _draw_shoe(pen, foot, c["shoe"], line)
+        pen.chain([(hip[0], hip[1] + 0.022), knee, foot], (0.078, 0.060, 0.044),
+                  skin if o.get("lungi") or o.get("saree") else c["pants"], line)
+        _draw_foot(pen, o, foot, c)
 
     if sit > 0.5:  # lap: both thighs seen end-on
         (_, lk, _), (_, rk, _) = legs
@@ -442,7 +575,10 @@ def _draw(pen, o, t, act):
     torso = [(x, shoulder_y + y) for x, y in _front_torso_outline(
         sway, body["shoulder_w"], body["waist_w"], body["hip_w"], hip_y - shoulder_y + 0.025)]
     pen.blob(torso, shirt, line, smooth=False)
-    if body["tunic"]:
+    wrapped = bool(o.get("lungi") or o.get("saree"))
+    if wrapped:
+        _wrap_cloth(pen, o, hip_y - 0.015, legs, body["hip_w"] * 1.04, sit)
+    if body["tunic"] and not wrapped:
         top, low = hip_y - 0.01, hip_y + body["tunic"] * (1 - sit * 0.75)
         w = body["hip_w"]
         pen.blob([(sway - w, top), (sway + w, top), (sway + w * 1.28, low),
@@ -453,7 +589,7 @@ def _draw(pen, o, t, act):
                        _shade(shirt, 0.82), 0.005)
         pen.line([(sway - w * 1.22, low - 0.012), (sway, low + 0.001), (sway + w * 1.22, low - 0.012)],
                  _shade(shirt, 1.45), 0.007, round_ends=False)
-    else:
+    elif not wrapped:
         pen.line([(sway - body["hip_w"], hip_y + 0.002), (sway + body["hip_w"], hip_y + 0.002)],
                  _shade(c["pants"], 0.7), 0.016, round_ends=False)
     # Collar, placket and folds give the clothing volume.
@@ -466,7 +602,17 @@ def _draw(pen, o, t, act):
         pen.stroke([(sway + side * body["waist_w"] * 0.95, hip_y - 0.085),
                     (sway + side * body["waist_w"] * 0.35, hip_y - 0.062)], _shade(shirt, 0.82), 0.006)
 
+    if o.get("saree"):  # anchal across the chest to the left shoulder
+        pen.blob([(sway - body["shoulder_w"] * 0.98, shoulder_y + 0.004),
+                  (sway - body["shoulder_w"] * 0.45, shoulder_y - 0.018),
+                  (sway + body["hip_w"] * 1.02, hip_y - 0.04), (sway + body["waist_w"] * 0.3, hip_y)],
+                 o["saree"], line, smooth=False)
+        pen.line([(sway - body["shoulder_w"] * 0.45, shoulder_y - 0.014),
+                  (sway + body["hip_w"] * 0.98, hip_y - 0.042)], o["border"], 0.016, round_ends=False)
+
     # Head.
+    if o.get("ghomta"):
+        _ghomta_back(head_pen, o, hr, head_cy, line)
     for side in (-1, 1):
         head_pen.ellipse(side * hr * 0.97, head_cy + hr * 0.1, hr * 0.15, hr * 0.22, fill=skin, outline=line)
         head_pen.stroke([(side * hr * 1.01, head_cy), (side * hr * 1.06, head_cy + hr * 0.1),
@@ -475,23 +621,20 @@ def _draw(pen, o, t, act):
                   skin, line, width=0.007)
     _hair_front(head_pen, style, c["hair"], hr, head_cy)
     _face(head_pen, o, t, expression, hr, head_cy, line, c["hair"])
+    if o.get("ghomta"):
+        _ghomta_front(head_pen, o, hr, head_cy)
+    _headwear(head_pen, o, hr, head_cy)
 
     # Arms go last so gestures can pass in front of the face.
     for index, side in enumerate((-1, 1)):
-        a = _arm_points(previous, index, side, t)
-        b = _arm_points(pose, index, side, t)
-        ex, ey, hx, hy = (a[i] + (b[i] - a[i]) * mix for i in range(4))
-        if walking and pose == "swing":
-            reach = (1.8 if running else 1.0) * mechanics["stride_scale"]
-            ex -= gait * side * 0.035 * reach
-            hx -= gait * side * 0.06 * reach
-            ex += mechanics["counterbalance"] * 0.08
-            hx += mechanics["counterbalance"] * 0.12
-            hy -= 0.1 if running else 0.0
         shoulder = (side * body["shoulder_w"] * 0.9 + sway, shoulder_y + 0.035)
-        joints = anatomy.arm(preset, shoulder, (ex, ey), (hx, hy))
+        *joints, wrist = arm_joints(o, POSES, t, previous, pose, index, shoulder, side,
+                                    walking=walking, running=running, phase=phase,
+                                    stride_scale=mechanics["stride_scale"])
         holding = side == 1 and bool(act["hold"])
-        _draw_arm(pen, preset, joints, c, t, act, pose if mix > 0.5 else previous, holding)
+        _draw_arm(pen, joints, wrist, c, o, act, pose if mix > 0.5 else previous, holding)
+    if o.get("gamcha") and not o.get("headband"):
+        _gamcha(pen, o, sway, shoulder_y, hip_y, body)
 
 
 def _locks(pen, hr, cy, colour, paths, width=0.045):
@@ -516,6 +659,13 @@ def _hair_back(pen, style, hair, hr, head_cy, line, t, phase):
         _locks(pen, hr, head_cy, _shade(hair, 1.22),
                [[(-1.3, -0.35), (-1.45, 0.3), (-1.32, 1.05)]])
         pen.ellipse(-hr * 1.05, head_cy - hr * 0.55, hr * 0.16, hr * 0.2, fill="#E4572E", outline=line)
+    elif style == "braids":
+        for s in (-1, 1):
+            for i in range(5):
+                pen.ellipse(s * hr * (1.05 + 0.05 * i) + drift * hr * i / 4, head_cy + hr * (0.25 + 0.34 * i),
+                            hr * (0.24 - 0.022 * i), hr * 0.23, fill=hair, outline=line, width=0.005)
+            pen.ellipse(s * hr * 1.3 + drift * hr, head_cy + hr * 1.87, hr * 0.2, hr * 0.12,
+                        fill="#D8343F", outline=line)
     elif style == "bun":
         pen.ellipse(0, head_cy - hr * 1.18, hr * 0.5, hr * 0.42, fill=hair, outline=line)
         _locks(pen, hr, head_cy, _shade(hair, 1.25), [[(-0.3, -1.28), (0.02, -1.45), (0.32, -1.26)]])
@@ -534,6 +684,8 @@ def _hair_front(pen, style, hair, hr, cy):
                      (-0.72, -0.62), (-0.93, -0.12)],
         "long": [(0.93, 0.22), (0.80, -0.30), (0.52, -0.64), (0.14, -0.85), (-0.02, -0.72),
                  (-0.40, -0.62), (-0.76, -0.38), (-0.93, 0.22)],
+        "braids": [(0.93, -0.08), (0.76, -0.55), (0.34, -0.74), (0.0, -0.90), (-0.34, -0.74),
+                   (-0.76, -0.55), (-0.93, -0.08)],
         "bun": [(0.93, -0.08), (0.76, -0.55), (0.34, -0.76), (0.0, -0.83), (-0.34, -0.76),
                 (-0.76, -0.55), (-0.93, -0.08)],
     }.get(style, [])
@@ -606,7 +758,7 @@ def _face(pen, o, t, expression, hr, cy, line, hair):
     look = max(-0.07, min(0.07, float(o.get("look", 0)) / max(1.0, size * 0.19)))
     skin = o.get("skin", "#F1C29B")
     lashes = anatomy.body(o.get("preset", "boy"))["lashes"]
-    brow = _shade(hair, 0.9) if o.get("preset") != "elder" else "#B9B4AE"
+    brow = _shade(hair, 0.9) if o.get("preset") not in ("elder", "dadi") else "#B9B4AE"
     eye_y = cy - hr * 0.02
     for side in (-1, 1):
         ex = side * hr * 0.4
@@ -687,32 +839,29 @@ def _draw_side(pen, o, t, act):
     def at(x, y):
         return (hx + x * hr, head_cy + y * hr)
 
+    drawn = {}
+
     def leg(way):
         lift = (max(0.0, math.cos(phase) * way) * step if walking else 0.0) + act["jump"] * 0.35
         hip, knee, foot = anatomy.side_leg(preset, gait * way, stride, lift, sit, bob)
-        pen.chain([hip, knee, foot], (0.092, 0.062, 0.044),
-                  c["pants"] if way > 0 else _shade(c["pants"], 0.82), line)
-        _draw_shoe(pen, foot, c["shoe"], line, side_view=True)
+        cloth = skin if o.get("lungi") or o.get("saree") else c["pants"]
+        pen.chain([hip, knee, foot], (0.092, 0.062, 0.044), cloth if way > 0 else _shade(cloth, 0.82), line)
+        _draw_foot(pen, o, foot, c, side_view=True)
+        drawn[way] = (hip, knee, foot)
 
     def arm(index, way, near):
-        a = _arm_points(previous, index, 1, t)
-        b = _arm_points(pose, index, 1, t)
-        ex, ey, hand_x, hand_y = (a[i] + (b[i] - a[i]) * mix for i in range(4))
-        if pose in ("swing", "idle"):
-            swing = -gait * way * mechanics["stride_scale"]
-            ex, hand_x = swing * (0.13 if running else 0.07) - 0.012, swing * (0.2 if running else 0.13)
-            ex += mechanics["counterbalance"] * 0.08
-            hand_x += mechanics["counterbalance"] * 0.12
-            ey, hand_y = 0.155, 0.30
-            if running:
-                hand_x, hand_y = hand_x + 0.11, 0.16
-        joints = anatomy.arm(preset, (lean, shoulder_y + 0.04), (ex, ey), (hand_x, hand_y))
+        *joints, wrist = arm_joints(o, POSES, t, previous, pose, index, (lean, shoulder_y + 0.04), 1,
+                                    side_view=True, walking=walking, running=running, phase=phase,
+                                    stride_scale=mechanics["stride_scale"])
         colours = c if near else {**c, "shirt": _shade(shirt, 0.82), "skin": _shade(skin, 0.9)}
-        _draw_arm(pen, preset, joints, colours, t, act, pose, near and bool(act["hold"]), side_view=True)
+        _draw_arm(pen, joints, wrist, colours, o, act, pose, near and bool(act["hold"]), side_view=True)
 
     arm(0, -1, False)
     leg(-1)
     leg(1)
+    wrapped = bool(o.get("lungi") or o.get("saree"))
+    if wrapped:
+        _wrap_cloth(pen, o, hip_y - 0.015, (drawn[-1], drawn[1]), body["hip_w"] * 0.82, sit, side_view=True)
 
     drift = math.sin(t * 3 + phase * 0.2) * 0.06 - lean * 1.5
     if style == "long":
@@ -722,7 +871,12 @@ def _draw_side(pen, o, t, act):
     elif style == "ponytail":
         pen.blob([at(*p) for p in [(-0.8, -0.65), (-1.4, -0.5), (-1.7 + drift, 0.35),
                                    (-1.5 + drift, 1.35), (-1.25, 0.6), (-0.95, -0.15)]], hair, line)
-    elif style == "bun":
+    elif style == "braids":
+        for i in range(5):
+            pen.ellipse(*at(-0.95 - 0.04 * i + drift * i / 4, 0.2 + 0.34 * i), hr * (0.25 - 0.022 * i),
+                        hr * 0.23, fill=hair, outline=line, width=0.005)
+        pen.ellipse(*at(-1.15 + drift, 1.83), hr * 0.2, hr * 0.12, fill="#D8343F", outline=line)
+    elif style == "bun" and not o.get("ghomta"):
         pen.ellipse(*at(-1.02, -0.62), hr * 0.46, hr * 0.44, fill=hair, outline=line)
 
     # Torso in profile: chest curve in front, shoulder blade and hips behind.
@@ -734,7 +888,10 @@ def _draw_side(pen, o, t, act):
               (body["hip_w"] * 0.72, hip_y + 0.02), (-body["hip_w"] * 0.82, hip_y + 0.02),
               (lean * 0.5 - chest * 0.66, hip_y - 0.09), (lean - chest * 0.9, shoulder_y + 0.06)],
              shirt, line)
-    if body["tunic"]:
+    if o.get("ghomta"):
+        pen.blob([at(*p) for p in [(0.1, -1.32), (-0.85, -1.15), (-1.45, -0.45), (-1.35, 0.6),
+                                   (-1.55, 1.65), (-0.5, 1.7), (-0.2, 0.3)]], o["saree"], line)
+    if body["tunic"] and not wrapped:
         low = hip_y + body["tunic"] * (1 - sit * 0.75)
         w = body["hip_w"] * 0.78
         pen.blob([(-w, hip_y - 0.01), (w * 0.9, hip_y - 0.01), (w * 1.15, low), (-w * 1.2, low)],
@@ -775,7 +932,7 @@ def _draw_side(pen, o, t, act):
              hr, line, body["lashes"], 1)
     slant = {"angry": 0.14, "sad": -0.1}.get(expression, 0.0)
     brow_lift = float(o.get("_facial_brow_raise", 0.0)) * 0.18
-    brow = hair if preset != "elder" else "#B9B4AE"
+    brow = hair if preset not in ("elder", "dadi") else "#B9B4AE"
     pen.chain([(eye_x - hr * 0.2, eye_y - hr * (0.29 + slant / 2 + brow_lift)),
                (eye_x + hr * 0.18, eye_y - hr * (0.29 - slant / 2 + brow_lift))],
               (hr * 0.08, hr * 0.05), brow, brow, edge=0.0)
@@ -788,7 +945,16 @@ def _draw_side(pen, o, t, act):
                                 radius=pen.w(hr * 0.12), outline="#3A3A44", width=pen.w(hr * 0.045))
         pen.line([(eye_x - hr * 0.24, eye_y - hr * 0.03), (ear_x, ear_y - hr * 0.1)], "#3A3A44", hr * 0.045)
 
+    if o.get("ghomta"):
+        rim = [at(*p) for p in [(0.80, -0.78), (0.30, -1.17), (-0.42, -1.05), (-0.72, -0.35), (-0.60, 0.55)]]
+        pen.blob(rim + [at(-1.05, 0.75), at(-1.34, -0.2), at(-1.05, -1.02), at(-0.3, -1.34), at(0.45, -1.22)],
+                 o["saree"], line)
+        pen.stroke(rim, o["saree"], hr * 0.34)
+        pen.stroke(rim, o["border"], hr * 0.12)
+    _headwear(_Pen(pen.d, pen.ox + hx * pen.k, pen.oy, pen.k), o, hr, head_cy)
     arm(1, 1, True)
+    if o.get("gamcha") and not o.get("headband"):
+        _gamcha(pen, o, lean + body["shoulder_w"] * 0.45, shoulder_y, hip_y, body)
 
 
 def _mouth(pen, o, t, expression, hr, my, line):

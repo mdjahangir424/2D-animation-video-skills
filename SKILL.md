@@ -130,7 +130,8 @@ Any numeric value can animate: `"to": {"x": 800}, "start": 0, "end": 2, "easing"
 
 ### person
 `x`, `y` (feet), `size` (about 0.55 x frame height for landscape).
-- `preset`: `boy`, `girl`, `man`, `woman`, `elder`, `teacher`
+- `preset`: `boy`, `girl`, `man`, `woman`, `elder`, `teacher`, and the village cast `farmer` (কৃষক),
+  `fisherman` (জেলে), `bou` (গ্রামের বউ), `dadi` (দাদি), `rakhal` (রাখাল), `kishori` (কিশোরী)
 - colours: `shirt`, `pants`, `hair`, `skin`; `facing`: 1 or -1
 - `arm_pose`: `swing`, `wave`, `point`, `think`, `cheer`, `shrug`, `explain`, `clap`, `hands_on_hips`
 - `expression`: `smile`, `happy`, `neutral`, `sad`, `angry`, `surprised`
