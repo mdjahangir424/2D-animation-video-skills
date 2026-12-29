@@ -2,7 +2,14 @@
 from __future__ import annotations
 
 import math
+import unicodedata
 from collections.abc import Mapping, Sequence
+
+
+def normalize_transcript_token(value: str) -> str:
+    """Normalize Unicode canonically and collapse whitespace without rewriting spelling."""
+    normalized = unicodedata.normalize("NFC", str(value))
+    return " ".join(normalized.split())
 
 
 def _valid_span(item: Mapping) -> tuple[float, float] | None:
@@ -63,7 +70,7 @@ def validate_transcript_timeline(
             errors.append(f"Transcript word at index {index} must be an object.")
             continue
         word_id = str(word.get("word_id", word.get("id", ""))).strip()
-        token = str(word.get("word", "")).strip()
+        token = normalize_transcript_token(word.get("word", ""))
         if not word_id:
             errors.append(f"Transcript word at index {index} has no word_id.")
         elif word_id in inventory:
@@ -105,8 +112,8 @@ def validate_transcript_timeline(
             elif word_id not in inventory:
                 errors.append(f"Phoneme {phone_id!r} references unknown transcript word_id {word_id!r}.")
             else:
-                expected = str(inventory[word_id].get("word", "")).strip()
-                actual = str(phone.get("word", "")).strip()
+                expected = normalize_transcript_token(inventory[word_id].get("word", ""))
+                actual = normalize_transcript_token(phone.get("word", ""))
                 if actual and expected and actual != expected:
                     errors.append(f"Phoneme {phone_id!r} word text does not match transcript word_id {word_id!r}.")
         errors.extend(_confidence_errors(phone, f"Phoneme {phone_id!r}"))
@@ -116,6 +123,7 @@ def validate_transcript_timeline(
         "transcript_word_count": len(word_items),
         "phoneme_count": len(phone_items),
         "media_duration_seconds": duration,
+        "token_normalization": "unicode_nfc_and_whitespace_collapse",
         "confidence_score_count": sum("confidence" in x for x in word_items + phone_items if isinstance(x, Mapping)),
         "errors": errors,
         "claim": "transcript_word_linkage_confidence_schema_and_media_bounds_checked; confidence_not_calibration",
