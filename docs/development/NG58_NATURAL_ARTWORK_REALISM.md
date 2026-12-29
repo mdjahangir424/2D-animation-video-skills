@@ -36,7 +36,9 @@ Improve layered perspective, depth, scale, material cues and natural variation f
 - [x] Add a regression test comparing neutral, pointing and profile hand silhouettes.
 - [ ] Review rendered hand samples at native resolution and tune proportions/overlap.
 - [ ] Improve human anatomy and full-body proportions.
-- [ ] Improve species-specific animal silhouettes and gait.
+- [x] Add distinct dog/cat/goat tail silhouettes, muzzle details and goat beard/horn cues.
+- [x] Add render and species-silhouette regression tests for supported animals.
+- [ ] Improve full-body species proportions, jointed gait and fur/feather/scale detail.
 - [ ] Improve natural environment layers and prop detail.
 - [ ] Complete cross-scene visual consistency review.
 
