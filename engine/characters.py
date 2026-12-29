@@ -253,7 +253,8 @@ def _draw(pen, o, t, act):
     step *= mechanics["stride_scale"]
     sit = act["sit"]
     hip_y, shoulder_y = -0.36 + bob, -0.62 + bob
-    head_cy = -0.66 - hr + bob + act["head_nod"] * hr
+    shoulder_y += mechanics["breath"] * 0.55
+    head_cy = -0.66 - hr + bob + act["head_nod"] * hr + mechanics["breath"] * 0.18
 
     # Legs: the swinging foot lifts off the ground.
     for side in (-1, 1):
@@ -271,18 +272,21 @@ def _draw(pen, o, t, act):
     _hair_back(pen, style, hair, hr, head_cy, line, t, phase)
 
     # Torso and neck.
-    pen.d.rounded_rectangle(pen.box(-0.125, shoulder_y - 0.02, 0.125, hip_y + 0.035),
+    sway = mechanics["torso_sway"]
+    pen.d.rounded_rectangle(pen.box(-0.125 + sway, shoulder_y - 0.02, 0.125 + sway, hip_y + 0.035),
                             radius=pen.w(0.06), fill=shirt, outline=line, width=pen.w(0.009))
-    pen.d.rounded_rectangle(pen.box(-0.038, shoulder_y - 0.075, 0.038, shoulder_y),
+    pen.d.rounded_rectangle(pen.box(-0.038 + sway, shoulder_y - 0.075, 0.038 + sway, shoulder_y),
                             radius=pen.w(0.02), fill=skin)
-    pen.d.polygon([pen.p(-0.05, shoulder_y - 0.02), pen.p(0, shoulder_y + 0.045), pen.p(0.05, shoulder_y - 0.02)], fill=skin)
+    pen.d.polygon([pen.p(-0.05 + sway, shoulder_y - 0.02), pen.p(sway, shoulder_y + 0.045), pen.p(0.05 + sway, shoulder_y - 0.02)], fill=skin)
 
-    # Head, ears.
+    # Head follows the torso with a small, delayed counter-motion.
+    head_pen = _Pen(pen.d, pen.ox + mechanics["head_lag"] * pen.k, pen.oy, pen.k)
     for side in (-1, 1):
-        pen.ellipse(side * hr * 0.98, head_cy + hr * 0.08, hr * 0.17, hr * 0.22, fill=skin, outline=line)
-    pen.ellipse(0, head_cy, hr, hr, fill=skin, outline=line, width=0.009)
-    _hair_front(pen, style, hair, hr, head_cy)
-    _face(pen, o, t, expression, hr, head_cy, line, hair)
+        head_pen.ellipse(side * hr * 0.98, head_cy + hr * 0.08, hr * 0.17, hr * 0.22, fill=skin, outline=line)
+    head_pen.ellipse(0, head_cy, hr, hr, fill=skin, outline=line, width=0.009)
+    _hair_back(head_pen, style, hair, hr, head_cy, line, t, phase)
+    _hair_front(head_pen, style, hair, hr, head_cy)
+    _face(head_pen, o, t, expression, hr, head_cy, line, hair)
 
     # Arms go last so gestures can pass in front of the face.
     for index, side in enumerate((-1, 1)):
@@ -296,7 +300,7 @@ def _draw(pen, o, t, act):
             ex += mechanics["counterbalance"] * 0.08
             hx += mechanics["counterbalance"] * 0.12
             hy -= 0.1 if running else 0.0
-        sx, sy = side * 0.108, shoulder_y + 0.03
+        sx, sy = side * 0.108 + sway, shoulder_y + 0.03
         elbow, hand = (sx + ex, sy + ey), (sx + hx, sy + hy)
         pen.limb([(sx, sy), elbow, hand], skin, 0.046, line)
         pen.limb([(sx, sy), ((sx + elbow[0]) / 2, (sy + elbow[1]) / 2)], shirt, 0.058, line)
@@ -333,10 +337,11 @@ def _draw_side(pen, o, t, act):
     mechanics = resolve_body_mechanics(o, t, walking, running, gait)
     stride *= mechanics["stride_scale"]
     step *= mechanics["stride_scale"]
-    lean = mechanics["lean"]
+    lean = mechanics["lean"] + mechanics["torso_sway"]
     sit = act["sit"]
     hip_y, shoulder_y = -0.36 + bob, -0.62 + bob
-    head_cy = -0.66 - hr + bob + act["head_nod"] * hr
+    shoulder_y += mechanics["breath"] * 0.55
+    head_cy = -0.66 - hr + bob + act["head_nod"] * hr + mechanics["breath"] * 0.18
 
     def leg(way):
         swing = gait * way
@@ -371,7 +376,7 @@ def _draw_side(pen, o, t, act):
     leg(-1)
     arm(0, -1, False)
     leg(1)
-    hx = lean * 1.4
+    hx = lean * 1.4 + mechanics["head_lag"]
     if style == "long":
         pen.d.rounded_rectangle(pen.box(hx - hr * 1.2, head_cy - hr * 0.3, hx, head_cy + hr * 1.55),
                                 radius=pen.w(hr * 0.55), fill=hair)
