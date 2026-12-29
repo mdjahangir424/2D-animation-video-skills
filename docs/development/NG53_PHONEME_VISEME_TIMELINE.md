@@ -7,8 +7,8 @@ The renderer already accepts scene-relative `{start, end, phoneme}` entries and 
 ## Scope
 
 1. Preserve legacy phone entries and their current rendering behavior.
-2. Define additive metadata for stable `phone_id`, `word_id`, `speaker_id`, timing `source`, and optional confidence/review state.
-3. Extend speaker-aware QA to validate references, provenance, ownership, ordering, coverage and bounds.
+2. Define additive metadata for stable `phone_id`, `word_id`, `speaker_id`, and `timing_source`.
+3. Extend speaker-aware QA to validate non-empty word linkage when a phone ID is supplied, provenance labels, ownership, chronological order, overlap and speaking-interval coverage.
 4. Keep the renderer read-only with respect to authored timing. Invalid or ambiguous metadata must be reported, not silently repaired.
 5. Keep CI fixtures synthetic. Consented human recordings and consent documents stay local under the NG-52 safeguards.
 
@@ -31,8 +31,9 @@ Optional confidence is a bounded numeric score only when the producing tool defi
 ## Validation plan
 
 - Legacy scene fixtures render and pass QA unchanged.
-- Enriched timelines validate stable identifiers and word/speaker links.
-- Negative tests cover duplicate/missing identifiers, unknown word references, speaker mismatch, overlaps, invalid bounds, and malformed provenance/confidence.
+- Enriched timelines validate stable identifiers, non-empty word linkage and speaker ownership.
+- Negative tests cover duplicate/empty phone IDs, missing word IDs, speaker mismatch, out-of-order or overlapping intervals, invalid phone bounds and malformed provenance labels.
+- Cross-referencing word IDs against a canonical transcript word inventory, confidence-score semantics and media-duration bounds are not yet implemented; these require an explicit scene schema and are follow-up scope.
 - Run Python CI and the existing E2E workflow, whose generated video is capped at 60 seconds.
 - Review the JSON QA report and a short rendered sample; human A/V inspection remains required for quality sign-off.
 
