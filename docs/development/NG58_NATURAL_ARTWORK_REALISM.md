@@ -38,6 +38,7 @@ Improve layered perspective, depth, scale, material cues and natural variation f
 - [x] Add a distinct curled-finger grip for held props in front and profile views, including a composite-render regression test that verifies fingers overlap a held book; native-resolution contact review remains open.
 - [x] Add a tapered, symmetric front-view skull silhouette and reduce oversized front-view eye proportions with geometry regression coverage.
 - [x] Replace oval foot markers with shaped front/profile shoe silhouettes and add regression coverage.
+- [x] Replace the box-like front torso with a symmetric shoulder-to-waist-to-hip contour and add geometry regression coverage for the narrower waist and deterministic sway offset. Native-resolution visual review and broader full-body proportion tuning remain open.
 - [ ] Improve full human anatomy and full-body proportions; review faces at native resolution across presets and expressions.
 - [x] Add distinct dog/cat/goat tail silhouettes, muzzle details and goat beard/horn cues.
 - [x] Add render and species-silhouette regression tests for supported animals.
