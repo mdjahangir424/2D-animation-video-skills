@@ -60,3 +60,63 @@ def test_phoneme_assigned_to_wrong_speaker_fails():
     report = diagnose_scene(data)
     assert report["result"] == "FAIL"
     assert any("outside its speaker timeline" in x for x in report["errors"])
+
+
+def test_enriched_phoneme_metadata_is_reported():
+    data = sample()
+    data["objects"][0]["phonemes"] = [
+        {"phone_id": "p1", "word_id": "w1", "start": 0.5, "end": 0.8,
+         "phoneme": "m", "speaker_id": "রাহিম", "timing_source": "estimated"},
+        {"phone_id": "p2", "word_id": "w1", "start": 0.8, "end": 1.1,
+         "phoneme": "a", "speaker_id": "রাহিম", "timing_source": "reviewed"},
+    ]
+    report = diagnose_scene(data)
+    actor = next(x for x in report["characters"] if x["speaker_id"] == "রাহিম")
+    assert actor["timing_provenance_counts"] == {"estimated": 1, "reviewed": 1}
+
+
+def test_duplicate_phone_ids_and_missing_word_ids_fail():
+    data = sample()
+    data["objects"][0]["phonemes"] = [
+        {"phone_id": "same", "word_id": "w1", "start": 0.5, "end": 0.8,
+         "phoneme": "m", "speaker_id": "রাহিম", "timing_source": "estimated"},
+        {"phone_id": "same", "word_id": "", "start": 0.8, "end": 1.1,
+         "phoneme": "a", "speaker_id": "রাহিম", "timing_source": "estimated"},
+    ]
+    report = diagnose_scene(data)
+    assert report["result"] == "FAIL"
+    assert any("duplicate or empty phone_id" in error for error in report["errors"])
+    assert any("no word_id" in error for error in report["errors"])
+
+
+def test_unknown_timing_provenance_fails():
+    data = sample()
+    data["objects"][0]["phonemes"] = [
+        {"phone_id": "p1", "word_id": "w1", "start": 0.5, "end": 0.8,
+         "phoneme": "m", "speaker_id": "রাহিম", "timing_source": "guessed"},
+    ]
+    report = diagnose_scene(data)
+    assert report["result"] == "FAIL"
+    assert any("invalid timing_source" in error for error in report["errors"])
+
+
+def test_out_of_order_phoneme_intervals_fail():
+    data = sample()
+    data["objects"][0]["phonemes"] = [
+        {"start": 0.9, "end": 1.1, "phoneme": "a", "speaker_id": "রাহিম"},
+        {"start": 0.6, "end": 0.8, "phoneme": "m", "speaker_id": "রাহিম"},
+    ]
+    report = diagnose_scene(data)
+    assert report["result"] == "FAIL"
+    assert any("out of chronological order" in error for error in report["errors"])
+
+
+def test_overlapping_phoneme_intervals_fail():
+    data = sample()
+    data["objects"][0]["phonemes"] = [
+        {"start": 0.5, "end": 0.9, "phoneme": "m", "speaker_id": "রাহিম"},
+        {"start": 0.8, "end": 1.1, "phoneme": "a", "speaker_id": "রাহিম"},
+    ]
+    report = diagnose_scene(data)
+    assert report["result"] == "FAIL"
+    assert any("overlapping phoneme intervals" in error for error in report["errors"])
