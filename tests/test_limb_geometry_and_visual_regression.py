@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 
 from limb_geometry import character_limb_segments, limb_collision_warnings
 from visual_regression import ACTIONS, build_contact_sheet
-from characters import PRESETS, _Pen, _draw_hand
+from characters import PRESETS, _Pen, _draw_hand, _front_head_outline
 
 
 def _person(character_id, x, **extra):
@@ -63,3 +63,15 @@ def test_articulated_hand_has_separated_fingers_and_pointing_pose():
     assert pointing.getbbox() is not None
     assert idle.tobytes() != pointing.tobytes()
     assert idle.tobytes() != profile.tobytes()
+
+
+
+def test_front_head_outline_has_symmetric_cheeks_and_tapered_jaw():
+    outline = _front_head_outline()
+    assert len(outline) >= 16
+    assert outline[0] == (0.0, -1.0)
+    assert outline[9] == (0.0, 1.06)
+    assert all((x, y) in outline for x, y in [(-px, py) for px, py in outline])
+    cheek_width = max(abs(x) for x, y in outline if 0.15 <= y <= 0.35)
+    jaw_width = max(abs(x) for x, y in outline if y >= 0.9)
+    assert cheek_width > jaw_width * 1.7

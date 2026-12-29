@@ -11,7 +11,7 @@ NG-58 prioritizes the perceived quality of the complete 2D image before addition
 - Extend the index finger for the existing `point` pose; keep the other fingers shorter.
 - Reduce hand width in profile view so it reads as a side silhouette.
 - Preserve existing action pose coordinates, arm rig, held-object support, presets, scene schema, lip-sync and camera behavior.
-- Continue with proportion and articulation improvements for shoulders, elbows, wrists, hips, knees, ankles, feet and facial structure.
+- Continue with proportion and articulation improvements for shoulders, elbows, wrists, hips, knees, ankles, feet and facial structure. A first front-view facial pass now uses a symmetric cheek-to-jaw skull contour and reduces the oversized eye-to-face ratio; profile-face refinement and native-resolution visual review remain open.
 
 ## Animals
 
@@ -35,7 +35,8 @@ Improve layered perspective, depth, scale, material cues and natural variation f
 - [x] Replace circular hand markers with a palm/finger/thumb silhouette in front and profile views.
 - [x] Add a regression test comparing neutral, pointing and profile hand silhouettes.
 - [ ] Review rendered hand samples at native resolution and tune proportions/overlap.
-- [ ] Improve human anatomy and full-body proportions.
+- [x] Add a tapered, symmetric front-view skull silhouette and reduce oversized front-view eye proportions with geometry regression coverage.
+- [ ] Improve full human anatomy and full-body proportions; review faces at native resolution across presets and expressions.
 - [x] Add distinct dog/cat/goat tail silhouettes, muzzle details and goat beard/horn cues.
 - [x] Add render and species-silhouette regression tests for supported animals.
 - [ ] Improve full-body species proportions, jointed gait and fur/feather/scale detail.
