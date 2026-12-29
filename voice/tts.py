@@ -14,6 +14,12 @@ VOICES = {
     "man": (MALE, "+0Hz", "+0%"),
     "teacher": (MALE, "-6Hz", "-4%"),
     "elder": (MALE, "-18Hz", "-12%"),
+    "farmer": (MALE, "-8Hz", "+0%"),
+    "fisherman": (MALE, "-12Hz", "-2%"),
+    "bou": (FEMALE, "+6Hz", "+0%"),
+    "dadi": (FEMALE, "-16Hz", "-12%"),
+    "rakhal": (MALE, "+32Hz", "+2%"),
+    "kishori": (FEMALE, "+22Hz", "+0%"),
 }
 
 class VoiceError(ValueError):

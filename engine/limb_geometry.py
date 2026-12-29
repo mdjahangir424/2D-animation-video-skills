@@ -9,7 +9,8 @@ from __future__ import annotations
 import math
 
 import anatomy
-from characters import _arm_points, _motion, acting_at, state_at
+from arm_motion import arm_joints
+from characters import POSES, _motion, acting_at, state_at
 from body_mechanics import resolve_body_mechanics
 
 
@@ -54,19 +55,10 @@ def character_limb_segments(obj, t):
             lift = max(0.0, math.cos(phase) * side) * step if walking else 0.0
             lift += act["jump"] * 0.35
             add_leg(label, anatomy.side_leg(preset, gait * side, stride, lift, sit, bob))
-        for index, way, label in ((0, -1, "rear"), (1, 1, "front")):
-            a = _arm_points(previous, index, 1, t)
-            b = _arm_points(pose, index, 1, t)
-            ex, ey, hx, hy = (a[i] + (b[i] - a[i]) * mix for i in range(4))
-            if pose in ("swing", "idle"):
-                swing = -gait * way * mechanics["stride_scale"]
-                ex, hx = swing * (0.13 if running else 0.07) - 0.012, swing * (0.2 if running else 0.13)
-                ex += mechanics["counterbalance"] * 0.08
-                hx += mechanics["counterbalance"] * 0.12
-                ey, hy = 0.155, 0.30
-                if running:
-                    hx, hy = hx + 0.11, 0.16
-            add_arm(label, anatomy.arm(preset, (lean, shoulder_y + 0.04), (ex, ey), (hx, hy)))
+        for index, label in ((0, "rear"), (1, "front")):
+            add_arm(label, arm_joints(obj, POSES, t, previous, pose, index, (lean, shoulder_y + 0.04), 1,
+                                      side_view=True, walking=walking, running=running, phase=phase,
+                                      stride_scale=mechanics["stride_scale"]))
     else:
         stride, step = (0.15, 0.11) if running else (0.09, 0.05)
         stride *= mechanics["stride_scale"]
@@ -77,18 +69,10 @@ def character_limb_segments(obj, t):
             lift += act["jump"] * 0.35
             add_leg(label, anatomy.front_leg(preset, side, gait * side, stride, lift, sit, bob, walking))
         for index, side, label in ((0, -1, "left"), (1, 1, "right")):
-            a = _arm_points(previous, index, side, t)
-            b = _arm_points(pose, index, side, t)
-            ex, ey, hx, hy = (a[i] + (b[i] - a[i]) * mix for i in range(4))
-            if walking and pose == "swing":
-                reach = (1.8 if running else 1.0) * mechanics["stride_scale"]
-                ex -= gait * side * 0.035 * reach
-                hx -= gait * side * 0.06 * reach
-                ex += mechanics["counterbalance"] * 0.08
-                hx += mechanics["counterbalance"] * 0.12
-                hy -= 0.1 if running else 0.0
             shoulder = (side * body["shoulder_w"] * 0.9 + sway, shoulder_y + 0.035)
-            add_arm(label, anatomy.arm(preset, shoulder, (ex, ey), (hx, hy)))
+            add_arm(label, arm_joints(obj, POSES, t, previous, pose, index, shoulder, side,
+                                      walking=walking, running=running, phase=phase,
+                                      stride_scale=mechanics["stride_scale"]))
     return segments
 
 

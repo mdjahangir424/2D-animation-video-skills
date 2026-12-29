@@ -27,6 +27,14 @@ BODIES = {
     "teacher": {**_ADULT, "shoulder_w": 0.108, "waist_w": 0.070, "hip_w": 0.098,
                 "tunic": 0.14, "lashes": True},
 }
+BODIES.update({
+    "farmer": {**BODIES["man"], "shoulder_w": 0.130},
+    "fisherman": {**BODIES["man"], "shoulder_w": 0.122, "waist_w": 0.078},
+    "bou": {**BODIES["woman"], "tunic": 0.0},
+    "dadi": {**BODIES["elder"], "shoulder_w": 0.104, "tunic": 0.0, "lashes": True},
+    "rakhal": {**BODIES["boy"], "waist_w": 0.070},
+    "kishori": {**BODIES["girl"], "tunic": 0.13},
+})
 
 
 def body(preset):

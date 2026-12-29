@@ -6,7 +6,8 @@ from performance import PROFILES, expand_primitive, resolve_profile
 
 def test_every_character_preset_has_a_complete_performance_profile():
     expected = {"blink_period", "blink_offset", "walk_speed", "run_speed", "idle_breath"}
-    assert set(PROFILES) == {"boy", "girl", "man", "woman", "elder", "teacher"}
+    assert set(PROFILES) == {"boy", "girl", "man", "woman", "elder", "teacher",
+                             "farmer", "fisherman", "bou", "dadi", "rakhal", "kishori"}
     assert all(set(profile) == expected for profile in PROFILES.values())
 
 
