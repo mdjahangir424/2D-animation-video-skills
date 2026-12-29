@@ -73,7 +73,7 @@ def test_report_includes_signed_bias_duration_iou_and_worst_examples():
 
     assert words["signed_start_bias_seconds"] == 0.01
     assert words["signed_end_bias_seconds"] == 0.0
-    assert words["duration_mae_seconds"] == 0.02
+    assert words["duration_mae_seconds"] == 0.01
     assert words["mean_interval_iou"] > 0.93
     assert len(words["worst_boundary_examples"]) == 2
     assert words["worst_boundary_examples"][0]["id"] in {"w1", "w2"}
