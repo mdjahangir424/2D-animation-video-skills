@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 
 from limb_geometry import character_limb_segments, limb_collision_warnings
 from visual_regression import ACTIONS, build_contact_sheet
-from characters import PRESETS, _Pen, _draw_hand, _draw_shoe, _front_head_outline, draw_person
+from characters import PRESETS, _Pen, _draw_hand, _draw_shoe, _front_head_outline, _front_torso_outline, draw_person
 
 
 def _person(character_id, x, **extra):
@@ -103,6 +103,23 @@ def test_shoes_have_distinct_front_and_profile_silhouettes():
     assert front.tobytes() != profile.tobytes()
     # The profile shoe projects farther forward than it does behind the ankle.
     assert profile.getchannel("A").getbbox()[2] - profile.getchannel("A").getbbox()[0] > 20
+
+def test_front_torso_outline_has_shaped_shoulders_waist_and_hips():
+    outline = _front_torso_outline()
+    assert len(outline) == 12
+    assert all(
+        (round(-x, 6), y) in [(round(px, 6), py) for px, py in outline]
+        for x, y in outline
+    )
+    chest_width = max(abs(x) for x, y in outline if y == -0.07)
+    waist_width = max(abs(x) for x, y in outline if y == -0.20)
+    hip_width = max(abs(x) for x, y in outline if y == -0.31)
+    assert chest_width > waist_width
+    assert hip_width > waist_width
+    shifted = _front_torso_outline(0.08)
+    assert all(abs((right[0] - left[0]) - 0.08) < 1e-9
+               for left, right in zip(outline, shifted))
+
 
 def test_neck_and_shoulder_transitions_render_in_front_and_profile_views():
     def render(view):
