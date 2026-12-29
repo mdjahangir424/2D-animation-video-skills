@@ -37,11 +37,32 @@ def draw_prop(d, kind, x, y, s, t=0.0, color=None):
                                 (0.0, -0.74, 0.27, color or "#3C9A5F")):
             e(cx + sway, cy, rr, rr, col)
     elif kind == "house":
-        r(-0.42, -0.5, 0.42, 0.0, color or "#F3D9B1")
-        p([(-0.52, -0.48), (0.0, -0.88), (0.52, -0.48)], "#B5523B")
-        r(-0.09, -0.3, 0.09, 0.0, "#6E4530", 0.02)
-        for wx in (-0.28, 0.28):
-            r(wx - 0.09, -0.37, wx + 0.09, -0.2, "#8EC9E8", 0.015)
+        wall = color or "#F3D9B1"
+        # Front facade and a narrow shaded side wall establish a readable corner.
+        p([(-0.42, -0.5), (0.34, -0.5), (0.34, 0.0), (-0.42, 0.0)], wall)
+        p([(0.34, -0.5), (0.48, -0.44), (0.48, -0.015), (0.34, 0.0)], "#C7A982")
+        # Layered roof planes, dark eaves and a restrained highlight add thickness.
+        p([(-0.55, -0.48), (-0.02, -0.9), (0.55, -0.48), (0.46, -0.45), (-0.02, -0.81)], "#8F3F32")
+        p([(-0.55, -0.48), (-0.02, -0.9), (-0.02, -0.81), (-0.46, -0.46)], "#A94B39")
+        p([(-0.02, -0.9), (0.55, -0.48), (0.46, -0.45), (-0.02, -0.81)], "#C66A4C")
+        d.line([(x - 0.52 * s, y - 0.48 * s), (x - 0.02 * s, y - 0.875 * s),
+                (x + 0.52 * s, y - 0.48 * s)], fill="#E39A72", width=max(1, int(s * 0.018)))
+        # Door has a recessed frame, panel and small handle.
+        r(-0.105, -0.31, 0.075, 0.0, "#68452F", 0.012)
+        r(-0.085, -0.29, 0.055, -0.01, "#8B5B3C", 0.008)
+        e(0.025, -0.15, 0.009, 0.009, "#E8C77D")
+        # Recessed windows with frames, mullions and projecting sills.
+        for wx in (-0.28, 0.22):
+            r(wx - 0.105, -0.39, wx + 0.105, -0.18, "#76533D", 0.012)
+            r(wx - 0.087, -0.37, wx + 0.087, -0.2, "#8EC9E8", 0.006)
+            d.line([(x + wx * s, y - 0.37 * s), (x + wx * s, y - 0.2 * s)],
+                   fill="#F5E8D3", width=max(1, int(s * 0.012)))
+            d.line([(x + (wx - 0.087) * s, y - 0.285 * s),
+                    (x + (wx + 0.087) * s, y - 0.285 * s)],
+                   fill="#F5E8D3", width=max(1, int(s * 0.012)))
+            r(wx - 0.12, -0.17, wx + 0.12, -0.145, "#E8D0AA", 0.008)
+        # A darker plinth separates the wall from the ground.
+        r(-0.43, -0.025, 0.49, 0.015, "#8B7158", 0.008)
     elif kind == "cloud":
         for cx, cy, rr in ((-0.25, 0.03, 0.18), (0.0, -0.06, 0.25), (0.26, 0.02, 0.2)):
             e(cx, cy, rr, rr * 0.75, color or "#FFFFFF")
