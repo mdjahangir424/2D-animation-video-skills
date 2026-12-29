@@ -389,7 +389,8 @@ def _draw_hand(pen, wrist, elbow, skin, line, pose="idle", side_view=False):
         # A restrained crease separates the distal finger segments without
         # turning the hand into a set of outlined sausages.
         if pose not in ("point", "hold"):
-            crease = _shade(skin, 0.78)
+            crease = (_shade(skin, 0.78) if isinstance(skin, str)
+                      else tuple(round(channel * 0.78) for channel in skin[:3]))
             across = finger_offsets[i]
             pen.line([point(0.057, across - 0.0035), point(0.057, across + 0.0035)],
                      crease, 0.0028, round_ends=False)
