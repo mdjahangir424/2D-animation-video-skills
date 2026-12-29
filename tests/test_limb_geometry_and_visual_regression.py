@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 
 from limb_geometry import character_limb_segments, limb_collision_warnings
 from visual_regression import ACTIONS, build_contact_sheet
-from characters import PRESETS, _Pen, _draw_hand, _front_head_outline, draw_person
+from characters import PRESETS, _Pen, _draw_hand, _draw_shoe, _front_head_outline, draw_person
 
 
 def _person(character_id, x, **extra):
