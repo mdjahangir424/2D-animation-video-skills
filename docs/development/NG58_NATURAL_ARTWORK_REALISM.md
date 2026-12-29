@@ -35,7 +35,8 @@ Improve layered perspective, depth, scale, material cues and natural variation f
 - [x] Replace circular hand markers with a palm/finger/thumb silhouette in front and profile views.
 - [x] Add a regression test comparing neutral, pointing and profile hand silhouettes.
 - [ ] Review rendered hand samples at native resolution and tune proportions/overlap.
-- [x] Add a tapered, symmetric front-view skull silhouette and reduce oversized front-view eye proportions with geometry regression coverage.\n- [ ] Improve full human anatomy and full-body proportions; review faces at native resolution across presets and expressions.
+- [x] Add a tapered, symmetric front-view skull silhouette and reduce oversized front-view eye proportions with geometry regression coverage.
+- [ ] Improve full human anatomy and full-body proportions; review faces at native resolution across presets and expressions.
 - [x] Add distinct dog/cat/goat tail silhouettes, muzzle details and goat beard/horn cues.
 - [x] Add render and species-silhouette regression tests for supported animals.
 - [ ] Improve full-body species proportions, jointed gait and fur/feather/scale detail.
