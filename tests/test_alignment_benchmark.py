@@ -66,6 +66,30 @@ def test_bad_boundaries_are_quantified_not_hidden():
     assert any("boundary accuracy" in error for error in report["errors"])
 
 
+def test_report_includes_signed_bias_duration_iou_and_worst_examples():
+    reference, hypothesis = fixture()
+    report = evaluate_alignment(reference, hypothesis)
+    words = report["words"]
+
+    assert words["signed_start_bias_seconds"] == 0.01
+    assert words["signed_end_bias_seconds"] == 0.0
+    assert words["duration_mae_seconds"] == 0.02
+    assert words["mean_interval_iou"] > 0.93
+    assert len(words["worst_boundary_examples"]) == 2
+    assert words["worst_boundary_examples"][0]["id"] in {"w1", "w2"}
+    assert words["worst_boundary_examples"][0]["interval_iou"] < 1.0
+
+
+def test_interval_iou_reports_non_overlapping_candidate():
+    reference, hypothesis = fixture()
+    hypothesis["words"][0]["start"] = 0.8
+    hypothesis["words"][0]["end"] = 0.9
+    report = evaluate_alignment(reference, hypothesis)
+    first = next(item for item in report["words"]["worst_boundary_examples"] if item["id"] == "w1")
+    assert first["interval_iou"] == 0.0
+    assert first["duration_error_seconds"] == 0.22
+
+
 def test_label_mismatch_is_reported():
     reference, hypothesis = fixture()
     hypothesis["phonemes"][0]["phoneme"] = "m"
