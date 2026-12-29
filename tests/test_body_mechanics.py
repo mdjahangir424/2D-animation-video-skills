@@ -83,3 +83,32 @@ def test_motion_continuity_sampler_returns_ordered_samples_and_flags_sharp_chang
     )
     assert [sample["time"] for sample in report["samples"]] == [0.0, 0.5, 0.6, 1.0]
     assert report["warnings"]
+
+
+
+def test_secondary_motion_is_stable_per_character_and_varies_over_time():
+    actor = {"character_id": "rahim", "walk": False}
+    first = body_mechanics.resolve_body_mechanics(actor, 0.4)
+    repeated = body_mechanics.resolve_body_mechanics(actor, 0.4)
+    later = body_mechanics.resolve_body_mechanics(actor, 1.1)
+    assert first["torso_sway"] == pytest.approx(repeated["torso_sway"])
+    assert first["head_lag"] == pytest.approx(repeated["head_lag"])
+    assert first["breath"] == pytest.approx(repeated["breath"])
+    assert (first["torso_sway"], first["head_lag"], first["breath"]) != (
+        later["torso_sway"], later["head_lag"], later["breath"]
+    )
+
+
+def test_secondary_motion_uses_distinct_stable_phases_for_different_characters():
+    left = body_mechanics.resolve_body_mechanics({"character_id": "rahim"}, 0.8)
+    right = body_mechanics.resolve_body_mechanics({"character_id": "karim"}, 0.8)
+    assert (left["torso_sway"], left["breath"]) != (right["torso_sway"], right["breath"])
+
+
+def test_secondary_motion_stays_subtle_and_bounded_during_gait():
+    state = body_mechanics.resolve_body_mechanics(
+        {"character_id": "runner"}, 0.8, walking=True, running=True, gait=0.95
+    )
+    assert abs(state["torso_sway"]) <= 0.025
+    assert abs(state["head_lag"]) <= 0.012
+    assert abs(state["breath"]) <= 0.0022

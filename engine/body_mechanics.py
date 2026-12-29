@@ -60,11 +60,25 @@ def resolve_body_mechanics(obj, t, walking=False, running=False, gait=0.0):
         progress = 1.0 if blend == 0 else _smooth((t - at) / blend)
         for key, target in targets.items():
             values[key] += (target - values[key]) * progress
+    # Stable per-character phase offsets prevent a cast from breathing or swaying
+    # in unison while keeping renders reproducible across machines and runs.
+    identity = str(obj.get("character_id") or obj.get("name") or obj.get("id") or "default")
+    phase_seed = (sum((index + 1) * ord(char) for index, char in enumerate(identity)) % 997) / 997.0 * math.tau
+    phase = float(t) * (12.9 if running else 8.4 if walking else 1.25) + phase_seed
+    if walking:
+        torso_sway = -gait * (0.018 if running else 0.012)
+    else:
+        torso_sway = math.sin(phase) * 0.0035
+    head_lag = _clamp(-torso_sway * 0.42 + math.sin(float(t) * 0.83 + phase_seed) * 0.0015, -0.012, 0.012)
+    breath = math.sin(float(t) * 2.05 + phase_seed) * (0.0022 if walking else 0.0035)
     return {
         "lean": _clamp(values["body_lean"], *BODY_LIMITS["body_lean"]),
         "counterbalance": _clamp(values["body_balance"], *BODY_LIMITS["body_balance"]),
         "stride_scale": _clamp(values["stride_scale"], *BODY_LIMITS["stride_scale"]),
         "lateral_sway": math.sin(float(t) * (12.9 if running else 8.4)) * (0.006 if walking else 0.0015),
+        "torso_sway": _clamp(torso_sway, -0.025, 0.025),
+        "head_lag": head_lag,
+        "breath": breath,
     }
 
 
