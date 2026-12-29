@@ -74,21 +74,49 @@ def evaluate_tier(
     )
 
     start_errors, end_errors, midpoint_errors = [], [], []
+    signed_start_errors, signed_end_errors = [], []
+    duration_errors, interval_ious = [], []
     label_mismatches = []
     compared = []
+    item_metrics = []
     for key in sorted(set(ref_map) & set(hyp_map)):
         ref, hyp = ref_map[key], hyp_map[key]
         ref_span, hyp_span = _valid_interval(ref), _valid_interval(hyp)
         if ref_span is None or hyp_span is None:
             continue
-        start_error = abs(ref_span[0] - hyp_span[0])
-        end_error = abs(ref_span[1] - hyp_span[1])
+        signed_start_error = hyp_span[0] - ref_span[0]
+        signed_end_error = hyp_span[1] - ref_span[1]
+        start_error = abs(signed_start_error)
+        end_error = abs(signed_end_error)
         midpoint_error = abs(
             (ref_span[0] + ref_span[1]) / 2 - (hyp_span[0] + hyp_span[1]) / 2
         )
+        ref_duration = ref_span[1] - ref_span[0]
+        hyp_duration = hyp_span[1] - hyp_span[0]
+        intersection = max(0.0, min(ref_span[1], hyp_span[1]) - max(ref_span[0], hyp_span[0]))
+        union = max(ref_span[1], hyp_span[1]) - min(ref_span[0], hyp_span[0])
+        interval_iou = intersection / union if union > 0 else 0.0
         start_errors.append(start_error)
         end_errors.append(end_error)
+        signed_start_errors.append(signed_start_error)
+        signed_end_errors.append(signed_end_error)
+        duration_errors.append(abs(hyp_duration - ref_duration))
+        interval_ious.append(interval_iou)
         midpoint_errors.append(midpoint_error)
+        item_metrics.append({
+            "id": key,
+            "reference_start": round(ref_span[0], 4),
+            "hypothesis_start": round(hyp_span[0], 4),
+            "reference_end": round(ref_span[1], 4),
+            "hypothesis_end": round(hyp_span[1], 4),
+            "start_error_seconds": round(start_error, 4),
+            "end_error_seconds": round(end_error, 4),
+            "signed_start_error_seconds": round(signed_start_error, 4),
+            "signed_end_error_seconds": round(signed_end_error, 4),
+            "duration_error_seconds": round(abs(hyp_duration - ref_duration), 4),
+            "interval_iou": round(interval_iou, 4),
+            "midpoint_error_seconds": round(midpoint_error, 4),
+        })
         ref_label = str(ref.get("label", ref.get("word", ref.get("phoneme", "")))).strip()
         hyp_label = str(hyp.get("label", hyp.get("word", hyp.get("phoneme", "")))).strip()
         if ref_label and hyp_label and ref_label != hyp_label:
@@ -97,6 +125,11 @@ def evaluate_tier(
 
     boundary_errors = start_errors + end_errors
     within = sum(error <= boundary_tolerance for error in boundary_errors)
+    worst_items = sorted(
+        item_metrics,
+        key=lambda item: max(item["start_error_seconds"], item["end_error_seconds"]),
+        reverse=True,
+    )[:10]
     return {
         "reference_count": len(refs),
         "hypothesis_count": len(hyps),
@@ -117,6 +150,11 @@ def evaluate_tier(
         "boundary_median_error_seconds": round(statistics.median(boundary_errors), 4) if boundary_errors else None,
         "boundary_p95_error_seconds": _percentile(boundary_errors, 0.95),
         "midpoint_mae_seconds": round(statistics.mean(midpoint_errors), 4) if midpoint_errors else None,
+        "signed_start_bias_seconds": round(statistics.mean(signed_start_errors), 4) if signed_start_errors else None,
+        "signed_end_bias_seconds": round(statistics.mean(signed_end_errors), 4) if signed_end_errors else None,
+        "duration_mae_seconds": round(statistics.mean(duration_errors), 4) if duration_errors else None,
+        "mean_interval_iou": round(statistics.mean(interval_ious), 4) if interval_ious else None,
+        "worst_boundary_examples": worst_items,
     }
 
 

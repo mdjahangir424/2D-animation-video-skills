@@ -335,3 +335,14 @@ A milestone is complete only when:
 - Validation: Python animation skill CI and the 1-minute E2E story render passed on the PR head; squash-merged to `main` as PR #114 (merge commit `0b5807ff7c0b385d8e130b5bec3b0ce7223853ab`).
 - Limitations: NFC handles canonical Unicode equivalence only; it does not resolve Bengali spelling variants, pronunciation, tokenization or acoustic alignment.
 - Storage policy: no 5-minute MP4 artifacts.
+
+
+### NG-56 — Bengali alignment quality diagnostics (in progress)
+- Extend the existing reviewed-reference benchmark with signed start/end boundary bias, duration MAE, interval intersection-over-union (IoU), and per-token boundary error examples.
+- Keep the benchmark read-only: compare normalized aligner output with a manually reviewed reference; never rewrite source audio, transcript, reference annotations, or authored phoneme timing.
+- Report aggregate metrics and the ten worst boundary examples per tier so systematic early/late drift and interval-shape errors are visible.
+- Preserve existing coverage, label mismatch, invalid interval, missing/unexpected ID, MAE/median/p95, and configurable acceptance gates.
+- Use synthetic fixtures in CI only. Real Bengali audio evaluation remains local and requires NG-52 consent, provenance, independent review and checksum validation.
+- Acceptance: tests for signed bias, duration error, overlapping/non-overlapping IoU, worst-example ordering, existing coverage gates, and CLI JSON output; Python CI and existing 1-minute E2E workflow only.
+- Limitations: interval overlap and timestamp error are diagnostic metrics, not phonetic correctness or perceptual lip-sync certification. A real reviewed Bengali gold set and human audio review remain required.
+- Storage policy: no 5-minute MP4 artifacts; no human recordings or private annotations in Git/CI.
