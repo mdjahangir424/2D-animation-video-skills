@@ -115,3 +115,19 @@ def test_neck_and_shoulder_transitions_render_in_front_and_profile_views():
     assert front.getchannel("A").getbbox() is not None
     assert profile.getchannel("A").getbbox() is not None
     assert front.tobytes() != profile.tobytes()
+
+
+def test_holding_hand_uses_curled_finger_grip_in_front_and_profile_views():
+    def hand_image(side_view=False, pose="idle"):
+        image = Image.new("RGBA", (260, 260), (0, 0, 0, 0))
+        pen = _Pen(ImageDraw.Draw(image), 130, 70, 220)
+        _draw_hand(pen, (0.0, 0.0), (0.0, -0.1), "#D99B78", "#29232A",
+                   pose=pose, side_view=side_view)
+        return image
+
+    for side_view in (False, True):
+        open_hand = hand_image(side_view, "idle")
+        grip_hand = hand_image(side_view, "hold")
+        assert open_hand.getbbox() is not None
+        assert grip_hand.getbbox() is not None
+        assert open_hand.tobytes() != grip_hand.tobytes()
