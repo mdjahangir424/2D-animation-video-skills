@@ -101,3 +101,17 @@ def test_shoes_have_distinct_front_and_profile_silhouettes():
     # The profile shoe projects farther forward than it does behind the ankle.
     assert profile.getchannel("A").getbbox()[2] - profile.getchannel("A").getbbox()[0] > 20
 
+def test_neck_and_shoulder_transitions_render_in_front_and_profile_views():
+    def render(view):
+        image = Image.new("RGBA", (260, 300), (0, 0, 0, 0))
+        draw_person(image, {
+            "type": "person", "preset": "boy", "x": 130, "y": 286, "size": 190,
+            "view": view, "expression": "neutral",
+        }, 0.0)
+        return image
+
+    front = render("front")
+    profile = render("side")
+    assert front.getchannel("A").getbbox() is not None
+    assert profile.getchannel("A").getbbox() is not None
+    assert front.tobytes() != profile.tobytes()
