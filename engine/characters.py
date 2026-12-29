@@ -154,6 +154,24 @@ class _Pen:
         self.line(pts, outline, width + 0.016)
         self.line(pts, fill, width)
 
+    def tapered_limb(self, pts, fill, outline, widths, joint_radius=0.0):
+        """Draw a three-point limb with tapered segments and a readable joint."""
+        for start, end, start_width, end_width in zip(pts, pts[1:], widths, widths[1:]):
+            dx, dy = end[0] - start[0], end[1] - start[1]
+            length = math.hypot(dx, dy) or 1.0
+            nx, ny = -dy / length, dx / length
+            polygon = [
+                (start[0] + nx * start_width / 2, start[1] + ny * start_width / 2),
+                (end[0] + nx * end_width / 2, end[1] + ny * end_width / 2),
+                (end[0] - nx * end_width / 2, end[1] - ny * end_width / 2),
+                (start[0] - nx * start_width / 2, start[1] - ny * start_width / 2),
+            ]
+            pixels = [self.p(*point) for point in polygon]
+            self.d.polygon(pixels, fill=fill, outline=outline)
+            self.d.line(pixels + [pixels[0]], fill=outline, width=self.w(0.007), joint="curve")
+        if joint_radius > 0 and len(pts) == 3:
+            self.ellipse(*pts[1], joint_radius, joint_radius, fill=fill, outline=outline, width=0.006)
+
 
 def draw_person(layer, obj, t):
     """Composite one character onto `layer`. obj x/y is the feet position."""
@@ -225,6 +243,35 @@ def _held(pen, item, x, y, line):
 
 
 
+
+def _draw_shoe(pen, foot, shoe, line, side_view=False):
+    """Draw a shaped shoe with a distinct heel, instep and toe rather than an oval."""
+    cx, cy = foot[0] + (0.035 if side_view else 0.022), foot[1] + 0.012
+    if side_view:
+        outline = [
+            (cx - 0.052, cy - 0.018), (cx - 0.025, cy - 0.026),
+            (cx + 0.028, cy - 0.024), (cx + 0.066, cy - 0.006),
+            (cx + 0.091, cy + 0.008), (cx + 0.087, cy + 0.022),
+            (cx + 0.065, cy + 0.029), (cx - 0.046, cy + 0.024),
+        ]
+    else:
+        outline = [
+            (cx - 0.043, cy - 0.025), (cx - 0.024, cy - 0.034),
+            (cx + 0.028, cy - 0.032), (cx + 0.057, cy - 0.021),
+            (cx + 0.068, cy - 0.002), (cx + 0.058, cy + 0.019),
+            (cx + 0.034, cy + 0.027), (cx - 0.035, cy + 0.023),
+            (cx - 0.052, cy + 0.009),
+        ]
+    pen.d.polygon([pen.p(*point) for point in outline], fill=shoe, outline=line)
+    # A narrow sole edge gives the shoe a grounded, three-dimensional profile.
+    if side_view:
+        pen.line([(cx - 0.043, cy + 0.022), (cx + 0.065, cy + 0.027),
+                  (cx + 0.087, cy + 0.018)], line, 0.005, round_ends=False)
+    else:
+        pen.line([(cx - 0.035, cy + 0.02), (cx + 0.035, cy + 0.024),
+                  (cx + 0.057, cy + 0.014)], line, 0.004, round_ends=False)
+
+
 def _draw_hand(pen, wrist, elbow, skin, line, pose="idle", side_view=False):
     """Draw an articulated, readable hand aligned to the forearm direction.
 
@@ -258,18 +305,32 @@ def _draw_hand(pen, wrist, elbow, skin, line, pose="idle", side_view=False):
     offsets = (-0.014, -0.004, 0.006, 0.015)
     lengths = (0.034, 0.044, 0.040, 0.032)
     for i, (offset, finger_len) in enumerate(zip(offsets, lengths)):
+        start = point(0.041, offset * width_scale)
         if pose == "point" and i == 1:
             finger_len = 0.064
+            end = point(0.041 + finger_len, offset * width_scale * 1.12)
+            pen.limb([start, end], skin, 0.009 * width_scale, line)
         elif pose == "point":
             finger_len = 0.018 + (0.004 if i == 2 else 0.0)
-        start = point(0.041, offset * width_scale)
-        end = point(0.041 + finger_len, offset * width_scale * 1.12)
-        pen.limb([start, end], skin, 0.009 * width_scale, line)
+            end = point(0.041 + finger_len, offset * width_scale * 1.12)
+            pen.limb([start, end], skin, 0.009 * width_scale, line)
+        elif pose == "hold":
+            # The prop is centred at the wrist. Curl the fingers back toward
+            # the forearm so they cross its near edge instead of extending
+            # away from the object beyond the wrist.
+            bend = point(0.004, offset * width_scale * 1.35)
+            tip = point(-0.028, offset * width_scale * 1.55)
+            pen.limb([start, bend, tip], skin, 0.009 * width_scale, line)
+        else:
+            end = point(0.041 + finger_len, offset * width_scale * 1.12)
+            pen.limb([start, end], skin, 0.009 * width_scale, line)
 
-    # Thumb opposes the fingers rather than continuing the same round blob.
+    # Thumb opposes the fingers and turns inward for a supported grip.
     thumb_base = point(0.012, -palm_half * 0.72)
-    thumb_mid = point(0.026, -palm_half * 1.65)
-    thumb_tip = point(0.046, -palm_half * 1.48)
+    thumb_mid = point(0.026 if pose != "hold" else -0.004,
+                      -palm_half * (1.65 if pose != "hold" else 1.45))
+    thumb_tip = point(0.046 if pose != "hold" else -0.027,
+                      -palm_half * (1.48 if pose != "hold" else 0.62))
     pen.limb([thumb_base, thumb_mid, thumb_tip], skin, 0.011 * width_scale, line)
 
 
@@ -315,8 +376,8 @@ def _draw(pen, o, t, act):
         # Seated, seen from the front: knees come forward and apart.
         foot = (foot[0] + (side * 0.13 - foot[0]) * sit, foot[1])
         knee = (knee[0] + (side * 0.15 - knee[0]) * sit, knee[1] + (hip_y + 0.015 - knee[1]) * sit)
-        pen.limb([(side * 0.055, hip_y), knee, foot], pants, 0.068, line)
-        pen.ellipse(foot[0] + 0.022, foot[1] + 0.012, 0.062, 0.03, fill=shoe, outline=line)
+        pen.tapered_limb([(side * 0.055, hip_y), knee, foot], pants, line, (0.078, 0.060, 0.042), joint_radius=0.034)
+        _draw_shoe(pen, foot, shoe, line)
 
 
     # Torso and neck.
@@ -331,12 +392,14 @@ def _draw(pen, o, t, act):
     head_pen = _Pen(pen.d, pen.ox + mechanics["head_lag"] * pen.k, pen.oy, pen.k)
     for side in (-1, 1):
         head_pen.ellipse(side * hr * 0.98, head_cy + hr * 0.08, hr * 0.17, hr * 0.22, fill=skin, outline=line)
+    # Back hair must be behind the skull/face. Drawing it after the face base
+    # covered the entire cheek area for the long-hair preset.
+    _hair_back(head_pen, style, hair, hr, head_cy, line, t, phase)
     head_outline = _front_head_outline()
     head_pixels = [head_pen.p(x * hr, head_cy + y * hr) for x, y in head_outline]
     head_pen.d.polygon(head_pixels, fill=skin)
     head_pen.d.line(head_pixels + [head_pixels[0]], fill=line,
                     width=head_pen.w(0.009), joint="curve")
-    _hair_back(head_pen, style, hair, hr, head_cy, line, t, phase)
     _hair_front(head_pen, style, hair, hr, head_cy)
     _face(head_pen, o, t, expression, hr, head_cy, line, hair)
 
@@ -354,11 +417,11 @@ def _draw(pen, o, t, act):
             hy -= 0.1 if running else 0.0
         sx, sy = side * 0.108 + sway, shoulder_y + 0.03
         elbow, hand = (sx + ex, sy + ey), (sx + hx, sy + hy)
-        pen.limb([(sx, sy), elbow, hand], skin, 0.046, line)
+        pen.tapered_limb([(sx, sy), elbow, hand], skin, line, (0.052, 0.039, 0.027), joint_radius=0.024)
         pen.limb([(sx, sy), ((sx + elbow[0]) / 2, (sy + elbow[1]) / 2)], shirt, 0.058, line)
         if side == 1 and act["hold"]:
             _held(pen, act["hold"], hand[0], hand[1], line)
-        _draw_hand(pen, hand, elbow, skin, line, pose=pose)
+        _draw_hand(pen, hand, elbow, skin, line, pose="hold" if side == 1 and act["hold"] else pose)
         if pose == "point" and side == 1 and mix > 0.5 and not act["hold"]:
             pen.limb([hand, (hand[0] + 0.07, hand[1] - 0.008)], skin, 0.02, line)
 
@@ -402,8 +465,8 @@ def _draw_side(pen, o, t, act):
         knee = (swing * stride * 0.55 + 0.025 + lift * 0.4, -0.19 - lift * 0.5)
         foot = (foot[0] + (0.17 - foot[0]) * sit, foot[1])
         knee = (knee[0] + (0.17 - knee[0]) * sit, knee[1] + (hip_y + 0.01 - knee[1]) * sit)
-        pen.limb([(0, hip_y), knee, foot], pants, 0.07, line)
-        pen.ellipse(foot[0] + 0.035, foot[1] + 0.012, 0.07, 0.03, fill=shoe, outline=line)
+        pen.tapered_limb([(0, hip_y), knee, foot], pants, line, (0.080, 0.060, 0.043), joint_radius=0.034)
+        _draw_shoe(pen, foot, shoe, line, side_view=True)
 
     def arm(index, way, near):
         a = _arm_points(previous, index, 1, t)
@@ -419,11 +482,11 @@ def _draw_side(pen, o, t, act):
                 hx, hy = hx + 0.09, 0.13
         sx, sy = lean, shoulder_y + 0.03
         elbow, hand = (sx + ex, sy + ey), (sx + hx, sy + hy)
-        pen.limb([(sx, sy), elbow, hand], skin, 0.046, line)
+        pen.tapered_limb([(sx, sy), elbow, hand], skin, line, (0.052, 0.039, 0.027), joint_radius=0.024)
         pen.limb([(sx, sy), ((sx + elbow[0]) / 2, (sy + elbow[1]) / 2)], shirt, 0.058, line)
         if near and act["hold"]:
             _held(pen, act["hold"], hand[0], hand[1], line)
-        _draw_hand(pen, hand, elbow, skin, line, pose=pose, side_view=True)
+        _draw_hand(pen, hand, elbow, skin, line, pose="hold" if near and act["hold"] else pose, side_view=True)
 
     leg(-1)
     arm(0, -1, False)
@@ -440,7 +503,13 @@ def _draw_side(pen, o, t, act):
     pen.d.polygon([pen.p(-0.075, shoulder_y - 0.02 + 0.03), pen.p(0.075 + lean, shoulder_y - 0.02),
                    pen.p(0.085, hip_y + 0.035), pen.p(-0.085, hip_y + 0.035)], fill=shirt, outline=line)
     pen.ellipse(lean / 2, shoulder_y + 0.025, 0.08, 0.05, fill=shirt)
-    pen.d.rectangle(pen.box(hx - 0.035, shoulder_y - 0.075, hx + 0.035, shoulder_y), fill=skin)
+    # Profile neck tapers beneath the skull and blends into the upper chest.
+    neck = [(hx - 0.035, shoulder_y - 0.11), (hx + 0.028, shoulder_y - 0.11),
+            (hx + 0.045, shoulder_y + 0.018), (hx + 0.075, shoulder_y + 0.045),
+            (hx - 0.045, shoulder_y + 0.045), (hx - 0.028, shoulder_y + 0.018)]
+    pen.d.polygon([pen.p(*point) for point in neck], fill=skin, outline=line)
+    pen.line([(hx - 0.025, shoulder_y + 0.015), (hx + 0.045, shoulder_y + 0.015)],
+             "#B97D68", 0.003, round_ends=False)
 
     # Head: nose breaks the outline, one eye and brow, ear towards the back.
     pen.ellipse(hx + hr * 0.98, head_cy + hr * 0.16, hr * 0.19, hr * 0.15, fill=skin, outline=line)
@@ -537,8 +606,13 @@ def _face(pen, o, t, expression, hr, cy, line, hair):
         brow_lift = float(o.get("_facial_brow_raise", 0.0)) * 0.18
         pen.line([(side * hr * 0.24, cy + hr * (inner - brow_lift)), (side * hr * 0.57, cy + hr * (outer - brow_lift))], hair, hr * 0.075)
         pen.ellipse(side * hr * 0.64, cy + hr * 0.3, hr * 0.15, hr * 0.075, fill=(236, 128, 118, 95))
-    pen.line([(hr * 0.02, cy + hr * 0.13), (hr * 0.08, cy + hr * 0.27), (hr * 0.0, cy + hr * 0.29)],
-             "#B97D68", hr * 0.045)
+    # Define a subtle bridge and rounded tip; keep nostrils understated at normal scale.
+    pen.line([(hr * 0.015, cy + hr * 0.10), (hr * 0.055, cy + hr * 0.235),
+              (hr * 0.015, cy + hr * 0.275)], "#B97D68", hr * 0.026)
+    pen.d.arc(pen.box(-hr * 0.075, cy + hr * 0.205, hr * 0.085, cy + hr * 0.315),
+              12, 168, fill="#A96E5D", width=pen.w(hr * 0.025))
+    pen.ellipse(-hr * 0.052, cy + hr * 0.275, hr * 0.018, hr * 0.012, fill="#A96E5D")
+    pen.ellipse(hr * 0.052, cy + hr * 0.275, hr * 0.018, hr * 0.012, fill="#A96E5D")
     if o.get("beard"):
         pen.d.chord(pen.box(-hr * 0.78, cy - hr * 0.1, hr * 0.78, cy + hr * 1.18), 25, 155, fill=o["beard"])
     _mouth(pen, o, t, expression, hr, cy + hr * 0.56, line)
