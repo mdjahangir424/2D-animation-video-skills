@@ -84,7 +84,7 @@ def build_phoneme_timeline(
     normalized.sort(key=lambda entry: (entry[0], entry[1]))
 
     previous_end = 0.0
-    for start, end, token in normalized:
+    for word_index, (start, end, token) in enumerate(normalized, start=1):
         phones = [p for p in phonemize(token).strip().split() if p]
         if not phones:
             continue
@@ -108,10 +108,14 @@ def build_phoneme_timeline(
                 cursor = max(cursor, phone_end)
                 continue
             timeline.append({
+                "phone_id": f"phone-{word_index:04d}-{index + 1:04d}",
+                "word_id": f"word-{word_index:04d}",
                 "start": round(phone_start, 4),
                 "end": round(phone_end, 4),
                 "phoneme": phone,
                 "word": token,
+                "speaker_id": None,
+                "timing_source": "estimated",
             })
             previous_end = phone_end
             cursor = phone_end
