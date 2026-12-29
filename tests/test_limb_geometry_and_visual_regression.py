@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 
 from limb_geometry import character_limb_segments, limb_collision_warnings
 from visual_regression import ACTIONS, build_contact_sheet
-from characters import PRESETS, _Pen, _draw_hand, draw_person
+from characters import PRESETS, _Pen, _draw_hand, _draw_shoe, draw_person
 
 
 def _person(character_id, x, **extra):
@@ -85,3 +85,19 @@ def test_long_hairstyle_keeps_face_skin_visible():
     }, 0.0)
     # The center of the face must remain the configured skin tone, not hair.
     assert image.getpixel((120, 101))[:3] == (241, 194, 155)
+
+def test_shoes_have_distinct_front_and_profile_silhouettes():
+    def shoe_image(side_view=False):
+        image = Image.new("RGBA", (260, 180), (0, 0, 0, 0))
+        pen = _Pen(ImageDraw.Draw(image), 90, 70, 220)
+        _draw_shoe(pen, (0.0, -0.035), "#29252A", "#17151A", side_view=side_view)
+        return image
+
+    front = shoe_image()
+    profile = shoe_image(side_view=True)
+    assert front.getbbox() is not None
+    assert profile.getbbox() is not None
+    assert front.tobytes() != profile.tobytes()
+    # The profile shoe projects farther forward than it does behind the ankle.
+    assert profile.getchannel("A").getbbox()[2] - profile.getchannel("A").getbbox()[0] > 20
+
