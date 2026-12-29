@@ -154,6 +154,24 @@ class _Pen:
         self.line(pts, outline, width + 0.016)
         self.line(pts, fill, width)
 
+    def tapered_limb(self, pts, fill, outline, widths, joint_radius=0.0):
+        """Draw a three-point limb with tapered segments and a readable joint."""
+        for start, end, start_width, end_width in zip(pts, pts[1:], widths, widths[1:]):
+            dx, dy = end[0] - start[0], end[1] - start[1]
+            length = math.hypot(dx, dy) or 1.0
+            nx, ny = -dy / length, dx / length
+            polygon = [
+                (start[0] + nx * start_width / 2, start[1] + ny * start_width / 2),
+                (end[0] + nx * end_width / 2, end[1] + ny * end_width / 2),
+                (end[0] - nx * end_width / 2, end[1] - ny * end_width / 2),
+                (start[0] - nx * start_width / 2, start[1] - ny * start_width / 2),
+            ]
+            pixels = [self.p(*point) for point in polygon]
+            self.d.polygon(pixels, fill=fill, outline=outline)
+            self.d.line(pixels + [pixels[0]], fill=outline, width=self.w(0.007), joint="curve")
+        if joint_radius > 0 and len(pts) == 3:
+            self.ellipse(*pts[1], joint_radius, joint_radius, fill=fill, outline=outline, width=0.006)
+
 
 def draw_person(layer, obj, t):
     """Composite one character onto `layer`. obj x/y is the feet position."""
@@ -315,14 +333,24 @@ def _draw(pen, o, t, act):
         # Seated, seen from the front: knees come forward and apart.
         foot = (foot[0] + (side * 0.13 - foot[0]) * sit, foot[1])
         knee = (knee[0] + (side * 0.15 - knee[0]) * sit, knee[1] + (hip_y + 0.015 - knee[1]) * sit)
-        pen.limb([(side * 0.055, hip_y), knee, foot], pants, 0.068, line)
+        pen.tapered_limb([(side * 0.055, hip_y), knee, foot], pants, line, (0.078, 0.060, 0.042), joint_radius=0.034)
         pen.ellipse(foot[0] + 0.022, foot[1] + 0.012, 0.062, 0.03, fill=shoe, outline=line)
 
 
     # Torso and neck.
     sway = mechanics["torso_sway"]
-    pen.d.rounded_rectangle(pen.box(-0.125 + sway, shoulder_y - 0.02, 0.125 + sway, hip_y + 0.035),
-                            radius=pen.w(0.06), fill=shirt, outline=line, width=pen.w(0.009))
+    torso = [
+        (-0.145 + sway, shoulder_y - 0.015), (-0.105 + sway, shoulder_y - 0.055),
+        (-0.075 + sway, hip_y - 0.025), (-0.105 + sway, hip_y + 0.035),
+        (0.105 + sway, hip_y + 0.035), (0.075 + sway, hip_y - 0.025),
+        (0.105 + sway, shoulder_y - 0.055), (0.145 + sway, shoulder_y - 0.015),
+    ]
+    torso_pixels = [pen.p(*point) for point in torso]
+    pen.d.polygon(torso_pixels, fill=shirt, outline=line)
+    pen.d.line(torso_pixels + [torso_pixels[0]], fill=line, width=pen.w(0.009), joint="curve")
+    # A restrained waist seam gives the pelvis/torso transition some structure.
+    pen.line([(-0.082 + sway, hip_y - 0.025), (0.082 + sway, hip_y - 0.025)],
+             line, 0.004, round_ends=False)
     pen.d.rounded_rectangle(pen.box(-0.038 + sway, shoulder_y - 0.075, 0.038 + sway, shoulder_y),
                             radius=pen.w(0.02), fill=skin)
     pen.d.polygon([pen.p(-0.05 + sway, shoulder_y - 0.02), pen.p(sway, shoulder_y + 0.045), pen.p(0.05 + sway, shoulder_y - 0.02)], fill=skin)
@@ -350,7 +378,7 @@ def _draw(pen, o, t, act):
             hy -= 0.1 if running else 0.0
         sx, sy = side * 0.108 + sway, shoulder_y + 0.03
         elbow, hand = (sx + ex, sy + ey), (sx + hx, sy + hy)
-        pen.limb([(sx, sy), elbow, hand], skin, 0.046, line)
+        pen.tapered_limb([(sx, sy), elbow, hand], skin, line, (0.052, 0.039, 0.027), joint_radius=0.024)
         pen.limb([(sx, sy), ((sx + elbow[0]) / 2, (sy + elbow[1]) / 2)], shirt, 0.058, line)
         if side == 1 and act["hold"]:
             _held(pen, act["hold"], hand[0], hand[1], line)
@@ -398,7 +426,7 @@ def _draw_side(pen, o, t, act):
         knee = (swing * stride * 0.55 + 0.025 + lift * 0.4, -0.19 - lift * 0.5)
         foot = (foot[0] + (0.17 - foot[0]) * sit, foot[1])
         knee = (knee[0] + (0.17 - knee[0]) * sit, knee[1] + (hip_y + 0.01 - knee[1]) * sit)
-        pen.limb([(0, hip_y), knee, foot], pants, 0.07, line)
+        pen.tapered_limb([(0, hip_y), knee, foot], pants, line, (0.080, 0.060, 0.043), joint_radius=0.034)
         pen.ellipse(foot[0] + 0.035, foot[1] + 0.012, 0.07, 0.03, fill=shoe, outline=line)
 
     def arm(index, way, near):
@@ -415,7 +443,7 @@ def _draw_side(pen, o, t, act):
                 hx, hy = hx + 0.09, 0.13
         sx, sy = lean, shoulder_y + 0.03
         elbow, hand = (sx + ex, sy + ey), (sx + hx, sy + hy)
-        pen.limb([(sx, sy), elbow, hand], skin, 0.046, line)
+        pen.tapered_limb([(sx, sy), elbow, hand], skin, line, (0.052, 0.039, 0.027), joint_radius=0.024)
         pen.limb([(sx, sy), ((sx + elbow[0]) / 2, (sy + elbow[1]) / 2)], shirt, 0.058, line)
         if near and act["hold"]:
             _held(pen, act["hold"], hand[0], hand[1], line)
