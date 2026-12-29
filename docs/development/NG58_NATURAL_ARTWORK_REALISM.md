@@ -37,7 +37,7 @@ Improve layered perspective, depth, scale, material cues and natural variation f
 - [x] Replace circular hand markers with a palm/finger/thumb silhouette in front and profile views.
 - [x] Add a regression test comparing neutral, pointing and profile hand silhouettes.
 - [ ] Review rendered hand samples at native resolution and tune proportions/overlap.
-- [x] Add a distinct curled-finger grip for held props in front and profile views, with regression coverage; native-resolution contact review remains open.
+- [x] Add a distinct curled-finger grip for held props in front and profile views, including a composite-render regression test that verifies the fingers visibly overlap a held book; native-resolution contact review remains open.
 - [ ] Improve human anatomy and full-body proportions.
 - [x] Replace oval foot markers with shaped front/profile shoe silhouettes and add regression coverage.
 - [x] Add distinct dog/cat/goat tail silhouettes, muzzle details and goat beard/horn cues.
