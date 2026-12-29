@@ -357,10 +357,11 @@ def _draw(pen, o, t, act):
 
     # Head follows the torso with a small, delayed counter-motion.
     head_pen = _Pen(pen.d, pen.ox + mechanics["head_lag"] * pen.k, pen.oy, pen.k)
+    # Back hair must sit behind the skull; drawing it afterward can cover the face.
+    _hair_back(head_pen, style, hair, hr, head_cy, line, t, phase)
     for side in (-1, 1):
         head_pen.ellipse(side * hr * 0.98, head_cy + hr * 0.08, hr * 0.17, hr * 0.22, fill=skin, outline=line)
     head_pen.ellipse(0, head_cy, hr, hr, fill=skin, outline=line, width=0.009)
-    _hair_back(head_pen, style, hair, hr, head_cy, line, t, phase)
     _hair_front(head_pen, style, hair, hr, head_cy)
     _face(head_pen, o, t, expression, hr, head_cy, line, hair)
 
