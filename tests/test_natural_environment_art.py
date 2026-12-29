@@ -9,6 +9,13 @@ def _scene(name, t=0.0):
     return frame
 
 
+def _assert_deterministic(name, t):
+    first = _scene(name, t)
+    second = _scene(name, t)
+    assert first is not second
+    assert first.tobytes() == second.tobytes()
+
+
 def test_natural_environment_presets_render_complete_frames():
     for name in ("park", "village", "river", "market", "field"):
         frame = _scene(name)
@@ -17,15 +24,14 @@ def test_natural_environment_presets_render_complete_frames():
 
 
 def test_static_environment_details_are_deterministic():
-    assert _scene("park", 1.0).tobytes() == _scene("park", 1.0).tobytes()
-    assert _scene("village", 1.0).tobytes() == _scene("village", 1.0).tobytes()
+    _assert_deterministic("park", 1.0)
+    _assert_deterministic("village", 1.0)
 
 
 def test_river_highlights_move_without_changing_frame_geometry():
     first, later = _scene("river", 0.0), _scene("river", 0.7)
     assert first.size == later.size
     assert first.tobytes() != later.tobytes()
-
 
 
 def test_market_stalls_have_layered_canopies_counters_and_produce():
@@ -40,4 +46,4 @@ def test_market_stalls_have_layered_canopies_counters_and_produce():
 
 
 def test_market_stall_artwork_is_deterministic_at_fixed_time():
-    assert _scene("market", 2.0).tobytes() == _scene("market", 2.0).tobytes()
+    _assert_deterministic("market", 2.0)
