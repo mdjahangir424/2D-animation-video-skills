@@ -25,9 +25,9 @@ def _fixture_video(tmp_path):
         amplitudes.append(amplitude)
         image = Image.new("RGB", (width, height), "#86A8C8")
         draw = ImageDraw.Draw(image)
-        draw.ellipse((50, 37, 78, 53), fill="#F1C29B")
+        draw.ellipse((50, 29, 78, 45), fill="#F1C29B")
         mouth_height = 6 if active else 1
-        draw.ellipse((56, 45 - mouth_height, 72, 45 + mouth_height),
+        draw.ellipse((56, 37 - mouth_height, 72, 37 + mouth_height),
                      fill="#7E2036")
         frame_bytes.extend(image.tobytes())
     raw_video.write_bytes(frame_bytes)

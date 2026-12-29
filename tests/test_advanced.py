@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+import anatomy
 import characters
 import environments
 import render
@@ -25,7 +26,7 @@ def test_hair_never_covers_the_eyes(preset):
     layer = Image.new("RGBA", (500, 560), (0, 0, 0, 0))
     render.draw_person(layer, {"type": "person", "preset": preset, "x": 250, "y": 540, "size": 440}, 1.5)
     head = characters.PRESETS[preset]["head"]
-    cy = 540 + 440 * (-0.66 - head)
+    cy = 540 + 440 * anatomy.head_center(preset, head)
     for side in (-1, 1):
         ex = 250 + side * head * 0.4 * 440
         region = layer.crop((int(ex - 20), int(cy - 25), int(ex + 20), int(cy + 10))).convert("RGB")
