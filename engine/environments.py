@@ -37,11 +37,32 @@ def draw_prop(d, kind, x, y, s, t=0.0, color=None):
                                 (0.0, -0.74, 0.27, color or "#3C9A5F")):
             e(cx + sway, cy, rr, rr, col)
     elif kind == "house":
-        r(-0.42, -0.5, 0.42, 0.0, color or "#F3D9B1")
-        p([(-0.52, -0.48), (0.0, -0.88), (0.52, -0.48)], "#B5523B")
-        r(-0.09, -0.3, 0.09, 0.0, "#6E4530", 0.02)
-        for wx in (-0.28, 0.28):
-            r(wx - 0.09, -0.37, wx + 0.09, -0.2, "#8EC9E8", 0.015)
+        wall = color or "#F3D9B1"
+        # Front facade and a narrow shaded side wall establish a readable corner.
+        p([(-0.42, -0.5), (0.34, -0.5), (0.34, 0.0), (-0.42, 0.0)], wall)
+        p([(0.34, -0.5), (0.48, -0.44), (0.48, -0.015), (0.34, 0.0)], "#C7A982")
+        # Layered roof planes, dark eaves and a restrained highlight add thickness.
+        p([(-0.55, -0.48), (-0.02, -0.9), (0.55, -0.48), (0.46, -0.45), (-0.02, -0.81)], "#8F3F32")
+        p([(-0.55, -0.48), (-0.02, -0.9), (-0.02, -0.81), (-0.46, -0.46)], "#A94B39")
+        p([(-0.02, -0.9), (0.55, -0.48), (0.46, -0.45), (-0.02, -0.81)], "#C66A4C")
+        d.line([(x - 0.52 * s, y - 0.48 * s), (x - 0.02 * s, y - 0.875 * s),
+                (x + 0.52 * s, y - 0.48 * s)], fill="#E39A72", width=max(1, int(s * 0.018)))
+        # Door has a recessed frame, panel and small handle.
+        r(-0.105, -0.31, 0.075, 0.0, "#68452F", 0.012)
+        r(-0.085, -0.29, 0.055, -0.01, "#8B5B3C", 0.008)
+        e(0.025, -0.15, 0.009, 0.009, "#E8C77D")
+        # Recessed windows with frames, mullions and projecting sills.
+        for wx in (-0.28, 0.22):
+            r(wx - 0.105, -0.39, wx + 0.105, -0.18, "#76533D", 0.012)
+            r(wx - 0.087, -0.37, wx + 0.087, -0.2, "#8EC9E8", 0.006)
+            d.line([(x + wx * s, y - 0.37 * s), (x + wx * s, y - 0.2 * s)],
+                   fill="#F5E8D3", width=max(1, int(s * 0.012)))
+            d.line([(x + (wx - 0.087) * s, y - 0.285 * s),
+                    (x + (wx + 0.087) * s, y - 0.285 * s)],
+                   fill="#F5E8D3", width=max(1, int(s * 0.012)))
+            r(wx - 0.12, -0.17, wx + 0.12, -0.145, "#E8D0AA", 0.008)
+        # A darker plinth separates the wall from the ground.
+        r(-0.43, -0.025, 0.49, 0.015, "#8B7158", 0.008)
     elif kind == "cloud":
         for cx, cy, rr in ((-0.25, 0.03, 0.18), (0.0, -0.06, 0.25), (0.26, 0.02, 0.2)):
             e(cx, cy, rr, rr * 0.75, color or "#FFFFFF")
@@ -214,19 +235,62 @@ def draw_environment(frame, name, t, scroll=0.0, dark=0.0):
         d.rectangle((0, g, w, h), fill="#C9A06C")
         for i, x in enumerate((0.14, 0.5, 0.86)):
             cx, half = at(w * x, 0.7), u * 0.17
+            top_y, canopy_y, counter_y = g - u * 0.4, g - u * 0.3, g - u * 0.1
+            # Ground shadow and rear supports give each stall a stable footprint.
+            d.ellipse((cx - half * 1.05, g - u * 0.018, cx + half * 1.05, g + u * 0.018),
+                      fill=(65, 48, 35, 55))
             for px in (cx - half * 0.85, cx + half * 0.85):
-                d.rectangle((px - u * 0.008, g - u * 0.3, px + u * 0.008, g), fill="#7A5234")
+                d.rectangle((px - u * 0.008, top_y, px + u * 0.008, g), fill="#62452F")
+                d.line((px - u * 0.003, top_y, px - u * 0.003, g - u * 0.02),
+                       fill="#A77B52", width=max(1, int(u * 0.004)))
+            # Sloped canopy roof with alternating cloth panels and a front valance.
+            d.polygon([(cx - half, canopy_y), (cx + half, canopy_y),
+                       (cx + half * 0.82, top_y), (cx - half * 0.82, top_y)],
+                      fill="#8E5147")
             for k in range(6):
                 left = cx - half + k * half / 3
-                d.polygon([(left, g - u * 0.3), (left + half / 3, g - u * 0.3),
-                           (cx - half * 0.7 + (k + 1) * half * 0.233, g - u * 0.4),
-                           (cx - half * 0.7 + k * half * 0.233, g - u * 0.4)],
+                right = left + half / 3
+                ridge_left = cx - half * 0.82 + k * half * 0.2733
+                ridge_right = ridge_left + half * 0.2733
+                panel = ("#D9534F", "#F7F1E3")[(k + i) % 2]
+                d.polygon([(left, canopy_y), (right, canopy_y),
+                           (ridge_right, top_y), (ridge_left, top_y)], fill=panel)
+            d.line((cx - half, canopy_y, cx + half, canopy_y), fill="#6F3D35",
+                   width=max(1, int(u * 0.012)))
+            # Short scalloped valance hangs below the front edge.
+            for k in range(6):
+                vx = cx - half + (k + 0.5) * half / 3
+                d.ellipse((vx - half * 0.075, canopy_y - u * 0.002,
+                           vx + half * 0.075, canopy_y + u * 0.025),
                           fill=("#D9534F", "#F7F1E3")[(k + i) % 2])
-            d.rectangle((cx - half * 0.9, g - u * 0.1, cx + half * 0.9, g - u * 0.02), fill="#9A6A43")
-            for k in range(9):
-                fx, r = cx - half * 0.75 + k * half * 0.19, u * 0.018
-                d.ellipse((fx - r, g - u * 0.1 - r * 1.6, fx + r, g - u * 0.1 + r * 0.4),
-                          fill=("#E4572E", "#F2B134", "#6FA356")[(k // 3 + i) % 3])
+            # Recessed stall interior, counter fascia and a highlighted timber top.
+            d.rectangle((cx - half * 0.82, canopy_y + u * 0.018,
+                         cx + half * 0.82, counter_y), fill="#76513A")
+            d.rectangle((cx - half * 0.9, counter_y - u * 0.018,
+                         cx + half * 0.9, counter_y + u * 0.045), fill="#765039")
+            d.line((cx - half * 0.9, counter_y - u * 0.018,
+                    cx + half * 0.9, counter_y - u * 0.018),
+                   fill="#D1A16A", width=max(1, int(u * 0.012)))
+            # Separate produce baskets and fruit with small highlight glints.
+            for k in range(3):
+                bx = cx - half * 0.62 + k * half * 0.62
+                d.rounded_rectangle((bx - u * 0.032, counter_y - u * 0.075,
+                                     bx + u * 0.032, counter_y - u * 0.012),
+                                    radius=max(1, int(u * 0.008)), fill="#A87845")
+                for j in range(4):
+                    fx = bx - u * 0.023 + j * u * 0.015
+                    fy = counter_y - u * (0.055 + (j % 2) * 0.012)
+                    fruit = ("#E4572E", "#F2B134", "#6FA356")[(j + k + i) % 3]
+                    rr = u * 0.012
+                    d.ellipse((fx - rr, fy - rr, fx + rr, fy + rr), fill=fruit)
+                    d.ellipse((fx - rr * 0.45, fy - rr * 0.65,
+                               fx + rr * 0.05, fy - rr * 0.15), fill="#F9DCA0")
+            # Front apron and feet make the counter read as a solid object.
+            d.rectangle((cx - half * 0.82, counter_y + u * 0.045,
+                         cx + half * 0.82, g - u * 0.015), fill="#684832")
+            for px in (cx - half * 0.72, cx + half * 0.72):
+                d.rectangle((px - u * 0.009, g - u * 0.12, px + u * 0.009, g),
+                            fill="#5B402E")
     elif name == "forest":
         sky_light()
         for depth, base, color, size in ((0.2, g - u * 0.12, "#6FA98A", 0.34), (0.45, g - u * 0.04, "#4F8F6B", 0.46)):

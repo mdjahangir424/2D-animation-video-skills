@@ -1,12 +1,19 @@
-from PIL import Image
+from PIL import Image, ImageDraw
 
-from environments import draw_environment
+from environments import draw_environment, draw_prop
 
 
 def _scene(name, t=0.0):
     frame = Image.new("RGBA", (480, 270), (0, 0, 0, 0))
     draw_environment(frame, name, t)
     return frame
+
+
+def _assert_deterministic(name, t):
+    first = _scene(name, t)
+    second = _scene(name, t)
+    assert first is not second
+    assert first.tobytes() == second.tobytes()
 
 
 def test_natural_environment_presets_render_complete_frames():
@@ -17,14 +24,41 @@ def test_natural_environment_presets_render_complete_frames():
 
 
 def test_static_environment_details_are_deterministic():
-    assert _scene("park", 1.0).tobytes() == _scene("park", 1.0).tobytes()
-    assert _scene("village", 1.0).tobytes() == _scene("village", 1.0).tobytes()
+    _assert_deterministic("park", 1.0)
+    _assert_deterministic("village", 1.0)
 
 
 def test_river_highlights_move_without_changing_frame_geometry():
     first, later = _scene("river", 0.0), _scene("river", 0.7)
     assert first.size == later.size
     assert first.tobytes() != later.tobytes()
+
+
+def test_market_stalls_have_layered_canopies_counters_and_produce():
+    frame = _scene("market")
+    colors = set(frame.convert("RGB").getdata())
+    assert (217, 83, 79) in colors  # red canopy cloth
+    assert (247, 241, 227) in colors  # light canopy cloth
+    assert (118, 80, 57) in colors  # counter fascia
+    assert (228, 87, 46) in colors  # produce
+    assert (249, 220, 160) in colors  # produce highlights
+    assert len(colors) > 40
+
+
+def test_market_stall_artwork_is_deterministic_at_fixed_time():
+    _assert_deterministic("market", 2.0)
+
+
+
+def test_house_prop_has_distinct_roof_wall_window_and_door_materials():
+    frame = Image.new("RGBA", (320, 240), (255, 255, 255, 255))
+    draw_prop(ImageDraw.Draw(frame), "house", 160, 205, 130)
+    rgb = frame.convert("RGB")
+    colors = set(rgb.getdata())
+    assert (198, 106, 76) in colors  # roof plane
+    assert (142, 201, 232) in colors  # window glass
+    assert (139, 91, 60) in colors  # door panel
+    assert len(colors) > 12
 
 def test_river_boat_has_wooden_hull_planks_and_highlights():
     frame = _scene("river", 0.0).convert("RGB")

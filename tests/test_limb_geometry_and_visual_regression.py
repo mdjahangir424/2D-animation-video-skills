@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 
 from limb_geometry import character_limb_segments, limb_collision_warnings
 from visual_regression import ACTIONS, build_contact_sheet
-from characters import PRESETS, _Pen, _draw_hand, _front_head_outline
+from characters import PRESETS, _Pen, _draw_hand, _front_head_outline, draw_person
 
 
 def _person(character_id, x, **extra):
@@ -63,6 +63,90 @@ def test_articulated_hand_has_separated_fingers_and_pointing_pose():
     assert pointing.getbbox() is not None
     assert idle.tobytes() != pointing.tobytes()
     assert idle.tobytes() != profile.tobytes()
+
+
+def test_tapered_anatomical_limb_renders_joint_and_narrowing():
+    image = Image.new("RGBA", (280, 280), (0, 0, 0, 0))
+    pen = _Pen(ImageDraw.Draw(image), 140, 140, 220)
+    pen.tapered_limb(
+        [(-0.16, -0.38), (0.0, -0.18), (0.08, 0.02)],
+        "#D99B78", "#29232A", (0.10, 0.068, 0.038), joint_radius=0.04,
+    )
+    alpha = image.getchannel("A")
+    assert alpha.getbbox() is not None
+    assert sum(1 for value in alpha.getdata() if value) > 250
+
+
+def test_long_hairstyle_keeps_face_skin_visible():
+    image = Image.new("RGBA", (240, 260), "#FFFFFF")
+    draw_person(image, {
+        "type": "person", "preset": "woman", "x": 120, "y": 242, "size": 170,
+        "expression": "neutral",
+    }, 0.0)
+    # The center of the face must remain the configured skin tone, not hair.
+    assert image.getpixel((120, 101))[:3] == (241, 194, 155)
+
+def test_shoes_have_distinct_front_and_profile_silhouettes():
+    def shoe_image(side_view=False):
+        image = Image.new("RGBA", (260, 180), (0, 0, 0, 0))
+        pen = _Pen(ImageDraw.Draw(image), 90, 70, 220)
+        _draw_shoe(pen, (0.0, -0.035), "#29252A", "#17151A", side_view=side_view)
+        return image
+
+    front = shoe_image()
+    profile = shoe_image(side_view=True)
+    assert front.getbbox() is not None
+    assert profile.getbbox() is not None
+    assert front.tobytes() != profile.tobytes()
+    # The profile shoe projects farther forward than it does behind the ankle.
+    assert profile.getchannel("A").getbbox()[2] - profile.getchannel("A").getbbox()[0] > 20
+
+def test_neck_and_shoulder_transitions_render_in_front_and_profile_views():
+    def render(view):
+        image = Image.new("RGBA", (260, 300), (0, 0, 0, 0))
+        draw_person(image, {
+            "type": "person", "preset": "boy", "x": 130, "y": 286, "size": 190,
+            "view": view, "expression": "neutral",
+        }, 0.0)
+        return image
+
+    front = render("front")
+    profile = render("side")
+    assert front.getchannel("A").getbbox() is not None
+    assert profile.getchannel("A").getbbox() is not None
+    assert front.tobytes() != profile.tobytes()
+
+
+def test_holding_hand_uses_curled_finger_grip_in_front_and_profile_views():
+    def hand_image(side_view=False, pose="idle"):
+        image = Image.new("RGBA", (260, 260), (0, 0, 0, 0))
+        pen = _Pen(ImageDraw.Draw(image), 130, 70, 220)
+        _draw_hand(pen, (0.0, 0.0), (0.0, -0.1), "#D99B78", "#29232A",
+                   pose=pose, side_view=side_view)
+        return image
+
+    for side_view in (False, True):
+        open_hand = hand_image(side_view, "idle")
+        grip_hand = hand_image(side_view, "hold")
+        assert open_hand.getbbox() is not None
+        assert grip_hand.getbbox() is not None
+        assert open_hand.tobytes() != grip_hand.tobytes()
+
+def test_held_book_is_visibly_overlapped_by_gripping_fingers():
+    image = Image.new("RGBA", (300, 360), (255, 255, 255, 255))
+    draw_person(image, {
+        "type": "person", "preset": "boy", "x": 150, "y": 340, "size": 190,
+        "view": "front", "expression": "neutral", "hold": "book",
+    }, 0.0)
+
+    # The book is centred on the right wrist. Skin pixels inside its expected
+    # footprint prove the fingers cross the prop's near edge in the composite.
+    skin = (241, 194, 155)
+    book_red = (217, 72, 95)
+    grip_region = image.crop((172, 260, 204, 300)).convert("RGB")
+    pixels = list(grip_region.getdata())
+    assert sum(1 for pixel in pixels if pixel == book_red) > 20
+    assert sum(1 for pixel in pixels if pixel == skin) > 3
 
 
 
