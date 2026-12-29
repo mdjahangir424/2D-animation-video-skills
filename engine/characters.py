@@ -346,6 +346,18 @@ def _motion(o, t, act):
     return walking, running, phase, gait, bob + SIT_DROP * act["sit"]
 
 
+def _front_torso_outline(sway=0.0):
+    """Return a symmetric front torso contour with shoulder, waist and hip shaping."""
+    return [
+        (sway - 0.125, -0.02), (sway - 0.145, -0.07),
+        (sway - 0.132, -0.12), (sway - 0.105, -0.20),
+        (sway - 0.115, -0.26), (sway - 0.140, -0.31),
+        (sway + 0.140, -0.31), (sway + 0.115, -0.26),
+        (sway + 0.105, -0.20), (sway + 0.132, -0.12),
+        (sway + 0.145, -0.07), (sway + 0.125, -0.02),
+    ]
+
+
 def _draw(pen, o, t, act):
     line = o.get("outline", "#2A2630")
     skin = o.get("skin", "#F1C29B")
@@ -382,8 +394,9 @@ def _draw(pen, o, t, act):
 
     # Torso and neck.
     sway = mechanics["torso_sway"]
-    pen.d.rounded_rectangle(pen.box(-0.125 + sway, shoulder_y - 0.02, 0.125 + sway, hip_y + 0.035),
-                            radius=pen.w(0.06), fill=shirt, outline=line, width=pen.w(0.009))
+    torso_points = [pen.p(x, shoulder_y + y) for x, y in _front_torso_outline(sway)]
+    pen.d.polygon(torso_points, fill=shirt)
+    pen.d.line(torso_points + [torso_points[0]], fill=line, width=pen.w(0.009), joint="curve")
     pen.d.rounded_rectangle(pen.box(-0.038 + sway, shoulder_y - 0.075, 0.038 + sway, shoulder_y),
                             radius=pen.w(0.02), fill=skin)
     pen.d.polygon([pen.p(-0.05 + sway, shoulder_y - 0.02), pen.p(sway, shoulder_y + 0.045), pen.p(0.05 + sway, shoulder_y - 0.02)], fill=skin)
