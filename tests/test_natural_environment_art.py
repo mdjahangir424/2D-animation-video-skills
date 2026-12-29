@@ -32,4 +32,6 @@ def test_river_boat_has_wooden_hull_planks_and_highlights():
     assert (166, 109, 63) in colors  # warm wooden hull
     assert (216, 168, 117) in colors  # raised gunwale highlight
     assert (77, 53, 39) in colors  # dark hull underside
-    assert _scene("river", 0.0).tobytes() == _scene("river", 0.0).tobytes()
+    first, second = _scene("river", 0.0), _scene("river", 0.0)
+    assert first is not second
+    assert first.tobytes() == second.tobytes()
