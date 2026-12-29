@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 
 from limb_geometry import character_limb_segments, limb_collision_warnings
 from visual_regression import ACTIONS, build_contact_sheet
-from characters import PRESETS, _Pen, _draw_hand
+from characters import PRESETS, _Pen, _draw_hand, draw_person
 
 
 def _person(character_id, x, **extra):
@@ -75,3 +75,13 @@ def test_tapered_anatomical_limb_renders_joint_and_narrowing():
     alpha = image.getchannel("A")
     assert alpha.getbbox() is not None
     assert sum(1 for value in alpha.getdata() if value) > 250
+
+
+def test_long_hairstyle_keeps_face_skin_visible():
+    image = Image.new("RGBA", (240, 260), "#FFFFFF")
+    draw_person(image, {
+        "type": "person", "preset": "woman", "x": 120, "y": 242, "size": 170,
+        "expression": "neutral",
+    }, 0.0)
+    # The center of the face must remain the configured skin tone, not hair.
+    assert image.getpixel((120, 101))[:3] == (241, 194, 155)
