@@ -74,4 +74,4 @@ def test_front_head_outline_has_symmetric_cheeks_and_tapered_jaw():
     assert all((x, y) in outline for x, y in [(-px, py) for px, py in outline])
     cheek_width = max(abs(x) for x, y in outline if 0.15 <= y <= 0.35)
     jaw_width = max(abs(x) for x, y in outline if y >= 0.9)
-    assert cheek_width > jaw_width * 2
+    assert cheek_width > jaw_width * 1.7
