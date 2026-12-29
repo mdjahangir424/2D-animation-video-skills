@@ -15,19 +15,20 @@ def _valid_span(item: Mapping) -> tuple[float, float] | None:
     return start, end
 
 
-def _confidence_error(item: Mapping, label: str) -> str | None:
+def _confidence_errors(item: Mapping, label: str) -> list[str]:
     if "confidence" not in item:
-        return None
+        return []
     value = item.get("confidence")
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return f"{label} confidence must be a numeric value in [0, 1]."
+        return [f"{label} confidence must be a numeric value in [0, 1]."]
     if not math.isfinite(float(value)) or not 0 <= float(value) <= 1:
-        return f"{label} confidence must be a finite value in [0, 1]."
+        return [f"{label} confidence must be a finite value in [0, 1]."]
+    errors = []
     if not str(item.get("confidence_source", "")).strip():
-        return f"{label} confidence requires confidence_source."
+        errors.append(f"{label} confidence requires confidence_source.")
     if not str(item.get("confidence_meaning", "")).strip():
-        return f"{label} confidence requires confidence_meaning."
-    return None
+        errors.append(f"{label} confidence requires confidence_meaning.")
+    return errors
 
 
 def validate_transcript_timeline(
@@ -78,9 +79,7 @@ def validate_transcript_timeline(
             valid_word_spans.append((span[0], span[1], word_id))
             if duration is not None and span[1] > duration:
                 errors.append(f"Transcript word {word_id or index!r} exceeds media duration.")
-        confidence_error = _confidence_error(word, f"Transcript word {word_id or index!r}")
-        if confidence_error:
-            errors.append(confidence_error)
+        errors.extend(_confidence_errors(word, f"Transcript word {word_id or index!r}"))
 
     for left, right in zip(valid_word_spans, valid_word_spans[1:]):
         if right[0] < left[0]:
@@ -110,9 +109,7 @@ def validate_transcript_timeline(
                 actual = str(phone.get("word", "")).strip()
                 if actual and expected and actual != expected:
                     errors.append(f"Phoneme {phone_id!r} word text does not match transcript word_id {word_id!r}.")
-        confidence_error = _confidence_error(phone, f"Phoneme {phone_id!r}")
-        if confidence_error:
-            errors.append(confidence_error)
+        errors.extend(_confidence_errors(phone, f"Phoneme {phone_id!r}"))
 
     return {
         "result": "FAIL" if errors else "PASS",
