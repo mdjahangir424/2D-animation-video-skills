@@ -39,7 +39,10 @@ Improve layered perspective, depth, scale, material cues and natural variation f
 - [x] Add distinct dog/cat/goat tail silhouettes, muzzle details and goat beard/horn cues.
 - [x] Add render and species-silhouette regression tests for supported animals.
 - [ ] Improve full-body species proportions, jointed gait and fur/feather/scale detail.
-- [ ] Improve natural environment layers and prop detail.
+- [x] Add varied foreground grass blades to park and village environments.
+- [x] Add layered river color bands and moving water highlights.
+- [x] Add environment render/determinism/river-motion regression tests.
+- [ ] Improve shop/road/boat/house perspective, materials and prop detail.
 - [ ] Complete cross-scene visual consistency review.
 
 ## Storage and workflow constraints
