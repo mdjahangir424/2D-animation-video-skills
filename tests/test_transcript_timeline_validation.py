@@ -94,7 +94,7 @@ def test_bengali_unicode_canonical_equivalence_matches():
     item = words()
     item[0]["word"] = "ড়"
     phone_items = phones()
-    phone_items[0]["word"] = "ড\\u09bc"
+    phone_items[0]["word"] = "ড\u09bc"
     report = validate_transcript_timeline(item, phone_items)
     assert report["result"] == "PASS"
     assert report["token_normalization"] == "unicode_nfc_and_whitespace_collapse"
@@ -104,7 +104,7 @@ def test_token_comparison_collapses_surrounding_and_repeated_whitespace():
     item = words()
     item[0]["word"] = "  আমি  "
     phone_items = phones()
-    phone_items[0]["word"] = "\\tআমি   "
+    phone_items[0]["word"] = "\tআমি   "
     report = validate_transcript_timeline(item, phone_items)
     assert report["result"] == "PASS"
 
