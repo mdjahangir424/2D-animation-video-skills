@@ -100,3 +100,23 @@ def test_non_finite_and_malformed_word_timestamps_are_ignored():
     timeline = build_phoneme_timeline(words, lambda _: "a")
     assert len(timeline) == 1
     assert timeline[0]["word"] == "ঠিক"
+
+
+def test_estimated_timeline_has_traceable_ids_and_explicit_provenance():
+    timeline = build_phoneme_timeline(
+        [{"start": 0.0, "end": 0.5, "word": "আমি"}], lambda _: "a m i"
+    )
+    assert [item["phone_id"] for item in timeline] == [
+        "phone-0001-0001", "phone-0001-0002", "phone-0001-0003"
+    ]
+    assert {item["word_id"] for item in timeline} == {"word-0001"}
+    assert {item["timing_source"] for item in timeline} == {"estimated"}
+    assert all(item["speaker_id"] is None for item in timeline)
+
+
+def test_timeline_preserves_word_and_speaker_metadata_when_available():
+    timeline = build_phoneme_timeline(
+        [{"start": 0.0, "end": 0.5, "word": "আমি", "speaker_id": "রাহিম"}],
+        lambda _: "a m"
+    )
+    assert all(item["speaker_id"] == "রাহিম" for item in timeline)
