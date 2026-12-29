@@ -243,6 +243,35 @@ def _held(pen, item, x, y, line):
 
 
 
+
+def _draw_shoe(pen, foot, shoe, line, side_view=False):
+    """Draw a shaped shoe with a distinct heel, instep and toe rather than an oval."""
+    cx, cy = foot[0] + (0.035 if side_view else 0.022), foot[1] + 0.012
+    if side_view:
+        outline = [
+            (cx - 0.052, cy - 0.018), (cx - 0.025, cy - 0.026),
+            (cx + 0.028, cy - 0.024), (cx + 0.066, cy - 0.006),
+            (cx + 0.091, cy + 0.008), (cx + 0.087, cy + 0.022),
+            (cx + 0.065, cy + 0.029), (cx - 0.046, cy + 0.024),
+        ]
+    else:
+        outline = [
+            (cx - 0.043, cy - 0.025), (cx - 0.024, cy - 0.034),
+            (cx + 0.028, cy - 0.032), (cx + 0.057, cy - 0.021),
+            (cx + 0.068, cy - 0.002), (cx + 0.058, cy + 0.019),
+            (cx + 0.034, cy + 0.027), (cx - 0.035, cy + 0.023),
+            (cx - 0.052, cy + 0.009),
+        ]
+    pen.d.polygon([pen.p(*point) for point in outline], fill=shoe, outline=line)
+    # A narrow sole edge gives the shoe a grounded, three-dimensional profile.
+    if side_view:
+        pen.line([(cx - 0.043, cy + 0.022), (cx + 0.065, cy + 0.027),
+                  (cx + 0.087, cy + 0.018)], line, 0.005, round_ends=False)
+    else:
+        pen.line([(cx - 0.035, cy + 0.02), (cx + 0.035, cy + 0.024),
+                  (cx + 0.057, cy + 0.014)], line, 0.004, round_ends=False)
+
+
 def _draw_hand(pen, wrist, elbow, skin, line, pose="idle", side_view=False):
     """Draw an articulated, readable hand aligned to the forearm direction.
 
@@ -334,7 +363,7 @@ def _draw(pen, o, t, act):
         foot = (foot[0] + (side * 0.13 - foot[0]) * sit, foot[1])
         knee = (knee[0] + (side * 0.15 - knee[0]) * sit, knee[1] + (hip_y + 0.015 - knee[1]) * sit)
         pen.tapered_limb([(side * 0.055, hip_y), knee, foot], pants, line, (0.078, 0.060, 0.042), joint_radius=0.034)
-        pen.ellipse(foot[0] + 0.022, foot[1] + 0.012, 0.062, 0.03, fill=shoe, outline=line)
+        _draw_shoe(pen, foot, shoe, line)
 
 
     # Torso and neck.
@@ -428,7 +457,7 @@ def _draw_side(pen, o, t, act):
         foot = (foot[0] + (0.17 - foot[0]) * sit, foot[1])
         knee = (knee[0] + (0.17 - knee[0]) * sit, knee[1] + (hip_y + 0.01 - knee[1]) * sit)
         pen.tapered_limb([(0, hip_y), knee, foot], pants, line, (0.080, 0.060, 0.043), joint_radius=0.034)
-        pen.ellipse(foot[0] + 0.035, foot[1] + 0.012, 0.07, 0.03, fill=shoe, outline=line)
+        _draw_shoe(pen, foot, shoe, line, side_view=True)
 
     def arm(index, way, near):
         a = _arm_points(previous, index, 1, t)
