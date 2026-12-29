@@ -88,3 +88,32 @@ def test_phone_word_text_mismatch_fails():
     item[0]["word"] = "ভুল"
     report = validate_transcript_timeline(words(), item)
     assert any("word text does not match" in error for error in report["errors"])
+
+
+def test_bengali_unicode_canonical_equivalence_matches():
+    item = words()
+    item[0]["word"] = "ড়"
+    phone_items = phones()
+    phone_items[0]["word"] = "ড\\u09bc"
+    report = validate_transcript_timeline(item, phone_items)
+    assert report["result"] == "PASS"
+    assert report["token_normalization"] == "unicode_nfc_and_whitespace_collapse"
+
+
+def test_token_comparison_collapses_surrounding_and_repeated_whitespace():
+    item = words()
+    item[0]["word"] = "  আমি  "
+    phone_items = phones()
+    phone_items[0]["word"] = "\\tআমি   "
+    report = validate_transcript_timeline(item, phone_items)
+    assert report["result"] == "PASS"
+
+
+def test_token_normalization_does_not_rewrite_spelling_or_strip_punctuation():
+    assert normalize_transcript_token("আমি,") != normalize_transcript_token("আমি")
+    assert normalize_transcript_token("ড়") != normalize_transcript_token("র")
+    item = words()
+    phone_items = phones()
+    phone_items[0]["word"] = "আমি,"
+    report = validate_transcript_timeline(item, phone_items)
+    assert any("word text does not match" in error for error in report["errors"])
