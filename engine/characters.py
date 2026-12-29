@@ -362,12 +362,14 @@ def _draw_hand(pen, wrist, elbow, skin, line, pose="idle", side_view=False):
         return (wrist[0] + ux * forward + px * across * k,
                 wrist[1] + uy * forward + py * across * k)
 
+    # Slightly separate the four digits so they remain readable at normal video size.
+    finger_offsets = (-0.020, -0.0065, 0.0065, 0.020)
+    finger_reaches = (0.074, 0.086, 0.081, 0.068)
     fingers = []
-    for i, (across, reach) in enumerate(zip((-0.0135, -0.0045, 0.0045, 0.0135),
-                                            (0.070, 0.079, 0.075, 0.063))):
+    for i, (across, reach) in enumerate(zip(finger_offsets, finger_reaches)):
         start = point(0.036, across)
         if pose == "point":
-            fingers.append([start, point(0.103 if i == 1 else 0.050, across * 1.05)])
+            fingers.append([start, point(0.108 if i == 1 else 0.050, across * 1.05)])
         elif pose == "hold":
             # Curl back across the prop, which is centred on the wrist.
             fingers.append([start, point(0.008, across * 1.3), point(-0.026, across * 1.5)])
@@ -376,18 +378,26 @@ def _draw_hand(pen, wrist, elbow, skin, line, pose="idle", side_view=False):
         else:
             fingers.append([start, point(reach, across * 1.25)])
     if pose == "hold":
-        thumb = [point(0.008, -0.016), point(-0.006, -0.032), point(-0.028, -0.014)]
+        thumb = [point(0.008, -0.018), point(-0.006, -0.036), point(-0.028, -0.016)]
     else:
-        thumb = [point(0.012, -0.015), point(0.032, -0.031), point(0.050, -0.033)]
-    palm = [point(-0.008, -0.015), point(0.012, -0.022), point(0.040, -0.020),
-            point(0.042, 0.020), point(0.012, 0.022), point(-0.008, 0.015)]
+        thumb = [point(0.012, -0.017), point(0.032, -0.036), point(0.050, -0.038)]
+    palm = [point(-0.008, -0.020), point(0.012, -0.027), point(0.040, -0.024),
+            point(0.042, 0.024), point(0.012, 0.027), point(-0.008, 0.020)]
 
-    for digit in fingers:
-        pen.chain(digit, (0.0115,) + (0.0095,) * (len(digit) - 1), skin, line, edge=0.0042)
-    pen.chain(thumb, (0.017, 0.013, 0.010), skin, line, edge=0.0042)
+    for i, digit in enumerate(fingers):
+        pen.chain(digit, (0.0105,) + (0.0085,) * (len(digit) - 1), skin, line, edge=0.0038)
+        # A restrained crease separates the distal finger segments without
+        # turning the hand into a set of outlined sausages.
+        if pose not in ("point", "hold"):
+            crease = (_shade(skin, 0.78) if isinstance(skin, str)
+                      else tuple(round(channel * 0.78) for channel in skin[:3]))
+            across = finger_offsets[i]
+            pen.line([point(0.057, across - 0.0035), point(0.057, across + 0.0035)],
+                     crease, 0.0028, round_ends=False)
+    pen.chain(thumb, (0.016, 0.012, 0.009), skin, line, edge=0.0038)
     pen.blob(palm, skin, line, width=0.0045)
     # Blend finger and thumb roots into the palm.
-    pen.blob([point(0.0, -0.014), point(0.038, -0.015), point(0.038, 0.015), point(0.0, 0.012)], skin)
+    pen.blob([point(0.0, -0.017), point(0.038, -0.019), point(0.038, 0.019), point(0.0, 0.016)], skin)
 
 
 def _front_torso_outline(sway=0.0, shoulder_w=0.118, waist_w=0.078, hip_w=0.092, length=0.28):
