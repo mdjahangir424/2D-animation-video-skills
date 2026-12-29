@@ -55,10 +55,32 @@ def draw_prop(d, kind, x, y, s, t=0.0, color=None):
         e(-0.12, -0.08, 0.08, 0.08, "#E1DCC4")
         e(0.14, 0.12, 0.06, 0.06, "#E1DCC4")
     elif kind == "boat":
-        dy = math.sin(t * 2 + x) * 0.02
-        p([(-0.5, -0.16 + dy), (0.5, -0.16 + dy), (0.32, 0.02 + dy), (-0.32, 0.02 + dy)], color or "#8A5A36")
-        r(-0.012, -0.72 + dy, 0.012, -0.16 + dy, "#5A3D28")
-        p([(0.03, -0.7 + dy), (0.36, -0.24 + dy), (0.03, -0.24 + dy)], "#F5EFE0")
+        # A small wooden country boat: curved hull, raised gunwales, visible
+        # plank seams and a restrained interior shadow. Keep the bob deterministic.
+        dy = math.sin(t * 2 + x) * 0.012
+        p([(-0.52, -0.19 + dy), (-0.43, -0.02 + dy), (-0.25, 0.035 + dy),
+           (0.25, 0.035 + dy), (0.43, -0.02 + dy), (0.52, -0.19 + dy),
+           (0.32, -0.13 + dy), (-0.32, -0.13 + dy)], "#4D3527")
+        p([(-0.49, -0.18 + dy), (-0.39, -0.045 + dy), (-0.22, 0.005 + dy),
+           (0.22, 0.005 + dy), (0.39, -0.045 + dy), (0.49, -0.18 + dy),
+           (0.30, -0.105 + dy), (-0.30, -0.105 + dy)], color or "#A66D3F")
+        # Individual plank lines follow the hull instead of reading as a flat polygon.
+        for yy, inset in ((-0.145, 0.43), (-0.105, 0.34)):
+            d.line([(x + a * s, y + (yy + dy) * s) for a in (-inset, -inset * 0.55, 0, inset * 0.55, inset)],
+                   fill="#70472F", width=max(1, int(s * 0.018)))
+        d.line([(x - 0.48 * s, y + (-0.18 + dy) * s),
+                (x - 0.38 * s, y + (-0.045 + dy) * s),
+                (x, y + (0.008 + dy) * s),
+                (x + 0.38 * s, y + (-0.045 + dy) * s),
+                (x + 0.48 * s, y + (-0.18 + dy) * s)],
+               fill="#D8A875", width=max(1, int(s * 0.025)))
+        # Interior benches and a dark inner well add readable construction.
+        r(-0.30, -0.155 + dy, 0.30, -0.12 + dy, "#5C402E", 0.012)
+        r(-0.10, -0.13 + dy, 0.10, -0.105 + dy, "#C18A55", 0.008)
+        # Simple oar laid across the boat; no sail/mast in this fishing-boat pass.
+        d.line([(x - 0.34 * s, y + (-0.24 + dy) * s),
+                (x + 0.34 * s, y + (-0.12 + dy) * s)],
+               fill="#5B3D29", width=max(1, int(s * 0.025)))
     elif kind == "bird":
         flap = math.sin(t * 9 + x) * 0.18
         d.line([(x - 0.4 * s, y - flap * s), (x, y), (x + 0.4 * s, y - flap * s)],
@@ -170,7 +192,9 @@ def draw_environment(frame, name, t, scroll=0.0, dark=0.0):
             d.line((x, y, x + length * 0.45, y - u * 0.003,
                     x + length, y), fill=(220, 244, 250, rng.randint(55, 125)),
                    width=max(1, int(u * 0.0025)))
-        draw_prop(d, "boat", (w * 0.2 + t * 18 - scroll * 0.6) % (w * 1.2), g - u * 0.18, u * 0.2, t)
+        boat_x = w * 0.72 - scroll * 0.1 + math.sin(t * 0.35) * w * 0.025
+        boat_x = min(max(boat_x, u * 0.18), w - u * 0.18)
+        draw_prop(d, "boat", boat_x, g - u * 0.18, u * 0.32, t)
         d.rectangle((0, g - u * 0.13, w, h), fill="#6FA356")
     elif name == "field":  # paddy field
         d.rectangle((0, g - u * 0.08, w, h), fill="#C9B85A")
