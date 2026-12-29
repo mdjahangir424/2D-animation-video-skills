@@ -99,11 +99,26 @@ def diagnose_scene(scene: dict, fps: float = 24.0) -> dict:
 
         phones = actor.get("phonemes") or []
         sampled, invalid_phones, ownership_errors = [], 0, 0
+        phone_ids, provenance_counts = set(), {}
+        duplicate_phone_ids, missing_word_ids, invalid_provenance = 0, 0, 0
         for phone in phones:
             span = _span(phone)
             if span is None:
                 invalid_phones += 1
                 continue
+            phone_id = phone.get("phone_id")
+            if phone_id is not None:
+                if not str(phone_id).strip() or str(phone_id) in phone_ids:
+                    duplicate_phone_ids += 1
+                phone_ids.add(str(phone_id))
+            if "phone_id" in phone and not str(phone.get("word_id", "")).strip():
+                missing_word_ids += 1
+            source = phone.get("timing_source")
+            if source is not None:
+                if source not in {"estimated", "reviewed", "forced_alignment"}:
+                    invalid_provenance += 1
+                else:
+                    provenance_counts[source] = provenance_counts.get(source, 0) + 1
             owner = phone.get("speaker_id")
             if owner is not None and str(owner) != speaker:
                 ownership_errors += 1
@@ -121,6 +136,12 @@ def diagnose_scene(scene: dict, fps: float = 24.0) -> dict:
             errors.append(f"{speaker!r} has {invalid_phones} invalid phoneme interval(s).")
         if ownership_errors:
             errors.append(f"{speaker!r} has {ownership_errors} phoneme interval(s) outside its speaker timeline.")
+        if duplicate_phone_ids:
+            errors.append(f"{speaker!r} has {duplicate_phone_ids} duplicate or empty phone_id value(s).")
+        if missing_word_ids:
+            errors.append(f"{speaker!r} has {missing_word_ids} phone entry/entries with phone_id but no word_id.")
+        if invalid_provenance:
+            errors.append(f"{speaker!r} has {invalid_provenance} phone entry/entries with invalid timing_source.")
         mode = "phoneme_viseme" if phones else ("audio_energy" if actor.get("lip_sync") else "none")
         if mode == "audio_energy":
             warnings.append(f"{speaker!r} uses audio-energy mouth motion; phoneme-accurate timing is not verified.")
@@ -128,6 +149,7 @@ def diagnose_scene(scene: dict, fps: float = 24.0) -> dict:
             "speaker_id": speaker, "speaking_interval_count": len(intervals),
             "caption_count": len(captions_by_speaker.get(speaker, [])),
             "lip_sync_mode": mode, "phoneme_count": len(phones), "sampled_visemes": sampled,
+            "timing_provenance_counts": provenance_counts,
         })
 
     result = "FAIL" if errors else ("PASS_WITH_LIMITATION" if warnings else "PASS")
