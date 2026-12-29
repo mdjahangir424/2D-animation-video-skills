@@ -42,7 +42,8 @@ Improve layered perspective, depth, scale, material cues and natural variation f
 - [x] Add varied foreground grass blades to park and village environments.
 - [x] Add layered river color bands and moving water highlights.
 - [x] Add environment render/determinism/river-motion regression tests.
-- [ ] Improve shop/road/boat/house perspective, materials and prop detail.
+- [x] Add a dimensional house prop with a shaded side wall, layered roof planes, framed windows, door panel and foundation; cover its distinct materials with a regression test.
+- [ ] Improve road/shop/boat perspective, materials and prop detail; review the house at native resolution in a rendered scene.
 - [ ] Complete cross-scene visual consistency review.
 
 ## Storage and workflow constraints
