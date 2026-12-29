@@ -11,6 +11,7 @@ import json
 import math
 from pathlib import Path
 from lip_sync import phoneme_to_viseme, viseme_at, viseme_geometry
+from transcript_timeline_validation import validate_transcript_timeline
 
 
 def _span(item):
@@ -161,6 +162,15 @@ def diagnose_scene(scene: dict, fps: float = 24.0) -> dict:
             "timing_provenance_counts": provenance_counts,
         })
 
+    transcript_validation = None
+    if "transcript_words" in scene or "media_duration_seconds" in scene:
+        all_phones = [phone for actor in actors.values() for phone in (actor.get("phonemes") or [])]
+        transcript_validation = validate_transcript_timeline(
+            scene.get("transcript_words"), all_phones, scene.get("media_duration_seconds")
+        )
+        if transcript_validation["result"] == "FAIL":
+            errors.extend(transcript_validation["errors"])
+
     result = "FAIL" if errors else ("PASS_WITH_LIMITATION" if warnings else "PASS")
     return {
         "result": result, "fps": rate, "character_count": len(actors),
@@ -169,7 +179,7 @@ def diagnose_scene(scene: dict, fps: float = 24.0) -> dict:
             1 for c in scene.get("captions", [])
             if c.get("speaker_id") is None and c.get("speaker") == "narrator"
         ),
-        "characters": character_reports, "errors": errors, "warnings": warnings,
+        "characters": character_reports, "transcript_validation": transcript_validation, "errors": errors, "warnings": warnings,
         "claim": "speaker_timeline_and_renderer_data_checked; acoustic_forced_alignment_not_verified",
     }
 

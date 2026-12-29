@@ -120,3 +120,31 @@ def test_overlapping_phoneme_intervals_fail():
     report = diagnose_scene(data)
     assert report["result"] == "FAIL"
     assert any("overlapping phoneme intervals" in error for error in report["errors"])
+
+
+def test_ng54_transcript_inventory_and_media_duration_are_reported():
+    data = sample()
+    data["transcript_words"] = [
+        {"word_id": "w1", "word": "চলো", "start": 0.5, "end": 1.0},
+    ]
+    data["media_duration_seconds"] = 3.0
+    data["objects"][0]["phonemes"] = [
+        {"phone_id": "p1", "word_id": "w1", "word": "চলো",
+         "start": 0.5, "end": 0.8, "phoneme": "tʃ", "speaker_id": "রাহিম"},
+    ]
+    report = diagnose_scene(data)
+    assert report["result"] == "PASS_WITH_LIMITATION"
+    assert report["transcript_validation"]["result"] == "PASS"
+    assert report["transcript_validation"]["transcript_word_count"] == 1
+
+
+def test_ng54_media_duration_overrun_fails_scene_qa():
+    data = sample()
+    data["media_duration_seconds"] = 1.0
+    data["objects"][0]["phonemes"] = [
+        {"phone_id": "p1", "word_id": "w1", "start": 0.5, "end": 1.2,
+         "phoneme": "a", "speaker_id": "রাহিম"},
+    ]
+    report = diagnose_scene(data)
+    assert report["result"] == "FAIL"
+    assert any("exceeds media duration" in error for error in report["errors"])
