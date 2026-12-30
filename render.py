@@ -25,6 +25,7 @@ import sfx
 import audio_timeline
 import audio_mastering
 import audio_intelligence
+import nature
 from weather import draw_weather, grade, time_tint, darkness, WEATHER, TIMES
 
 BUNDLED_FONT = ROOT / "assets" / "fonts" / "NotoSansBengali.ttf"
@@ -575,17 +576,21 @@ def render_frame(cfg, sc, size, t, level=0.0):
     scroll=pan_offset(sc,t)
     tint=time_tint(sc.get("time","day"),ease(t/duration))
     env=sc.get("environment")
+    sky=None
     if env:
         draw_environment(frame,env,t,scroll,darkness(tint))
+        sky=frame.info.pop("sky",None)
     else:
         draw_background(frame,sc.get("background","#FFFFFF"))
     for obj in sc.get("background_objects",[]):
         draw_object(frame,obj,t,duration,font)
-    lamp=0.4 if env and env not in OUTDOOR else 1.0  # rooms stay lit at night
+    lamp=0.4 if env and (env not in OUTDOOR or env=="night") else 1.0  # rooms and city windows stay lit
     frame=grade(frame,tint,lamp)
-    if env in OUTDOOR and env!="night" and darkness(tint)>0.5:  # the moon glows, so redraw it ungraded
-        u=min(size)
-        draw_prop(ImageDraw.Draw(frame,"RGBA"),"moon",size[0]*0.82,size[1]*0.13,u*0.14)
+    night=darkness(tint)
+    if env in OUTDOOR and env!="night" and night>0.5:  # stars and moon glow, so paint them after grading
+        nature.night_sky(frame,grade(sky.convert("RGBA"),tint,lamp).convert("RGB"),t,min(1.0,(night-0.5)*2.2))
+        if env in ("village","field","river","forest","park") and night>0.75:
+            nature.fireflies(frame,t,min(1.0,(night-0.75)*4))
     view=shot_view(sc,size,t,scroll)
     if view:
         left,top,z=view

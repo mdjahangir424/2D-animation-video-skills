@@ -147,7 +147,7 @@ Any numeric value can animate: `"to": {"x": 800}, "start": 0, "end": 2, "easing"
   With two characters and one narration, give each its own `speaking` intervals.
 
 ### animal
-`name`: `cow`, `goat`, `cat`, `dog`, `duck`, `fish`, `butterfly`; `x`, `y` (ground), `size`,
+`name`: `cow`, `goat`, `cat`, `dog`, `duck`, `hen`, `rooster`, `chick`, `fish`, `butterfly`; `x`, `y` (ground), `size`,
 `facing`, `color`; legs move while `to.x` animates.
 
 ### Others
