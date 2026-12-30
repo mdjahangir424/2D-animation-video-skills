@@ -5,6 +5,9 @@ import math
 import random
 from PIL import Image, ImageDraw
 
+import nature
+from animals import draw_animal
+
 NAMES = ("park", "village", "river", "room", "classroom", "city", "night", "field", "forest", "beach", "market")
 OUTDOOR = tuple(n for n in NAMES if n not in ("room", "classroom"))
 PROPS = ("tree", "house", "cloud", "sun", "moon", "boat", "bird", "table", "book", "ball", "flower")
@@ -32,10 +35,15 @@ def draw_prop(d, kind, x, y, s, t=0.0, color=None):
 
     if kind == "tree":
         sway = math.sin(t * 1.3 + x) * 0.012
-        r(-0.06, -0.5, 0.06, 0.0, "#7A5230", 0.03)
-        for cx, cy, rr, col in ((-0.18, -0.55, 0.22, "#2F7D4F"), (0.18, -0.56, 0.23, "#2F7D4F"),
-                                (0.0, -0.74, 0.27, color or "#3C9A5F")):
-            e(cx + sway, cy, rr, rr, col)
+        p([(-0.11, 0.0), (-0.055, -0.06), (-0.04, -0.52), (0.04, -0.52), (0.055, -0.06), (0.12, 0.0)], "#7A5230")
+        for bx, by in ((-0.2, -0.62), (0.2, -0.64), (0.02, -0.76)):
+            d.line([(x, y - 0.42 * s), (x + bx * s, y + by * s)], fill="#7A5230", width=max(1, int(s * 0.035)))
+        tone = nature.rgb(color or "#3F8C50")
+        tones = (nature.mix(tone, (10, 35, 25), 0.4), tone, nature.mix(tone, (214, 232, 120), 0.45))
+        leaves = random.Random(17)
+        for cx, cy, rx, ry in ((-0.21, -0.60, 0.21, 0.16), (0.22, -0.62, 0.21, 0.16),
+                               (-0.09, -0.80, 0.22, 0.17), (0.11, -0.78, 0.22, 0.17), (0.0, -0.65, 0.20, 0.14)):
+            nature.foliage(d, leaves, x + (cx + sway) * s, y + cy * s, rx * s, ry * s, s, tones, 46)
     elif kind == "house":
         wall = color or "#F3D9B1"
         # Front facade and a narrow shaded side wall establish a readable corner.
@@ -76,32 +84,29 @@ def draw_prop(d, kind, x, y, s, t=0.0, color=None):
         e(-0.12, -0.08, 0.08, 0.08, "#E1DCC4")
         e(0.14, 0.12, 0.06, 0.06, "#E1DCC4")
     elif kind == "boat":
-        # A small wooden country boat: curved hull, raised gunwales, visible
-        # plank seams and a restrained interior shadow. Keep the bob deterministic.
+        # A deshi nouka: long crescent hull, pointed raised ends, lapped planks.
         dy = math.sin(t * 2 + x) * 0.012
-        p([(-0.52, -0.19 + dy), (-0.43, -0.02 + dy), (-0.25, 0.035 + dy),
-           (0.25, 0.035 + dy), (0.43, -0.02 + dy), (0.52, -0.19 + dy),
-           (0.32, -0.13 + dy), (-0.32, -0.13 + dy)], "#4D3527")
-        p([(-0.49, -0.18 + dy), (-0.39, -0.045 + dy), (-0.22, 0.005 + dy),
-           (0.22, 0.005 + dy), (0.39, -0.045 + dy), (0.49, -0.18 + dy),
-           (0.30, -0.105 + dy), (-0.30, -0.105 + dy)], color or "#A66D3F")
-        # Individual plank lines follow the hull instead of reading as a flat polygon.
-        for yy, inset in ((-0.145, 0.43), (-0.105, 0.34)):
-            d.line([(x + a * s, y + (yy + dy) * s) for a in (-inset, -inset * 0.55, 0, inset * 0.55, inset)],
-                   fill="#70472F", width=max(1, int(s * 0.018)))
-        d.line([(x - 0.48 * s, y + (-0.18 + dy) * s),
-                (x - 0.38 * s, y + (-0.045 + dy) * s),
-                (x, y + (0.008 + dy) * s),
-                (x + 0.38 * s, y + (-0.045 + dy) * s),
-                (x + 0.48 * s, y + (-0.18 + dy) * s)],
-               fill="#D8A875", width=max(1, int(s * 0.025)))
-        # Interior benches and a dark inner well add readable construction.
-        r(-0.30, -0.155 + dy, 0.30, -0.12 + dy, "#5C402E", 0.012)
-        r(-0.10, -0.13 + dy, 0.10, -0.105 + dy, "#C18A55", 0.008)
-        # Simple oar laid across the boat; no sail/mast in this fishing-boat pass.
-        d.line([(x - 0.34 * s, y + (-0.24 + dy) * s),
-                (x + 0.34 * s, y + (-0.12 + dy) * s)],
-               fill="#5B3D29", width=max(1, int(s * 0.025)))
+
+        def hull(points, fill):
+            p([(a, b + dy) for a, b in points], fill)
+
+        def seam(points, fill, width):
+            d.line([(x + a * s, y + (b + dy) * s) for a, b in points], fill=fill,
+                   width=max(1, int(s * width)), joint="curve")
+
+        hull(nature.curve([(-0.62, -0.27), (-0.44, -0.10), (-0.24, 0.035), (0.0, 0.055), (0.24, 0.035),
+                           (0.44, -0.10), (0.62, -0.27), (0.34, -0.135), (0.0, -0.115), (-0.34, -0.135)]), "#4D3527")
+        hull(nature.curve([(-0.57, -0.235), (-0.40, -0.095), (-0.22, -0.005), (0.0, 0.012), (0.22, -0.005),
+                           (0.40, -0.095), (0.57, -0.235), (0.32, -0.13), (0.0, -0.11), (-0.32, -0.13)]),
+             color or "#A66D3F")
+        for rise, reach in ((-0.075, 0.38), (-0.04, 0.32)):
+            seam([(-reach, rise - 0.02), (-reach * 0.55, rise + 0.012), (0.0, rise + 0.02),
+                  (reach * 0.55, rise + 0.012), (reach, rise - 0.02)], "#70472F", 0.012)
+        seam([(-0.60, -0.258), (-0.34, -0.135), (0.0, -0.112), (0.34, -0.135), (0.60, -0.258)], "#D8A875", 0.028)
+        for rib in (-0.27, -0.09, 0.09, 0.27):
+            seam([(rib, -0.11), (rib * 1.04, -0.02)], "#70472F", 0.012)
+        r(-0.20, -0.128 + dy, -0.12, -0.10 + dy, "#5C402E", 0.006)
+        r(0.12, -0.128 + dy, 0.20, -0.10 + dy, "#5C402E", 0.006)
     elif kind == "bird":
         flap = math.sin(t * 9 + x) * 0.18
         d.line([(x - 0.4 * s, y - flap * s), (x, y), (x + 0.4 * s, y - flap * s)],
@@ -126,6 +131,31 @@ def draw_prop(d, kind, x, y, s, t=0.0, color=None):
         raise ValueError(f"Unknown prop: {kind}")
 
 
+def _boatman(d, x, y, s, t):
+    """A standing majhi in lungi and gamcha, pushing with a long bamboo pole."""
+    push = math.sin(t * 1.4) * 0.035
+
+    def pt(a, b):
+        return (x + a * s, y + b * s)
+
+    def limb(points, fill, width):
+        d.line([pt(*p) for p in points], fill=fill, width=max(1, int(width * s)), joint="curve")
+
+    limb([(0.20 + push, -0.50), (-0.02 - push, 0.14)], "#8A6B3C", 0.014)
+    limb([(-0.015, -0.07), (-0.02, 0.0)], "#9C6A47", 0.026)
+    limb([(0.045, -0.07), (0.055, 0.0)], "#8D5E3F", 0.026)
+    d.polygon([pt(-0.045, -0.17), pt(0.055, -0.17), pt(0.075, -0.05), pt(-0.055, -0.05)], fill="#3F6E8C")
+    for k in (-0.02, 0.025):
+        limb([(k, -0.165), (k * 1.4, -0.055)], "#7FA8BE", 0.008)
+    d.polygon([pt(-0.042, -0.29), pt(0.045, -0.29), pt(0.052, -0.165), pt(-0.044, -0.165)], fill="#E8E2D2")
+    limb([(-0.03, -0.265), (0.04 + push, -0.22), (0.105 + push * 0.8, -0.285)], "#9C6A47", 0.022)
+    limb([(0.03, -0.27), (0.085 + push, -0.30), (0.135 + push, -0.34)], "#AB7650", 0.022)
+    limb([(-0.04, -0.285), (0.045, -0.225)], "#C4463C", 0.022)
+    d.ellipse((*pt(-0.033, -0.365), *pt(0.037, -0.29)), fill="#AB7650")
+    d.chord((*pt(-0.038, -0.375), *pt(0.042, -0.31)), 180, 360, fill="#C4463C")
+    d.ellipse((*pt(0.014, -0.335), *pt(0.024, -0.322)), fill="#2A1E1C")
+
+
 def draw_environment(frame, name, t, scroll=0.0, dark=0.0):
     """Paint preset `name`. `scroll` pans with parallax; `dark` 0..1 swaps sun for moon."""
     if name not in NAMES:
@@ -139,100 +169,211 @@ def draw_environment(frame, name, t, scroll=0.0, dark=0.0):
              "night": ("#0B1230", "#34416F"), "field": ("#8ACBF0", "#E9F6FF"), "forest": ("#9BD3D0", "#E4F3DC"),
              "beach": ("#5DB7EA", "#D7F1FA"), "market": ("#F3C98B", "#FDF0D5")}
     # Draw on RGB so translucent shapes blend instead of punching holes in alpha.
-    canvas = _gradient(frame.size, *skies[name]).convert("RGB")
+    night_time = name == "night" or (name in OUTDOOR and dark > 0.5)
+    sky = skies[name]
+    stops = [(0, sky[0]), (GROUND, sky[1]), (1, sky[1])]
+    if name in OUTDOOR and name != "night":  # deeper zenith, hazy horizon
+        zenith = nature.mix(nature.rgb(sky[0]), (45, 108, 196), 0.34)
+        stops = [(0, zenith), (0.28, sky[0]), (0.58, sky[1]), (1, sky[1])]
+    elif name == "night":
+        stops = [(0, "#050A1F"), (0.4, "#121B44"), (GROUND, "#3D4A7C"), (1, "#3D4A7C")]
+    if night_time and name != "night":  # warm day skies must cool to blue before grading
+        cool = min(1.0, (dark - 0.5) * 2)
+        night_sky_tones = ((0, (70, 100, 190)), (0.28, (105, 135, 215)), (0.58, (165, 185, 240)), (1, (165, 185, 240)))
+        stops = [(p, nature.mix(nature.rgb(c), tone, cool)) for (p, c), (_, tone) in zip(stops, night_sky_tones)]
+    canvas = nature.vertical(frame.size, [(p, c if isinstance(c, str) else "#%02X%02X%02X" % tuple(c)) for p, c in stops])
     d = ImageDraw.Draw(canvas, "RGBA")
 
     def at(x, depth=1.0, span=1.4):
         """Screen x of scenery at world x; nearer layers (depth 1) move fastest."""
         return (x - scroll * depth + w * (span - 1) / 2) % (w * span) - w * (span - 1) / 2
 
-    def hills(color, base, amp, shift, depth=0.25):
-        shift += scroll * depth / w * math.tau * 1.3
-        pts = [(i * w / 40, base + math.sin(i / 40 * math.tau * 1.3 + shift) * amp) for i in range(41)]
-        d.polygon(pts + [(w, h), (0, h)], fill=color)
-
     def clouds():
-        for i in range(3):
-            cx = (rng.random() * w + t * (8 + i * 5) - scroll * 0.1) % (w * 1.4) - w * 0.2
-            draw_prop(d, "cloud", cx, h * (0.10 + 0.09 * i), u * (0.16 + 0.04 * i), t)
-
-    def grass_tufts(y0, y1, count):
-        """Deterministic foreground blades with varied height, lean and tone."""
-        greens = ("#477D3D", "#568E43", "#6A9D4B", "#3F7139")
-        for _ in range(count):
-            gx = rng.uniform(-u * 0.02, w + u * 0.02)
-            gy = rng.uniform(y0, y1)
-            height = rng.uniform(u * 0.012, u * 0.038)
-            lean = rng.uniform(-0.55, 0.55) * height
-            tone = rng.choice(greens)
-            for blade in (-1, 0, 1):
-                spread = blade * height * 0.2
-                d.line((gx + spread, gy, gx + spread + lean * (1 + blade * 0.2),
-                        gy - height * rng.uniform(0.65, 1.0)),
-                       fill=tone, width=max(1, int(u * 0.003)))
+        for i in range(4):
+            width = int(u * (0.30 + 0.09 * ((i * 3) % 4)))
+            cx = (w * (0.08 + 0.33 * i) + rng.random() * w * 0.1 + t * (5 + i * 2.5) - scroll * 0.08) % (w * 1.5) - w * 0.25
+            puff = nature.cloud(width, i)
+            nature.paste(canvas, puff, cx - puff.width / 2, h * (0.05 + 0.085 * (i % 3)))
 
     def sky_light():
-        draw_prop(d, "moon" if dark > 0.5 else "sun", w * 0.82, h * 0.13, u * 0.14)
+        if not night_time:  # the moon is painted with the stars
+            nature.sun(canvas, w * 0.82, h * 0.13, u * 0.058)
 
-    if name in ("park", "village", "river", "field", "market"):
+    def ridges(base):
+        """Hazy far hills and a nearer tree line behind the ground."""
+        nature.draw_ridge(canvas, scroll * 0.12, base - u * 0.14, u * 0.035, 1, "#A9C9C6", "#B9D6C8")
+        nature.draw_ridge(canvas, scroll * 0.22, base - u * 0.075, u * 0.018, 2, "#6FA37A", "#8FBC86", u * 0.03)
+        nature.draw_ridge(canvas, scroll * 0.34, base - u * 0.02, u * 0.01, 3, "#4C8552", "#6A9E5E", u * 0.024)
+
+    def stand(sprite, x, y):
+        nature.paste_base(canvas, sprite, x, y)
+
+    def leaning(sprite, x, y):
+        """A tall plant whose crown sways a little in the wind."""
+        angle = math.sin(t * 1.1 + x) * 0.5
+        turned = sprite.rotate(angle, resample=Image.Resampling.BICUBIC, center=(sprite.width / 2, sprite.height))
+        stand(turned, x, y)
+
+    def wader(kind, x, y, size, facing, paint=None, walk=False):
+        """Small background poultry drawn from the animal rig."""
+        layer = Image.new("RGBA", frame.size, (0, 0, 0, 0))
+        obj = {"name": kind, "x": x, "y": y, "size": size, "facing": facing, "walk": walk}
+        if paint:
+            obj["color"] = paint
+        draw_animal(layer, obj, t + x % 3)
+        nature.paste(canvas, layer, 0, 0)
+
+    def swim(x, y, size, facing, paint):
+        """A duck floating: body cut at the waterline, with wake rings."""
+        layer = Image.new("RGBA", frame.size, (0, 0, 0, 0))
+        bob = math.sin(t * 2.2 + x) * u * 0.002
+        draw_animal(layer, {"name": "duck", "x": x, "y": y + size * 0.12 + bob, "size": size,
+                            "facing": facing, "color": paint}, t + x % 3)
+        layer.paste((0, 0, 0, 0), (0, int(y), w, h))
+        for k in (1, 2):
+            rx = size * (0.30 + 0.17 * k + 0.03 * math.sin(t * 3 + k))
+            d.arc((x - rx, y - rx * 0.16, x + rx, y + rx * 0.16), 10, 170,
+                  fill=(232, 248, 252, 150 - 40 * k), width=max(1, int(u * 0.0025)))
+        nature.paste(canvas, layer, 0, 0)
+
+    open_country = name in ("park", "village", "river", "field", "market", "forest", "beach")
+    if open_country or name == "city":
         sky_light()
         clouds()
-        hills("#9CCB86", g - u * 0.13, u * 0.05, 0.6, 0.15)
-        hills("#7CB86C", g - u * 0.05, u * 0.03, 2.4, 0.35)
+    elif name == "night":
+        for i in range(3):  # thin moonlit wisps
+            puff = nature.cloud(int(u * 0.42), i + 9).copy()
+            puff.putalpha(puff.getchannel("A").point(lambda v: v // 6))
+            nature.paste(canvas, puff, (w * (0.05 + 0.4 * i) + t * 4) % (w * 1.3) - w * 0.2, h * (0.1 + 0.08 * i))
+    sky_only = canvas.copy()
+    d = ImageDraw.Draw(canvas, "RGBA")
+
+    if name in ("park", "village", "field", "market"):
+        ridges(g - u * 0.07)
     if name == "park":
-        d.rectangle((0, g, w, h), fill="#69A85B")
+        nature.draw_ground(canvas, g - u * 0.075, scroll, "#86B765", "#5B9A45", "#3F7A36", "#8EC256", "park")
         px = at(w * 0.5, 1.0, 2.0)
-        d.polygon([(px - w * 0.08, g), (px + w * 0.08, g), (px + w * 0.35, h), (px - w * 0.35, h)], fill="#E3CFA2")
-        for x in (0.08, 0.92):
-            draw_prop(d, "tree", at(w * x), g + u * 0.02, u * 0.36, t)
-        for i in range(10):
-            fx = rng.choice((rng.uniform(0, 0.18), rng.uniform(0.82, 1)))
-            draw_prop(d, "flower", at(w * fx), rng.uniform(g + u * 0.07, h), u * 0.07,
-                      color=rng.choice(("#F06BA8", "#FFFFFF", "#FF8C42")))
-        grass_tufts(g + u * 0.02, h, 110)
+        nature.paste(canvas, nature.path(w, h, int(g - u * 0.075), u, 0.09, "park", "#DCC596", "#B59A68"),
+                     px - w / 2, 0)
+        for x, seed in ((0.07, 1), (0.93, 2)):
+            leaning(nature.tree(int(u * 0.46), seed), at(w * x), g + u * 0.02)
+        stand(nature.tree(int(u * 0.20), 3), at(w * 0.30, 0.6), g - u * 0.04)
+        d = ImageDraw.Draw(canvas, "RGBA")
+        nature.tufts(d, w, u, g + u * 0.02, h, 95, t, scroll, "park",
+                     flowers=("#F06BA8", "#FFFFFF", "#FF8C42", "#C69AF0"))
     elif name == "village":
-        d.rectangle((0, g, w, h), fill="#C89B66")
-        draw_prop(d, "house", at(w * 0.18), g + u * 0.01, u * 0.34)
-        draw_prop(d, "house", at(w * 0.86), g, u * 0.26, color="#E9C39B")
-        draw_prop(d, "tree", at(w * 0.68), g, u * 0.34, t)
-        grass_tufts(g + u * 0.015, h, 85)
+        horizon = g - u * 0.085
+        nature.draw_ground(canvas, horizon, scroll, "#9DBB62", "#6E9C45", "#4E7F35", "#A8C558", "village")
+        d = ImageDraw.Draw(canvas, "RGBA")
+        # Winding dirt road into the distance.
+        nature.paste(canvas, nature.path(w, h, int(horizon), u, 0.13, "village"), at(w * 0.5, 1.0, 2.0) - w / 2, 0)
+        # Pond with a reflective surface and ducks.
+        pw, py = u * 0.21, g - u * 0.015
+        px = at(w * 0.69, 0.85, 1.6)
+        d.ellipse((px - pw * 1.1, py - u * 0.052, px + pw * 1.1, py + u * 0.038), fill="#7C8F4A")
+        d.ellipse((px - pw, py - u * 0.044, px + pw, py + u * 0.031), fill="#4F8FA8")
+        d.ellipse((px - pw * 0.82, py - u * 0.036, px + pw * 0.7, py + u * 0.008), fill="#7FB6C6")
+        for i in range(9):
+            rx = px - pw * 0.7 + (i * pw * 0.37 + t * u * 0.02) % (pw * 1.3)
+            ry = py - u * 0.022 + (i % 3) * u * 0.018
+            d.line((rx, ry, rx + u * 0.03, ry), fill=(235, 250, 252, 135), width=max(1, int(u * 0.0025)))
+        swim(px - pw * 0.34 + math.sin(t * 0.4) * u * 0.035, py + u * 0.002, u * 0.085, 1, "#F6F3EA")
+        swim(px + pw * 0.38 + math.sin(t * 0.33) * u * 0.03, py + u * 0.02, u * 0.085, -1, "#8A6A4A")
+        d = ImageDraw.Draw(canvas, "RGBA")
+        nature.reeds(d, px - pw * 1.02, py + u * 0.02, u, t, 1)
+        nature.reeds(d, px + pw * 0.96, py + u * 0.008, u, t, 2)
+        leaning(nature.bamboo(int(u * 0.50), 1), at(w * 0.375, 0.6), g - u * 0.055)
+        leaning(nature.palm(int(u * 0.62), 2), at(w * 0.60, 0.6), g - u * 0.06)
+        leaning(nature.palm(int(u * 0.52), 5), at(w * 0.655, 0.6), g - u * 0.058)
+        leaning(nature.tree(int(u * 0.42), 4), at(w * 0.95), g - u * 0.025)
+        stand(nature.hut(int(u * 0.33), "tin"), at(w * 0.875), g - u * 0.045)
+        leaning(nature.banana(int(u * 0.23), 1), at(w * 0.035), g - u * 0.02)
+        stand(nature.hut(int(u * 0.40), "thatch"), at(w * 0.19), g + u * 0.008)
+        stand(nature.haystack(int(u * 0.20)), at(w * 0.335), g - u * 0.008)
+        # A hen leading her chicks in the yard.
+        stroll = math.sin(t * 0.35) * u * 0.05
+        heading = 1 if math.cos(t * 0.35) > 0 else -1
+        wader("hen", at(w * 0.43) + stroll, g - u * 0.004, u * 0.10, heading, walk=True)
+        for k in range(3):
+            wader("chick", at(w * 0.43) + stroll - heading * u * (0.055 + 0.03 * k), g + u * (0.004 + 0.008 * (k % 2)),
+                  u * 0.085, heading, walk=True)
+        d = ImageDraw.Draw(canvas, "RGBA")
+        nature.tufts(d, w, u, g + u * 0.035, h, 55, t, scroll, "village", flowers=("#FFFFFF", "#F6C33F"))
     elif name == "river":
-        d.rectangle((0, g - u * 0.25, w, g - u * 0.13), fill="#3F8FC4")  # far behind, also in medium shots
-        # Layered current bands and broken highlights make the river read as water,
-        # not a single flat blue rectangle.
-        d.rectangle((0, g - u * 0.22, w, g - u * 0.19), fill="#4D9BC7")
-        d.rectangle((0, g - u * 0.19, w, g - u * 0.16), fill="#5AA6D0")
-        for i in range(14):
-            x = (rng.random() * w + t * 30 - scroll * 0.6) % w
-            y = rng.uniform(g - u * 0.23, g - u * 0.145)
-            d.line((x, y, x + u * 0.05, y), fill=(255, 255, 255, 130), width=max(2, int(u * 0.004)))
-        for i in range(24):
-            x = (rng.random() * w + t * (12 + i % 4 * 5) - scroll * 0.55) % w
-            y = rng.uniform(g - u * 0.225, g - u * 0.15)
-            length = u * rng.uniform(0.012, 0.05)
-            d.line((x, y, x + length * 0.45, y - u * 0.003,
-                    x + length, y), fill=(220, 244, 250, rng.randint(55, 125)),
-                   width=max(1, int(u * 0.0025)))
+        shore, bank = g - u * 0.33, g - u * 0.055
+        nature.draw_ridge(canvas, scroll * 0.1, shore - u * 0.085, u * 0.03, 4, "#A4C4CC", "#B7D5D0")
+        nature.draw_ridge(canvas, scroll * 0.2, shore - u * 0.025, u * 0.012, 5, "#4F8760", "#6C9E68", u * 0.032)
+        for x, kind in ((0.12, "palm"), (0.17, "palm"), (0.45, "hut"), (0.90, "bamboo")):
+            if kind == "palm":
+                leaning(nature.palm(int(u * (0.26 if x < 0.15 else 0.21)), int(x * 100)), at(w * x, 0.25), shore + 2)
+            elif kind == "hut":
+                stand(nature.hut(int(u * 0.11), "tin"), at(w * x, 0.25), shore + 2)
+            else:
+                leaning(nature.bamboo(int(u * 0.2), 3), at(w * x, 0.25), shore + 2)
+        nature.water(canvas, shore, bank, t, scroll * 0.5)
+        nature.reflect(canvas, shore, min(int(u * 0.13), int(bank - shore)), t, 0.4)
+        d = ImageDraw.Draw(canvas, "RGBA")
+        d.line((0, shore, w, shore), fill=(70, 96, 66, 190), width=max(1, int(u * 0.006)))
+        # A distant sailing boat.
+        sx, sy = at(w * 0.30 + t * u * 0.006, 0.3), shore + u * 0.045
+        d.polygon([(sx - u * 0.052, sy - u * 0.012), (sx + u * 0.052, sy - u * 0.012),
+                   (sx + u * 0.03, sy + u * 0.006), (sx - u * 0.03, sy + u * 0.006)], fill="#5E4331")
+        d.line((sx, sy - u * 0.01, sx, sy - u * 0.105), fill="#4A3426", width=max(1, int(u * 0.005)))
+        d.polygon([(sx + u * 0.004, sy - u * 0.102), (sx + u * 0.048, sy - u * 0.06),
+                   (sx + u * 0.042, sy - u * 0.028), (sx + u * 0.004, sy - u * 0.024)], fill="#D9785A")
+        d.line((sx - u * 0.07, sy + u * 0.012, sx + u * 0.07, sy + u * 0.012), fill=(225, 244, 250, 130))
+        # The country boat, its boatman and reflection.
         boat_x = w * 0.72 - scroll * 0.1 + math.sin(t * 0.35) * w * 0.025
-        boat_x = min(max(boat_x, u * 0.18), w - u * 0.18)
-        draw_prop(d, "boat", boat_x, g - u * 0.18, u * 0.32, t)
-        d.rectangle((0, g - u * 0.13, w, h), fill="#6FA356")
+        boat_x = min(max(boat_x, u * 0.21), w - u * 0.21)
+        boat_y, size = g - u * 0.165, u * 0.32
+        for k, (half, alpha) in enumerate(((0.46, 105), (0.36, 75), (0.24, 55), (0.13, 40))):
+            ry = boat_y + size * (0.085 + 0.055 * k)
+            shift = math.sin(t * 2.4 + k) * u * 0.006
+            d.line((boat_x - size * half + shift, ry, boat_x + size * half + shift, ry),
+                   fill=(52, 44, 40, alpha), width=max(2, int(size * 0.035)))
+        draw_prop(d, "boat", boat_x, boat_y, size, t)
+        _boatman(d, boat_x + size * 0.27, boat_y - size * 0.11 + math.sin(t * 2 + boat_x) * 0.012 * size, size, t)
+        swim((w * 0.16 + t * u * 0.014 - scroll * 0.6) % (w * 1.2) - w * 0.1, bank - u * 0.055, u * 0.105, 1, "#F6F3EA")
+        swim((w * 0.16 + t * u * 0.014 - u * 0.11 - scroll * 0.6) % (w * 1.2) - w * 0.1, bank - u * 0.035,
+             u * 0.095, 1, "#8A6A4A")
+        nature.draw_ground(canvas, bank, scroll, "#7FA651", "#5E9043", "#3F7233", "#98BF52", "river")
+        d = ImageDraw.Draw(canvas, "RGBA")
+        d.line([(i * w / 32, bank + math.sin(i * 1.7 + scroll / w * 9) * u * 0.004) for i in range(33)],
+               fill="#8A6A45", width=max(2, int(u * 0.012)))
+        for i, x in enumerate((0.04, 0.27, 0.55, 0.93)):
+            nature.reeds(d, at(w * x), bank + u * 0.012, u, t, i + 3)
+        nature.tufts(d, w, u, g + u * 0.02, h, 75, t, scroll, "river", flowers=("#FFFFFF", "#F06BA8"))
     elif name == "field":  # paddy field
-        d.rectangle((0, g - u * 0.08, w, h), fill="#C9B85A")
-        draw_prop(d, "house", at(w * 0.12, 0.5), g - u * 0.07, u * 0.16)
-        draw_prop(d, "tree", at(w * 0.88, 0.5), g - u * 0.06, u * 0.26, t)
-        for row in range(7):
-            y = g - u * 0.05 + (h - g + u * 0.05) * (row / 6) ** 1.3
-            tall = u * (0.02 + 0.006 * row)
-            gap = u * (0.028 + 0.004 * row)
+        horizon = g - u * 0.09
+        nature.draw_ground(canvas, horizon, scroll, "#B9C266", "#B4A83F", "#7F9A35", "#E2CF62", "field", 1.5)
+        stand(nature.hut(int(u * 0.15), "thatch"), at(w * 0.12, 0.5), g - u * 0.07)
+        leaning(nature.palm(int(u * 0.36), 7), at(w * 0.22, 0.5), g - u * 0.072)
+        leaning(nature.tree(int(u * 0.28), 6), at(w * 0.88, 0.5), g - u * 0.065)
+        d = ImageDraw.Draw(canvas, "RGBA")
+        grains = random.Random("grain")
+        for row in range(9):
+            y = g - u * 0.05 + (h - g + u * 0.07) * (row / 8) ** 1.3
+            tall = u * (0.022 + 0.006 * row)
+            gap = u * (0.022 + 0.0025 * row)
+            leaf = ("#6E9B3A", "#86AE3F", "#9DB443")[row % 3]
             for i in range(int(w / gap) + 2):
-                x = (i * gap + row * 7 - scroll * (0.5 + row / 12)) % (w + gap) - gap / 2
-                sway = math.sin(t * 2 + i * 0.6 + row) * tall * 0.3
-                for way in (-0.5, 0, 0.5):
-                    d.line((x, y, x + way * tall + sway, y - tall), fill="#6E9B3A" if row % 2 else "#86AE3F",
-                           width=max(1, int(u * 0.004)))
+                x = (i * gap + row * 7 - scroll * (0.5 + row / 16)) % (w + gap) - gap / 2
+                sway = math.sin(t * 2 + i * 0.35 + row) * tall * 0.16
+                for way in (-0.45, -0.1, 0.3, 0.55):
+                    tip = (x + way * tall + sway, y - tall * grains.uniform(0.75, 1.15))
+                    d.line((x, y, x + way * tall * 0.3 + sway * 0.4, y - tall * 0.75, *tip), fill=leaf,
+                           width=max(1, int(u * 0.0035)), joint="curve")
+                if i % 2 == row % 2:  # drooping ripe grain
+                    hx, hy = x + sway + tall * 0.3, y - tall * 0.95
+                    for k in range(4):
+                        d.ellipse((hx + k * tall * 0.07, hy + k * tall * 0.08,
+                                   hx + k * tall * 0.07 + tall * 0.11, hy + k * tall * 0.08 + tall * 0.08),
+                                  fill="#E5BF4B")
     elif name == "market":  # village haat
-        d.rectangle((0, g, w, h), fill="#C9A06C")
+        nature.draw_ground(canvas, g - u * 0.03, scroll, "#C4A06B", "#CBA471", "#9C7A4C", "#E3C593", "market", 0.45)
+        for x, seed in ((0.02, 8), (0.34, 9), (0.66, 10), (0.99, 11)):
+            leaning(nature.tree(int(u * 0.42), seed), at(w * x, 0.5), g - u * 0.03)
+        d = ImageDraw.Draw(canvas, "RGBA")
         for i, x in enumerate((0.14, 0.5, 0.86)):
             cx, half = at(w * x, 0.7), u * 0.17
             top_y, canopy_y, counter_y = g - u * 0.4, g - u * 0.3, g - u * 0.1
@@ -292,29 +433,47 @@ def draw_environment(frame, name, t, scroll=0.0, dark=0.0):
                 d.rectangle((px - u * 0.009, g - u * 0.12, px + u * 0.009, g),
                             fill="#5B402E")
     elif name == "forest":
-        sky_light()
-        for depth, base, color, size in ((0.2, g - u * 0.12, "#6FA98A", 0.34), (0.45, g - u * 0.04, "#4F8F6B", 0.46)):
-            d.rectangle((0, base, w, h), fill=color)
-            for i in range(11):
-                draw_prop(d, "tree", at(w * i / 8 + rng.uniform(-u, u) * 0.04, depth), base + u * 0.02,
-                          u * size * rng.uniform(0.8, 1.1), t, color=color)
-        d.rectangle((0, g, w, h), fill="#3F6B45")
-        for x in (0.03, 0.97):
-            draw_prop(d, "tree", at(w * x), g + u * 0.05, u * 0.68, t)
+        for depth, base, haze, size in ((0.15, g - u * 0.17, (120, 174, 160), 0.30),
+                                        (0.3, g - u * 0.09, (84, 145, 112), 0.40),
+                                        (0.5, g - u * 0.02, (60, 122, 80), 0.52)):
+            nature.draw_ridge(canvas, scroll * depth, base, u * 0.012, int(depth * 100), "#%02X%02X%02X" % haze,
+                              "#%02X%02X%02X" % nature.mix(haze, (30, 60, 40), 0.35), u * 0.02)
+            for i in range(9):
+                stand(nature.tree(int(u * size * (0.85 + 0.1 * (i % 3))), i % 4, haze),
+                      at(w * i / 6.5 + rng.uniform(-u, u) * 0.04, depth), base + u * 0.035)
+        nature.draw_ground(canvas, g - u * 0.03, scroll, "#4E7F45", "#3A6438", "#264D2B", "#6E9C45", "forest")
+        for x, seed in ((0.03, 12), (0.97, 13)):
+            stand(nature.tree(int(u * 0.78), seed, (47, 108, 66)), at(w * x), g + u * 0.06)
+        d = ImageDraw.Draw(canvas, "RGBA")
+        for i in range(3):  # shafts of light through the canopy
+            x = w * (0.3 + 0.2 * i) - scroll * 0.2
+            d.polygon([(x, 0), (x + u * 0.06, 0), (x - u * 0.12, g), (x - u * 0.24, g)], fill=(255, 250, 200, 22))
+        nature.tufts(d, w, u, g + u * 0.01, h, 90, t, scroll, "forest", flowers=("#FFFFFF", "#F2B134"))
     elif name == "beach":
-        sky_light()
-        clouds()
-        d.rectangle((0, g - u * 0.26, w, g - u * 0.13), fill="#2E8FC0")
-        for i in range(18):
-            x = (rng.random() * w + math.sin(t * 1.5 + i) * u * 0.02 - scroll * 0.3) % w
-            y = rng.uniform(g - u * 0.24, g - u * 0.145)
-            d.line((x, y, x + u * 0.04, y), fill=(255, 255, 255, 140), width=max(2, int(u * 0.004)))
-        draw_prop(d, "boat", at(w * 0.72 + t * 8, 0.3), g - u * 0.19, u * 0.14, t)
-        d.rectangle((0, g - u * 0.13, w, h), fill="#EBD39B")
-        d.rectangle((0, g - u * 0.13, w, g - u * 0.118 + math.sin(t * 1.6) * u * 0.006), fill="#F4FBFD")
-        for _ in range(40):
-            x, y = at(rng.random() * w), rng.uniform(g + u * 0.04, h)
-            d.ellipse((x, y, x + u * 0.007, y + u * 0.004), fill="#C9AC73")
+        sea, sand = g - u * 0.30, g - u * 0.11
+        nature.water(canvas, sea, sand + u * 0.02, t, scroll * 0.3, ("#A5DCEB", "#3D9FC6", "#1F729B"))
+        d = ImageDraw.Draw(canvas, "RGBA")
+        draw_prop(d, "boat", at(w * 0.72 + t * 8, 0.3), sea + u * 0.075, u * 0.14, t)
+        nature.draw_ground(canvas, sand, scroll, "#D9BE85", "#EFD9A2", "#C9AA70", "#FBEBC2", "beach", 0.35)
+        d = ImageDraw.Draw(canvas, "RGBA")
+
+        def surf(base, swell, alpha, width):
+            pts = [(i * w / 48, base + math.sin(i * 0.55 + t * 1.6) * swell + math.sin(i * 0.23 - t) * swell)
+                   for i in range(49)]
+            d.line(pts, fill=(246, 253, 255, alpha), width=width, joint="curve")
+            return pts
+
+        wash = surf(sand + u * 0.006 + math.sin(t * 1.6) * u * 0.008, u * 0.004, 235, max(2, int(u * 0.011)))
+        d.polygon(wash + [(w, sand + u * 0.035), (0, sand + u * 0.035)], fill=(150, 120, 80, 70))
+        surf(sand - u * 0.028 + math.sin(t * 1.6 + 1) * u * 0.006, u * 0.005, 160, max(1, int(u * 0.006)))
+        for x, seed in ((0.06, 14), (0.95, 15)):
+            leaning(nature.palm(int(u * 0.58), seed), at(w * x), g - u * 0.02)
+        d = ImageDraw.Draw(canvas, "RGBA")
+        for i in range(70):
+            x, y = at(rng.random() * w), rng.uniform(g + u * 0.02, h)
+            r = u * rng.uniform(0.0025, 0.006)
+            d.ellipse((x - r, y - r * 0.55, x + r, y + r * 0.55),
+                      fill=("#C9AC73", "#FFF4DC", "#D98F77")[i % 3 if i % 7 == 0 else 0])
     elif name in ("room", "classroom"):
         d.rectangle((0, g, w, h), fill="#A87B55" if name == "room" else "#8D9F8F")
         d.rectangle((0, g, w, g + u * 0.012), fill=(0, 0, 0, 40))
@@ -332,14 +491,6 @@ def draw_environment(frame, name, t, scroll=0.0, dark=0.0):
                                 outline="#9A6A43", width=int(u * 0.018))
             draw_prop(d, "table", w * 0.14, g + u * 0.04, u * 0.24)
     elif name in ("city", "night"):
-        if name == "night":
-            for _ in range(70):
-                x, y, r = rng.random() * w, rng.random() * h * 0.55, rng.uniform(1, u * 0.004)
-                a = int(150 + 100 * math.sin(t * 2 + x))
-                d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, max(40, min(255, a))))
-            draw_prop(d, "moon", w * 0.8, h * 0.14, u * 0.15)
-        else:
-            clouds()
         x = -w - scroll * 0.4  # start off-screen so panning either way stays covered
         while x < w:
             bw, bh = u * rng.uniform(0.12, 0.22), u * rng.uniform(0.2, 0.55)
@@ -354,3 +505,6 @@ def draw_environment(frame, name, t, scroll=0.0, dark=0.0):
         for i in range(6):
             d.rectangle((i * w / 6, h * 0.91, i * w / 6 + w / 12, h * 0.918), fill=(255, 255, 255, 90))
     frame.paste(canvas)
+    if name == "night":
+        nature.night_sky(frame, sky_only, t)
+    frame.info["sky"] = sky_only

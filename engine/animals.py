@@ -4,7 +4,9 @@ from __future__ import annotations
 import math
 from PIL import Image, ImageDraw
 
-NAMES = ("cow", "goat", "cat", "dog", "duck", "fish", "butterfly")
+import nature
+
+NAMES = ("cow", "goat", "cat", "dog", "duck", "fish", "butterfly", "hen", "rooster", "chick")
 SS = 3
 LINE = "#2A2630"
 
@@ -120,6 +122,146 @@ def draw_animal(layer, obj, t):
                 e(hx + way * 0.055 - 0.006, hy - 0.042, 0.006, 0.006, "#FFFFFF", outline=None)
         line([(hx - 0.035, hy + 0.147), (hx, hy + 0.155), (hx + 0.035, hy + 0.147)], "#5A3A36", 0.009)
 
+    def feather(x, y, angle, length, fill, outline=None):
+        """A pointed, slightly rounded feather starting at (x, y)."""
+        ux, uy = math.cos(angle) * length, math.sin(angle) * length
+        nx, ny = -uy * 0.2, ux * 0.2
+        poly([(x, y), (x + ux * 0.35 + nx, y + uy * 0.35 + ny), (x + ux * 0.8 + nx * 0.6, y + uy * 0.8 + ny * 0.6),
+              (x + ux, y + uy), (x + ux * 0.8 - nx * 0.6, y + uy * 0.8 - ny * 0.6),
+              (x + ux * 0.35 - nx, y + uy * 0.35 - ny)], fill, outline=outline)
+
+    def body(points, fill, width=0.011):
+        outline = nature.curve(points)
+        poly(outline, fill, outline=None)
+        line(outline + outline[:2], LINE, width)
+
+    def bird_leg(x, hip, phase, color, web=False):
+        swing = walk * 0.05 * phase
+        lift = max(0.0, walk * phase) * 0.025
+        heel = (x - 0.02 + swing * 0.35, hip * 0.5)
+        foot = (x + swing, -0.014 - lift)
+        line([(x, hip), heel, foot], LINE, 0.032)
+        line([(x, hip), heel, foot], color, 0.019)
+        toes = [(foot[0] + 0.07, -0.004 - lift), (foot[0] + 0.045, 0.004 - lift), (foot[0] - 0.035, -0.004 - lift)]
+        if web:
+            poly([foot, toes[0], (foot[0] + 0.04, 0.008 - lift), (foot[0] - 0.01, 0.002 - lift)], color)
+        for toe in toes:
+            line([foot, toe], color, 0.012)
+
+    def duck():
+        """A deshi duck: boat-shaped body, S neck, flat bill and webbed feet."""
+        coat = obj.get("color", "#F6F3EA")
+        base = nature.rgb(coat)
+        shade, deep = nature.mix(base, (60, 48, 40), 0.2), nature.mix(base, (50, 38, 32), 0.38)
+        waddle = abs(walk) * 0.012
+        dip = nod + walk * 0.008
+        bird_leg(-0.07, -0.14, -1, "#D97F22", web=True)
+        for k, angle in enumerate((-2.55, -2.8, -3.05)):
+            feather(-0.2, -0.27 - waddle, angle, 0.19 - 0.015 * k, (shade, coat, deep)[k], outline=LINE)
+        body([(-0.29, -0.27 - waddle), (-0.17, -0.36 - waddle), (0.0, -0.37 - waddle), (0.1, -0.39 - waddle),
+              (0.14, -0.50 + dip), (0.135, -0.57 + dip), (0.23, -0.55 + dip), (0.21, -0.45 + dip),
+              (0.28, -0.32 - waddle), (0.23, -0.18 - waddle), (0.06, -0.10 - waddle), (-0.13, -0.11 - waddle),
+              (-0.26, -0.19 - waddle)], coat)
+        line([(-0.2, -0.15 - waddle), (-0.02, -0.12 - waddle), (0.15, -0.16 - waddle)], shade, 0.022)
+        bird_leg(0.05, -0.13, 1, "#F29A38", web=True)
+        flap = math.sin(t * 1.9) * 0.008
+        body([(0.13, -0.31 - waddle), (0.02, -0.34 - waddle), (-0.14, -0.31 - waddle + flap),
+              (-0.29, -0.24 - waddle + flap), (-0.12, -0.19 - waddle), (0.06, -0.20 - waddle)], shade, 0.008)
+        for k in range(4):
+            feather(0.04 - 0.055 * k, -0.245 - waddle + 0.008 * k, 3.0, 0.14, (coat, shade, deep, shade)[k],
+                    outline=deep)
+        for dx, dy in ((0.04, -0.295), (-0.02, -0.29), (-0.08, -0.28)):
+            line([(dx, dy - waddle), (dx - 0.035, dy + 0.018 - waddle)], deep, 0.008)
+        hx, hy = 0.2, -0.57 + dip
+        e(hx, hy, 0.095, 0.085, coat)
+        e(hx - 0.01, hy + 0.055, 0.055, 0.035, coat, outline=None)
+        poly(nature.curve([(hx + 0.07, hy - 0.025), (hx + 0.16, hy - 0.002), (hx + 0.215, hy + 0.012),
+                           (hx + 0.18, hy + 0.04), (hx + 0.07, hy + 0.035)]), "#F0A030")
+        line([(hx + 0.08, hy + 0.017), (hx + 0.19, hy + 0.022)], "#B86E14", 0.008)
+        e(hx + 0.11, hy + 0.0, 0.008, 0.005, "#8A4F10", outline=None)
+        eye(hx + 0.032, hy - 0.022, 0.017)
+        if not blink:
+            e(hx + 0.027, hy - 0.028, 0.005, 0.005, "#FFFFFF", outline=None)
+
+    def chicken(rooster):
+        """A village hen, or a rooster with a tall comb and arched sickle tail."""
+        coat = obj.get("color", "#B8461F" if rooster else "#A9713F")
+        base = nature.rgb(coat)
+        dark = nature.mix(base, (35, 20, 15), 0.34)
+        gold = nature.mix(base, (255, 208, 110), 0.45)
+        peck = 0.0 if rooster or obj.get("walk") else max(0.0, math.sin(t * 1.7)) ** 6 * 0.2
+        dip = nod + walk * 0.012
+        bird_leg(-0.04, -0.17, -1, "#C58A1E")
+        if rooster:
+            sway = math.sin(t * 2.1) * 0.008
+            for k, (end, rise, color) in enumerate((((-0.50, -0.30), -0.82, "#12382F"), ((-0.55, -0.22), -0.72, "#1D5446"),
+                                                    ((-0.47, -0.17), -0.64, "#173F52"), ((-0.40, -0.40), -0.76, "#0F2B33"))):
+                start = (-0.14, -0.38 + 0.015 * k)
+                ctrl = (-0.34 - 0.03 * k, rise + sway)
+                pts = [tuple((1 - q) ** 2 * start[c] + 2 * q * (1 - q) * ctrl[c] + q * q * (end[c] + sway)
+                             for c in (0, 1)) for q in (i / 12 for i in range(13))]
+                upper, lower = [], []
+                for i, (px, py) in enumerate(pts):  # one smooth tapering ribbon per plume
+                    (ax, ay), (bx, by) = pts[max(0, i - 1)], pts[min(12, i + 1)]
+                    norm = math.hypot(bx - ax, by - ay) or 1.0
+                    half = 0.029 * math.sin(math.pi * (i + 1.5) / 14.5)
+                    upper.append((px - (by - ay) / norm * half, py + (bx - ax) / norm * half))
+                    lower.append((px + (by - ay) / norm * half, py - (bx - ax) / norm * half))
+                poly(upper + lower[::-1], color, outline=None)
+                line(pts[2:9], "#3F8A78", 0.008)
+        else:
+            for k, angle in enumerate((-2.0, -2.3, -2.6, -2.85)):
+                feather(-0.15, -0.34, angle, 0.22 - 0.012 * k, (dark, coat, dark, coat)[k], outline=LINE)
+        neck = [(0.06, -0.38), (0.11, -0.52 + dip + peck * 0.8), (0.19 + peck * 0.4, -0.55 + dip + peck),
+                (0.21 + peck * 0.2, -0.44 + dip + peck * 0.6), (0.23, -0.32)]
+        body([(-0.23, -0.36), (-0.09, -0.40), *neck, (0.20, -0.20), (0.07, -0.12), (-0.09, -0.13),
+              (-0.2, -0.22)], coat)
+        # Hackle feathers down the neck.
+        for k in range(6):
+            x = 0.09 + 0.022 * k
+            feather(x + peck * 0.25, -0.46 + dip + peck * 0.5 + 0.004 * k, 1.75 + 0.05 * k, 0.11,
+                    gold if k % 2 else coat)
+        for x, y in ((0.14, -0.27), (0.17, -0.22), (0.10, -0.19), (-0.02, -0.17), (0.06, -0.24)):
+            line([(x - 0.012, y - 0.008), (x, y + 0.008), (x + 0.012, y - 0.008)], dark, 0.008)
+        bird_leg(0.06, -0.16, 1, "#E5A72E")
+        wing = math.sin(t * 2.6) * 0.006
+        body([(0.11, -0.33), (0.0, -0.37), (-0.14, -0.33 + wing), (-0.23, -0.24 + wing), (-0.07, -0.20),
+              (0.07, -0.22)], dark if rooster else nature.mix(base, (60, 35, 20), 0.14), 0.008)
+        for k in range(4):
+            feather(0.03 - 0.045 * k, -0.265 + 0.004 * k, 2.85, 0.15,
+                    ("#1F4F45" if rooster else dark) if k % 2 else coat, outline=LINE)
+        hx, hy = 0.2 + peck * 0.45, -0.58 + dip + peck * 1.12
+        tall = 1.0 if rooster else 0.55
+        for dx, dy, r in ((-0.035, -0.075, 0.03), (0.005, -0.095, 0.038), (0.045, -0.078, 0.028)):
+            e(hx + dx * 1.1, hy + dy * (0.6 + 0.4 * tall), r * tall, r * tall * 1.15, "#D42F2F")
+        e(hx, hy, 0.078, 0.074, gold if rooster else coat)
+        e(hx + 0.052, hy + 0.072, 0.022 * tall + 0.006, 0.04 * tall + 0.006, "#C92A2A")  # wattle
+        poly([(hx + 0.062, hy - 0.022), (hx + 0.15, hy + 0.012), (hx + 0.064, hy + 0.02)], "#F0B43C")
+        poly([(hx + 0.064, hy + 0.02), (hx + 0.128, hy + 0.026), (hx + 0.06, hy + 0.045)], "#C9891F")
+        e(hx + 0.028, hy - 0.016, 0.022, 0.022, "#F3B52B", outline=None)
+        eye(hx + 0.03, hy - 0.016, 0.014)
+
+    def chick():
+        coat = obj.get("color", "#F7D354")
+        base = nature.rgb(coat)
+        shade = nature.mix(base, (200, 130, 30), 0.35)
+        hop = abs(walk) * 0.015
+        bird_leg(-0.04, -0.09, -1, "#D98E22")
+        bird_leg(0.05, -0.09, 1, "#E9A133")
+        poly([(-0.15, -0.21 - hop), (-0.24, -0.27 - hop), (-0.14, -0.14 - hop)], coat)
+        e(-0.02, -0.17 - hop, 0.16, 0.12, coat, outline=shade)
+        head = -0.31 - hop + nod
+        e(0.09, head, 0.105, 0.1, coat, outline=shade)
+        for k in range(14):  # downy fluff
+            a = k / 14 * math.tau
+            line([(-0.02 + math.cos(a) * 0.15, -0.17 - hop + math.sin(a) * 0.112),
+                  (-0.02 + math.cos(a) * 0.178, -0.17 - hop + math.sin(a) * 0.136)], coat, 0.012)
+        body([(0.04, -0.21 - hop), (-0.11, -0.2 - hop), (-0.05, -0.11 - hop), (0.04, -0.14 - hop)], shade, 0.006)
+        poly([(0.185, head - 0.012), (0.245, head + 0.012), (0.185, head + 0.032)], "#EE8A24")
+        eye(0.128, head - 0.022, 0.018)
+        if not blink:
+            e(0.122, head - 0.028, 0.006, 0.006, "#FFFFFF", outline=None)
+
     if kind == "cow":
         cow()
     elif kind in ("goat", "dog", "cat"):
@@ -184,14 +326,11 @@ def draw_animal(layer, obj, t):
         eye(hx - hr * 0.4, hy - hr * 0.2)
         eye(hx + hr * 0.4, hy - hr * 0.2)
     elif kind == "duck":
-        coat = obj.get("color", "#FFFFFF")
-        legs("#F29A38", (-0.05, 0.06), -0.14, 0.03)
-        e(-0.03, -0.25, 0.25, 0.16, coat)
-        poly([(-0.24, -0.3), (-0.38, -0.42), (-0.2, -0.2)], coat)
-        e(-0.05, -0.26, 0.13, 0.08, "#E8E4DA")
-        e(0.17, -0.45 + nod, 0.12, 0.12, coat)
-        poly([(0.27, -0.46 + nod), (0.42, -0.42 + nod), (0.27, -0.39 + nod)], "#F29A38")
-        eye(0.2, -0.48 + nod, 0.018)
+        duck()
+    elif kind in ("hen", "rooster"):
+        chicken(kind == "rooster")
+    elif kind == "chick":
+        chick()
     elif kind == "fish":
         coat = obj.get("color", "#F28C3B")
         flap, bob = math.sin(t * 7) * 0.07, math.sin(t * 2) * 0.03
