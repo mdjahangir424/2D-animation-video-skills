@@ -1,0 +1,150 @@
+# Quality checks
+
+Run these from the repository root.
+
+## Automated visual regression comparison
+
+Compare a candidate render with a previously approved reference video:
+
+```bash
+python qa/visual_regression_compare.py approved_reference.mp4 candidate.mp4 \
+  --sample-interval 1 \
+  --contact-sheet artifacts/regression-comparison.png \
+  --report artifacts/regression-report.json
+```
+
+The comparison reports timestamp-aligned frame differences and flags sampled frames only when both the mean pixel-error and changed-pixel-ratio thresholds are exceeded. Keep approved references versioned and review every baseline update; see [NG-32](development/NG32_AUTOMATED_VISUAL_REGRESSION.md). This sampled pixel comparison is not semantic or perceptual visual understanding.
+
+## Rendered video quality audit
+
+After rendering, run a structural and playback-decode check:
+
+```bash
+python qa/media_qa.py output.mp4 --require-audio
+```
+
+The JSON report checks that the file contains a valid video stream, verifies audio presence when requested, measures audio/video start-time offset, reports duration differences, and asks FFmpeg to decode the complete file. Silent videos are accepted by default with a warning. A successful automated audit does not replace watching the finished video for visual quality.
+
+
+## 1-minute end-to-end render test
+
+Run the deterministic full-pipeline render check (requires FFmpeg):
+
+```bash
+python scripts/render_duration_e2e.py --duration 60
+```
+
+The check builds a multi-scene 640x360, 4-fps story project, generates a synthetic audio test tone, creates a contact-sheet preview, renders the complete MP4, verifies the frame count and approximate duration, requires audio/video streams, and runs the full FFmpeg decode audit. The audio is a test signal, **not Bengali narration or a human voice**. CI uploads the 1-minute MP4, preview and JSON report as artifacts. Automated E2E rendering is intentionally limited to 60 seconds to conserve storage; do not run a 5-minute render unless the user explicitly requests it. This automated render test does not replace visual review or a real Windows installation test.
+
+## Caption OCR and safe-area visual QA
+
+Run optional OCR checks on timestamp-sampled frames (requires FFmpeg and a separately installed Tesseract build with the requested language data):
+
+```bash
+python qa/caption_ocr_safe_area.py output.mp4 --languages eng+ben \
+  --sample-interval 1 --safe-margin 0.05 \
+  --contact-sheet artifacts/caption-ocr-overlay.png \
+  --report artifacts/caption-ocr-report.json
+```
+
+The report includes recognized words, confidence, pixel bounding boxes, timestamps and safe-area/clipping warnings. Missing Tesseract or Bengali language data is reported as unavailable, not as a passing scan. OCR is sampled and may miss short-lived captions; review the output manually. See [NG-33](development/NG33_CAPTION_OCR_SAFE_AREA_QA.md).
+
+
+## Subtitle timing and lip-sync metadata QA
+
+Audit compiled scene timing, subtitle overlap, speaker boundary drift, reading-speed heuristics and optional phoneme-to-viseme metadata:
+
+```bash
+python qa/subtitle_sync_qa.py scene.json --boundary-tolerance 0.08 \
+  --max-chars-per-second 22 --report artifacts/subtitle-sync-qa.json
+```
+
+The report distinguishes metadata checks from acoustic and rendered-video verification. Estimated phoneme timing and intended viseme samples do not prove audible lip-sync; review the rendered video with sound. See [NG-34](development/NG34_SUBTITLE_TIMING_LIPSYNC_QA.md).
+
+## Decoded mouth-motion vs audio QA
+
+Analyze the actual decoded MP4 mouth-region pixels against decoded audio energy using the exact story JSON used for rendering:
+
+```bash
+python qa/rendered_lipsync_qa.py output.mp4 story.json \
+  --sample-fps 12 --max-lag-seconds 0.25 \
+  --report artifacts/rendered-lipsync-qa.json
+```
+
+The report measures mouth-pixel activity in renderer-derived character ROIs, estimates partial visibility from decoded skin/mouth-palette pixel coverage relative to the strongest sample, combines it with conservative geometric occlusion, compares activity with per-frame audio RMS, and reports bounded cross-correlation and lag. This is a rendered-output signal check, not phoneme recognition or forced alignment. Camera movement, occlusion, profile views and custom artwork can reduce ROI accuracy; human review with sound remains required. The NG-36 analyzer projects each sampled ROI through scene pan, shot framing and animated camera pan/zoom. NG-37 also tracks renderer head bob, timed nods, jumps, profile lean and turn compression. NG-38 estimates foreground-object overlap, excludes heavily occluded samples and reports ROI visibility. NG-39 adds conservative bounds for text, speech bubbles and active subtitle bars; transparent glyph regions and exact bubble silhouettes are not pixel-segmented. This is not phoneme recognition or perceptual certification. See [NG-35](development/NG35_DECODED_MOUTH_AUDIO_QA.md), [NG-36](development/NG36_CAMERA_AWARE_LIPSYNC_QA.md) and [NG-37](development/NG37_HEAD_MOTION_LIPSYNC_QA.md).
+
+
+## Speech-activity-aware decoded lip-sync diagnostics (NG-41)
+
+The decoded lip-sync report now separates higher-energy (voiced-proxy) windows from quieter windows inside each character's authored speaking intervals. It reports mouth-active rates during both classes, missed mouth activity during higher-energy windows, and unnecessary mouth activity during quieter windows:
+
+```json
+{
+  "speech_activity": {
+    "status": "ACTIVITY_CONTRAST_OBSERVED",
+    "voiced_sample_count": 24,
+    "quiet_sample_count": 12,
+    "mouth_active_rate_during_voiced_audio": 0.83,
+    "mouth_active_rate_during_quiet_audio": 0.08
+  }
+}
+```
+
+The split uses adaptive RMS thresholds and renderer mouth-palette activity; it is a diagnostic heuristic, not trained voice activity detection, phoneme recognition, or perceptual lip-sync certification. Background music, ambience, low-volume dialogue and compression can affect classification. See [NG-41](development/NG41_SPEECH_ACTIVITY_LIPSYNC_DIAGNOSTICS.md).
+
+
+## Temporal mouth-motion stability QA (NG-42)
+
+The decoded lip-sync report now checks the time pattern of visibility-normalized mouth-pixel activity for each character. It reports open/closed sample counts, transition rate, longest open/closed runs and review flags for prolonged held states or rapid flicker:
+
+```bash
+python qa/rendered_lipsync_qa.py output.mp4 story.json \
+  --sample-fps 12 --report artifacts/rendered-lipsync-qa.json
+```
+
+This is a threshold-based temporal heuristic, not phoneme recognition. Intentional held poses, stylized animation, custom palettes and visibility-estimation errors can trigger review flags. See [NG-42](development/NG42_TEMPORAL_MOUTH_MOTION_STABILITY.md).
+
+
+## Character turn-taking lip-sync QA (NG-43)
+
+The decoded lip-sync report compares each character's visibility-normalized mouth-pixel activity inside and outside authored speaking intervals. It reports speaking/off-turn sample counts and mouth-active rates, and flags excessive mouth activity outside the character's assigned dialogue turns. Missing interval metadata or insufficient visible samples receive explicit review statuses.
+
+This is a read-only heuristic based on authored timing and renderer palette pixels. It does not perform speaker diarization or speech recognition; intentional idle motion and incomplete timing metadata can affect the result. See [NG-43](development/NG43_TURN_TAKING_LIPSYNC_QA.md).
+
+
+## Phoneme-to-viseme decoded activity QA (NG-44)
+
+When a character has an authored `phonemes` timeline, the decoded lip-sync report groups sampled visemes into open-mouth classes and closed classes (`REST` and `MBP`). It compares visibility-normalized mouth-pixel activity between the two groups and reports sample counts, active rates, threshold and review status. The check is read-only and does not change the timeline or render.
+
+This is an activity-contrast heuristic, not exact mouth-shape recognition, phoneme recognition, forced alignment or perceptual certification. It requires enough visible samples in both classes; see [NG-44](development/NG44_PHONEME_VISEME_ACTIVITY_QA.md).
+
+
+## Lip-sync turn-taking threshold sensitivity (NG-46)
+
+The decoded lip-sync report checks whether each character's NG-43 turn-taking classification remains consistent across relative mouth-activity thresholds. The `turn_taking.threshold_sensitivity` object reports each tested threshold, speaking/off-turn mouth-active rates, the classification at that threshold, and an overall `THRESHOLD_ROBUST` or `THRESHOLD_SENSITIVE_REVIEW` status. A sensitive result means the heuristic conclusion depends on the selected threshold and needs inspection.
+
+This is supporting evidence only; it does not replace the primary NG-43 classification or the NG-44/NG-45 phoneme and viseme diagnostics. It does not perform face recognition, speaker diarization, phoneme recognition or perceptual lip-sync certification. See [NG-46](development/NG46_LIPSYNC_THRESHOLD_SENSITIVITY.md).
+
+
+## NG-47 — Viseme transition smoothness QA
+
+The decoded lip-sync report compares adjacent mouth bounding-box width and height at authored viseme changes. Low-visibility samples and pairs separated by large timestamp gaps are excluded. Per-character results include candidate/evaluated transitions, exclusions, missing shape samples, geometry deltas and a review status.
+
+This renderer-specific heuristic is not a perceptual smoothness metric or proof of phoneme correctness. See [NG-47 documentation](development/NG47_VISEME_TRANSITION_SMOOTHNESS_QA.md).
+
+
+## NG-48 — Per-viseme class shape accuracy QA
+
+The decoded lip-sync report now breaks the NG-45 mouth-shape agreement result down by authored viseme class. Each class reports visible sample count, matched count, match rate, mean log-shape error and an explicit insufficient/review status. This helps isolate which mouth-shape classes need inspection instead of relying only on one aggregate score. The check is read-only and remains a renderer-specific geometry heuristic, not semantic mouth recognition or perceptual lip-sync certification.
+
+
+## NG-49 — Viseme response timing QA
+
+The decoded lip-sync report estimates how quickly mouth geometry begins to resemble a newly authored viseme after a sampled viseme-class change. Per-transition results include the old/new class, the sampled transition anchor, response delay, and whether a shape response was observed within a bounded window. Low-visibility samples, large timestamp gaps, and missing shapes are excluded or reported separately.
+
+This is a renderer-specific geometry heuristic anchored to the first decoded sample carrying the new authored class. Its time resolution is limited by the sampling rate; it does not identify acoustic phonemes, infer the exact unsampled boundary, or certify perceptual lip-sync. See [NG-49 documentation](development/NG49_VISEME_RESPONSE_TIMING_QA.md).
+
+
+## NG-50 — Viseme hold stability QA
+
+The decoded lip-sync report checks whether mouth geometry remains consistent during contiguous authored viseme holds. It reports per-run shape error, error drift, match rate, and exclusions for short, low-visibility or missing-shape runs. Large timestamp gaps split runs. This read-only renderer-specific geometry heuristic does not prove phoneme correctness or perceptual lip-sync. See [NG-50 documentation](development/NG50_VISEME_HOLD_STABILITY_QA.md).
