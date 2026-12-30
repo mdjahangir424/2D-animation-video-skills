@@ -10,10 +10,12 @@ import wave
 import audio_timeline
 
 RATE = 22050
-NAMES = ("rain", "thunder", "wind", "birds", "footsteps", "pop", "whoosh", "applause", "water", "cow", "dog", "cat", "goat", "duck", "crickets")
-AMBIENT = ("rain", "wind", "water", "birds", "crickets")  # these fill whatever length is asked for
+NAMES = ("rain", "thunder", "wind", "birds", "footsteps", "pop", "whoosh", "applause", "water", "cow", "dog", "cat", "goat", "duck", "crickets",
+         "leaves", "frogs", "crowd", "traffic", "rooster", "hen", "chick", "owl", "splash", "bell", "step")
+AMBIENT = ("rain", "wind", "water", "birds", "crickets", "leaves", "frogs", "crowd", "traffic")  # these fill whatever length is asked for
 LENGTHS = {"thunder": 2.2, "footsteps": 2.0, "pop": 0.15, "whoosh": 0.6, "applause": 2.5,
-           "cow": 1.3, "dog": 0.7, "cat": 0.8, "goat": 0.9, "duck": 0.6}
+           "cow": 1.3, "dog": 0.7, "cat": 0.8, "goat": 0.9, "duck": 0.7,
+           "rooster": 1.7, "hen": 1.1, "chick": 0.9, "owl": 1.6, "splash": 0.8, "bell": 1.8, "step": 0.16}
 
 
 def _noise(n, rng, smooth):
@@ -104,6 +106,86 @@ def music(mood, seconds):
     return out
 
 
+def _resonate(samples, freq, width):
+    """A two-pole resonator: the colour a throat or beak gives to a raw buzz."""
+    r = math.exp(-math.pi * width / RATE)
+    a, b = 2 * r * math.cos(math.tau * freq / RATE), -r * r
+    y1 = y2 = 0.0
+    out = []
+    for x in samples:
+        y = x + a * y1 + b * y2
+        out.append(y)
+        y2, y1 = y1, y
+    return out
+
+
+def _call(seconds, pitch, formants, rng, breath=0.05, tremor=0.0, attack=0.04, release=0.12):
+    """A voiced animal call. `pitch` is [(position 0..1, Hz), ...]."""
+    n = max(1, int(seconds * RATE))
+    phase, raw = 0.0, []
+    for i in range(n):
+        p = i / n
+        for (x0, f0), (x1, f1) in zip(pitch, pitch[1:]):
+            if x0 <= p <= x1:
+                freq = f0 + (f1 - f0) * (p - x0) / (x1 - x0 or 1)
+                break
+        else:
+            freq = pitch[-1][1]
+        freq *= 1 + 0.015 * math.sin(i / RATE * 31) + tremor * math.sin(i / RATE * math.tau * 8)
+        phase = (phase + freq / RATE) % 1.0
+        envelope = min(1.0, p * seconds / attack, (1 - p) * seconds / release)
+        raw.append((1 - 2 * phase + breath * rng.uniform(-1, 1)) * max(0.0, envelope))
+    out = [0.0] * n
+    for freq, width, gain in formants:
+        band = _resonate(raw, freq, width)
+        peak = max(map(abs, band)) or 1.0
+        for i, x in enumerate(band):
+            out[i] += x / peak * gain
+    peak = max(map(abs, out)) or 1.0
+    return [x / peak * 0.6 for x in out]
+
+
+def _animal(name, seconds, rng):
+    """Calls built from a voice source plus resonances; `seconds` sets the overall length."""
+    def rest(length):
+        return [0.0] * max(0, int(length * RATE))
+
+    s = seconds
+    if name == "cow":  # "mmm-ooo" opening then closing
+        return _call(s, [(0, 95), (0.25, 135), (0.7, 128), (1, 92)], [(330, 90, 1.0), (680, 130, 0.6), (2300, 300, 0.08)],
+                     rng, 0.04, 0.004, 0.18, 0.35)
+    if name == "goat":
+        return _call(s, [(0, 330), (0.2, 390), (1, 340)], [(700, 160, 1.0), (1500, 220, 0.7), (2600, 300, 0.25)],
+                     rng, 0.08, 0.07, 0.05, 0.2)
+    if name == "cat":
+        return _call(s, [(0, 500), (0.35, 760), (1, 460)], [(900, 250, 1.0), (1900, 300, 0.6), (3200, 400, 0.15)],
+                     rng, 0.03, 0.01, 0.09, 0.25)
+    if name == "dog":
+        bark = lambda: _call(s * 0.24, [(0, 290), (0.2, 470), (1, 220)], [(620, 200, 1.0), (1350, 300, 0.7), (2500, 500, 0.3)],
+                             rng, 0.45, 0.0, 0.012, 0.09)
+        return bark() + rest(s * 0.16) + bark() + rest(s * 0.36)
+    if name == "duck":
+        quack = lambda f: _call(s * 0.3, [(0, f * 0.9), (0.2, f), (1, f * 0.72)], [(1000, 120, 1.0), (1550, 160, 0.8), (2900, 300, 0.3)],
+                                rng, 0.12, 0.0, 0.02, 0.1)
+        return quack(330) + rest(s * 0.08) + quack(310) + rest(s * 0.32)
+    if name == "rooster":  # cock-a-doodle-doo: two short notes, a long held one, a falling tail
+        note = lambda length, a, b: _call(s * length, [(0, a), (0.3, b), (1, b * 0.92)],
+                                          [(1100, 220, 1.0), (2100, 260, 0.8), (3300, 400, 0.3)], rng, 0.08, 0.012, 0.02, 0.05)
+        return note(0.11, 420, 560) + rest(s * 0.04) + note(0.1, 500, 640) + rest(s * 0.03) + note(0.2, 650, 860) + _call(
+            s * 0.52, [(0, 820), (0.6, 780), (1, 430)], [(1100, 220, 1.0), (2100, 260, 0.8), (3300, 400, 0.3)],
+            rng, 0.1, 0.02, 0.02, 0.2)
+    if name == "hen":  # clucks
+        out = []
+        for k, length in enumerate((0.09, 0.08, 0.09, 0.22)):
+            out += _call(s * length, [(0, 330), (0.5, 430 + 40 * k), (1, 300)], [(850, 180, 1.0), (1900, 300, 0.5)],
+                         rng, 0.2, 0.0, 0.01, 0.04) + rest(s * 0.12)
+        return out
+    out = rest(s)  # chick peeps
+    for k in range(5):
+        _blip(out, int(k * s / 5.2 * RATE), 3300 + rng.uniform(-200, 300), 0.07, 0.28, 0.25)
+    return out
+
+
 def synth(name, seconds=None):
     """Return mono samples in -1..1."""
     if name not in NAMES:
@@ -162,17 +244,66 @@ def synth(name, seconds=None):
     elif name == "pop":
         out = _voice(n, 900, 300, 0.0)
     elif name == "whoosh":
-        out = [x * 1.8 * math.sin(math.pi * i / n) ** 2 for i, x in enumerate(_noise(n, rng, 0.18))]
-    elif name == "cow":
-        out = _voice(n, 165, 120, 0.9, 0.01)
-    elif name == "goat":
-        out = _voice(n, 420, 380, 0.8, 0.07)
-    elif name == "cat":
-        out = _voice(n, 750, 480, 0.35, 0.02)
-    elif name == "duck":
-        out = _voice(n // 2, 520, 380, 1.4) + _voice(n - n // 2, 500, 360, 1.4)
-    else:  # dog
-        out = _voice(n // 3, 480, 250, 1.1) + [0.0] * (n // 3) + _voice(n - 2 * (n // 3), 500, 260, 1.1)
+        out, low = [], 0.0
+        for i in range(n):  # the filter opens as the swish passes, then closes
+            sweep = math.sin(math.pi * i / n)
+            low += (0.04 + 0.4 * sweep ** 2) * (rng.uniform(-1, 1) - low)
+            out.append(low * 1.7 * sweep ** 1.5)
+    elif name in ("cow", "goat", "cat", "dog", "duck", "rooster", "hen", "chick"):
+        out = _animal(name, seconds, rng)
+    elif name == "leaves":  # dry rustle that rises and falls with the breeze
+        raw = _noise(n, rng, 0.75)
+        smooth = _noise(n, random.Random("leaves-low"), 0.75)
+        low, out = 0.0, []
+        for i, x in enumerate(raw):
+            low += 0.25 * (x - low)
+            gust = max(0.0, 0.45 + 0.35 * math.sin(i / RATE * 1.1) + 0.25 * math.sin(i / RATE * 2.7 + 1))
+            flutter = 0.55 + 0.45 * abs(smooth[(i // 40) % n]) 
+            out.append((x - low) * gust * flutter * 0.45)
+    elif name == "frogs":
+        out = [0.0] * n
+        at = 0.2
+        while at < seconds:
+            pitch, gain = rng.uniform(420, 900), rng.uniform(0.04, 0.12)
+            for k in range(rng.randint(2, 6)):
+                _blip(out, int((at + k * 0.11) * RATE), pitch, 0.07, gain, 0.18)
+                _blip(out, int((at + k * 0.11) * RATE), pitch * 2.4, 0.06, gain * 0.35, 0.1)
+            at += rng.uniform(0.25, 0.9)
+    elif name == "crowd":  # many voices talking at once, no words
+        out = [x * 0.04 for x in _noise(n, rng, 0.1)]
+        for _ in range(int(seconds * 9)):
+            start = rng.randrange(n)
+            base = rng.uniform(110, 260)
+            word = _call(rng.uniform(0.12, 0.3), [(0, base), (0.5, base * rng.uniform(0.9, 1.25)), (1, base * 0.9)],
+                         [(rng.uniform(400, 800), 120, 1.0), (rng.uniform(1100, 2000), 200, 0.5)], rng, 0.1, 0.0, 0.04, 0.08)
+            gain = rng.uniform(0.05, 0.2)
+            for j, x in enumerate(word):
+                if start + j < n:
+                    out[start + j] += x * gain
+    elif name == "traffic":
+        out = [x * (1.5 + 0.7 * math.sin(i / RATE * 0.7)) for i, x in enumerate(_noise(n, rng, 0.03))]
+        at = 1.2
+        while at < seconds - 0.4:
+            for freq in (392, 494):
+                _blip(out, int(at * RATE), freq, 0.28, 0.07, 0.0)
+            at += rng.uniform(2.5, 5.0)
+    elif name == "owl":
+        out = [0.0] * n
+        for at, length, gain in ((0.0, 0.3, 0.3), (0.45, 0.2, 0.2), (0.75, 0.6, 0.35)):
+            _blip(out, int(at / 1.6 * seconds * RATE), 390, length / 1.6 * seconds, gain, -0.08)
+    elif name == "splash":
+        out = [x * 1.4 * math.exp(-i / RATE * 6) * min(1.0, i / 200) for i, x in enumerate(_noise(n, rng, 0.35))]
+        for k in range(12):
+            _blip(out, rng.randrange(max(1, n // 2)), rng.uniform(500, 1400), 0.05, rng.uniform(0.05, 0.14), 0.9)
+    elif name == "bell":
+        out = [sum(g * math.sin(math.tau * f * i / RATE) * math.exp(-i / RATE * d)
+                   for f, g, d in ((660, 0.3, 2.2), (1320, 0.14, 3.0), (1783, 0.1, 4.0), (2640, 0.05, 6.0)))
+               for i in range(n)]
+    elif name == "step":  # heel on soil: a dull thud and a little grit
+        out = [x * 2.2 * math.exp(-i / RATE * 38) for i, x in enumerate(_noise(n, rng, 0.08))]
+        _blip(out, 0, 95, 0.08, 0.35, -0.3)
+    else:
+        raise ValueError(f"Unknown sound: {name}")
     if name in AMBIENT:  # soft edges so loops never click
         edge = min(n // 2, int(0.3 * RATE))
         for i in range(edge):

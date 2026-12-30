@@ -467,6 +467,8 @@ def _motion(o, t, act):
     walking = bool(o.get("walk"))
     running = walking and act["gait"] == "run"
     phase = t * float(o.get("run_speed", 12) if running else o.get("walk_speed", 8))
+    if walking and "_walk_phase" in o:
+        phase = o["_walk_phase"]
     gait = math.sin(phase) if walking else 0.0
     if running:
         bob = -abs(math.cos(phase)) * 0.045
@@ -903,6 +905,9 @@ def _face(pen, o, t, expression, hr, cy, line, hair):
                  1.0 if abs((t + float(o.get("blink_offset", 0.4))) % period - 0.12) < 0.07 else 0.0)
     size = float(o.get("size", 180))
     look = max(-0.07, min(0.07, float(o.get("look", 0)) / max(1.0, size * 0.19)))
+    # Eyes are never perfectly still: small jumps of attention every second or two.
+    glance = math.floor(t / 1.4 + float(o.get("blink_offset", 0.4)) * 3)
+    look += ((glance * 37) % 7 - 3) * 0.006
     skin = o.get("skin", "#F1C29B")
     lashes = anatomy.body(o.get("preset", "boy"))["lashes"]
     brow = _shade(hair, 0.9) if o.get("preset") not in ("elder", "dadi") else "#B9B4AE"
@@ -925,6 +930,7 @@ def _face(pen, o, t, expression, hr, cy, line, hair):
         elif expression == "surprised":
             inner, outer = -0.42, -0.40
         lift = float(o.get("_facial_brow_raise", 0.0)) * 0.18
+        lift += gaitlib.speech_level(o, t) * max(0.0, math.sin(t * 2.9)) ** 4 * 0.07  # emphasis
         pen.chain([(side * hr * 0.19, cy + hr * (inner - lift)),
                    (side * hr * 0.44, cy + hr * ((inner + outer) / 2 - 0.035 - lift)),
                    (side * hr * 0.66, cy + hr * (outer - lift))],
@@ -989,9 +995,10 @@ def _draw_side(pen, o, t, act):
     drawn = {}
 
     def leg(way):
-        lift = (max(0.0, math.cos(phase) * way) * step if walking else 0.0) + act["jump"] * 0.35
+        forward, raised = gaitlib.foot_path(phase, way) if walking else (0.0, 0.0)
+        lift = raised * step + act["jump"] * 0.35
         pitch = gaitlib.foot_pitch(phase, way, walking)
-        hip, knee, foot = anatomy.side_leg(preset, gait * way, stride, lift, sit, bob, pitch)
+        hip, knee, foot = anatomy.side_leg(preset, forward, stride, lift, sit, bob, pitch)
         cloth = skin if o.get("lungi") or o.get("saree") else c["pants"]
         pen.chain([hip, knee, foot], (0.092, 0.062, 0.044), cloth if way > 0 else _shade(cloth, 0.82), line)
         _draw_foot(pen, o, foot, c, side_view=True, pitch=pitch)
@@ -1114,6 +1121,14 @@ def _mouth(pen, o, t, expression, hr, my, line):
     def stroke(half_w, dy=0.0):
         pen.line([(-half_w, my + dy), (half_w, my + dy)], "#7A263A", hr * 0.07)
 
+    def lips(half_w, half_h):
+        """Upper lip with a cupid's bow and a fuller lower lip around the opening."""
+        rose = "#B4525C"
+        pen.stroke([(-half_w, my), (-half_w * 0.45, my - half_h - hr * 0.028), (0, my - half_h - hr * 0.012),
+                    (half_w * 0.45, my - half_h - hr * 0.028), (half_w, my)], rose, hr * 0.038)
+        pen.stroke([(-half_w * 0.9, my + half_h * 0.45), (0, my + half_h + hr * 0.035),
+                    (half_w * 0.9, my + half_h * 0.45)], rose, hr * 0.055)
+
     viseme = o.get("_viseme_state")
     if viseme:
         g = viseme_geometry(viseme.get("viseme", "REST"), float(viseme.get("opening", 0.0)))
@@ -1129,8 +1144,9 @@ def _mouth(pen, o, t, expression, hr, my, line):
             stroke(w * 0.85)
         else:
             oval(w, h)
-            if shape in ("wide", "tongue"):
-                pen.d.rectangle(pen.box(-w * 0.55, my - h * 0.8, w * 0.55, my - h * 0.35), fill="#FFF4E6")
+            if shape in ("wide", "tongue", "open") and h > hr * 0.045:  # upper teeth
+                pen.d.rectangle(pen.box(-w * 0.55, my - h * 0.82, w * 0.55, my - h * 0.4), fill="#FFF4E6")
+            lips(w, h)
         return
 
     level = float(o.get("_audio_level", 0.0)) if o.get("lip_sync") else 0.0

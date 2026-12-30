@@ -25,7 +25,9 @@ import sfx
 import audio_timeline
 import audio_mastering
 import audio_intelligence
+import gait as gaitlib
 import nature
+from speech_shapes import viseme_from_text
 from weather import draw_weather, grade, time_tint, darkness, WEATHER, TIMES
 
 BUNDLED_FONT = ROOT / "assets" / "fonts" / "NotoSansBengali.ttf"
@@ -607,14 +609,23 @@ def render_frame(cfg, sc, size, t, level=0.0):
                 obj["walk"]=moving and obj.get("walk",True)
                 if "facing" not in obj:
                     obj["facing"]=-1 if moving and to_x<obj["x"] else 1
-                if moving and obj.get("gait")=="run" and "view" not in obj:
-                    obj["view"]="side"
+                if moving and obj["type"]=="person" and "view" not in obj:
+                    obj["view"]="side"  # people turn to face the way they are going
+                if moving and obj["type"]=="person":
+                    begin=float(obj.get("start",0)); stop=float(obj.get("end",duration))
+                    done=value_at(obj,t,duration).get("x",obj["x"])
+                    if obj.get("gait")!="run":
+                        obj["_walk_phase"]=gaitlib.travel_phase(abs(done-obj["x"]),float(obj.get("size",180)))
             if obj["type"]=="animal":
                 pass
             elif obj.get("phonemes"):
                 obj["_viseme_state"]=viseme_at(t,obj["phonemes"])
-            elif obj.get("lip_sync"):
-                obj["_audio_level"]=level
+            else:
+                shape=viseme_from_text(t,obj.get("mouth_text",[]))
+                if shape and (not obj.get("lip_sync") or level>0.06):
+                    obj["_viseme_state"]=shape
+                elif obj.get("lip_sync"):
+                    obj["_audio_level"]=level
         if obj.get("type") in ("text","bubble"):
             titles.append(obj)  # drawn after grading and weather so they stay readable
             continue
@@ -636,6 +647,25 @@ def render_frame(cfg, sc, size, t, level=0.0):
     draw_captions(frame,sc.get("captions",[]),t,font,caption_at_top(sc,size,t))  # captions ignore camera moves
     return frame
 
+def footstep_events(sc, offset=0.0):
+    """One soft step for each heel strike of every person walking across the scene."""
+    events=[]
+    for obj in sc.get("objects",[]):
+        to_x=obj.get("to",{}).get("x")
+        if obj.get("type")!="person" or to_x is None or to_x==obj.get("x") or obj.get("gait")=="run":
+            continue
+        duration=float(sc["duration"]); begin=float(obj.get("start",0)); stop=float(obj.get("end",duration))
+        previous=0; t=begin
+        while t<min(stop,duration):
+            done=value_at(obj,t,duration).get("x",obj["x"])
+            steps=int(gaitlib.travel_phase(abs(done-obj["x"]),float(obj.get("size",180)))/math.pi+0.5)
+            if steps>previous:
+                events.append({"name":"step","at":offset+t,"volume":0.45})
+                previous=steps
+            t+=1/48
+    return events
+
+
 def sound_events(cfg):
     """Scene-relative sounds placed on the video's timeline."""
     events, offset, fps = [], 0.0, int(cfg.get("fps",24))
@@ -646,6 +676,10 @@ def sound_events(cfg):
             if sound["name"] in sfx.AMBIENT:  # ambience stops with its scene
                 event["duration"]=min(float(sound.get("duration",duration)), duration-float(sound.get("at",0)))
             events.append(event)
+        if cfg.get("auto_foley"):
+            if offset and sc.get("transition"):  # a soft swish carries the viewer into the next scene
+                events.append({"name":"whoosh","at":offset,"volume":0.3})
+            events+=footstep_events(sc,offset)
         offset+=math.ceil(duration*fps)/fps
     if not cfg.get("music"):  # a music file replaces the built-in mood music
         offset=0.0; spans=[]

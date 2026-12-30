@@ -140,7 +140,7 @@ def _length(path):
                                           "-of", "csv=p=0", str(path)], text=True))
 
 
-def scene_sounds(env, time, weather, duration, written=()):
+def scene_sounds(env, time, weather, duration, written=(), animals=()):
     """Natural sound of a place, added unless the script already names it."""
     wet = weather in ("rain", "storm")
     outdoor = env in OUTDOOR
@@ -155,8 +155,30 @@ def scene_sounds(env, time, weather, duration, written=()):
         wanted.append(("water", 0.8))
     if outdoor and (env in ("field", "forest", "beach", "city", "market") or weather in ("storm", "leaves", "snow")):
         wanted.append(("wind", 0.3))
+    night = env == "night" or time == "night"
+    if outdoor and env in ("park", "village", "forest", "river", "field", "market"):
+        wanted.append(("leaves", 0.22 if not night else 0.14))
+    if outdoor and night and not wet and env in ("village", "field", "river"):
+        wanted.append(("frogs", 0.25))
+    if env == "market":
+        wanted.append(("crowd", 0.4))
+    if env == "city":
+        wanted.append(("traffic", 0.3))
     sounds = [{"at": 0, "name": name, "duration": duration, "volume": volume, "auto": True}
               for name, volume in wanted if name not in written]
+    if outdoor and not wet:  # one-off calls, spread so they do not pile up
+        calls = []
+        if night and env in ("village", "forest", "field"):
+            calls.append(("owl", 2.6, 0.3))
+        if env == "village" and time == "morning":
+            calls.append(("rooster", 0.4, 0.4))
+        if env == "river":
+            calls.append(("splash", 1.8, 0.35))
+        for i, animal in enumerate(animals):
+            if animal in sfx.NAMES:
+                calls.append((animal, 1.2 + 1.7 * i, 0.4))
+        sounds += [{"at": at, "name": name, "volume": volume, "auto": True}
+                   for name, at, volume in calls if at < duration - 0.5 and name not in written]
     if outdoor and weather == "storm":
         sounds += [{"at": at, "name": "thunder", "volume": 0.7, "auto": True}
                    for at in (x * 3.2 for x in range(int(duration / 3.2) + 1)) if at < duration]
@@ -246,7 +268,7 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
                      "preset": cast[name], "x": x,
                      "y": floor - (height * 0.012 if is_background else 0),
                      "size": size * (0.72 if is_background else 1.0),
-                     "facing": 1 if x <= width / 2 else -1, "speaking": [], "actions": []}
+                     "facing": 1 if x <= width / 2 else -1, "speaking": [], "mouth_text": [], "actions": []}
             if is_background:
                 actor["role"] = "background"
             actors[name] = actor
@@ -294,6 +316,7 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
             if speaker:
                 actor = actors[speaker]
                 actor["speaking"].append([start, end])
+                actor["mouth_text"].append([start, end, beat["text"]])
                 cues = plan_beat(beat["text"], mods)
                 action = {"at": start, "arm_pose": cues["arm_pose"], "expression": cues["expression"]}
                 explicit_emotion = next((mod for mod in mods if mod in EXPRESSIONS), None)
@@ -426,7 +449,7 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
             t += seconds + GAP
         duration = math.ceil((t - GAP + TAIL) * FPS) / FPS
         sounds += scene_sounds(source["env"], source["time"], source["weather"], duration,
-                               {sound["name"] for sound in sounds})
+                               {sound["name"] for sound in sounds}, source["animals"])
         mood = infer_scene_mood(
             [beat.get("text", "") for beat in source["beats"] if "text" in beat],
             source.get("mood"),
@@ -443,7 +466,7 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
         scenes.append(scene)
         offset += duration
 
-    cfg = {"width": width, "height": height, "fps": FPS, "scenes": scenes}
+    cfg = {"width": width, "height": height, "fps": FPS, "auto_foley": True, "scenes": scenes}
     if voices:
         track = Path(workdir or tempfile.mkdtemp(prefix="story_")) / "voices.wav"
         cmd = ["ffmpeg", "-y", "-loglevel", "error"]

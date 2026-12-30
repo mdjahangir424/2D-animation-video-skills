@@ -150,8 +150,8 @@ def test_script_video_always_has_natural_sound_and_music():
     cfg = story.build("@ village\nএক।\n@ river | night\n~ sad\nদুই।\n@ room\n~ none\nতিন।\n")
     first, second, third = cfg["scenes"]
     assert (first["mood"], second["mood"], third["mood"]) == ("calm", "sad", "none")
-    assert [s["name"] for s in first["sounds"]] == ["birds"]
-    assert {s["name"] for s in second["sounds"]} == {"crickets", "water"}
+    assert [s["name"] for s in first["sounds"]] == ["birds", "leaves"]
+    assert {s["name"] for s in second["sounds"]} == {"crickets", "water", "leaves", "frogs", "splash"}
     assert not third["sounds"]
     events = render.sound_events(cfg)
     assert [e["mood"] for e in events if e["name"] == "music"] == ["calm", "sad"]
