@@ -22,11 +22,13 @@ def _smooth(p):
     return p * p * (3 - 2 * p)
 
 
-def _settle(p, strength=0.9):
-    """Ease out with a slight overshoot; exact at 0 and 1."""
+def _reach(p):
+    """Minimum-jerk profile of a human reaching movement: soft start and stop."""
     p = max(0.0, min(1.0, p))
-    q = p - 1
-    return 1 + (strength + 1) * q ** 3 + strength * q * q
+    return p * p * p * (10 - 15 * p + 6 * p * p)
+
+
+MIN_MOVE = 0.6  # seconds; a real arm needs about this long to change pose
 
 
 def blend_progress(obj, t):
@@ -38,7 +40,7 @@ def blend_progress(obj, t):
             break
         if "arm_pose" in action:
             blend = float(action.get("blend", 0.3))
-            progress = 1.0 if blend <= 0 else min(1.0, (t - at) / blend)
+            progress = 1.0 if blend <= 0 else min(1.0, (t - at) / max(blend, MIN_MOVE))
     return progress
 
 
@@ -58,7 +60,7 @@ def _pose_angles(preset, poses, pose, index, t):
     upper, bend = _angles(preset, (ex, ey), (hx, hy))
     wrist = 0.0
     if pose == "wave" and index == 1:
-        upper += 0.05 * math.sin(t * 8)
+        upper += 0.025 * math.sin(t * 8)
         bend += 0.34 * math.sin(t * 8)
         wrist = 0.38 * math.sin(t * 8 - 1.0)
     elif pose == "cheer":
@@ -85,9 +87,10 @@ def arm_joints(obj, poses, t, previous, pose, index, shoulder, side, *,
     progress = blend_progress(obj, t)
     first = _pose_angles(preset, poses, previous, index, t)
     second = _pose_angles(preset, poses, pose, index, t)
-    mixes = (_smooth(progress), _settle((progress - 0.12) / 0.88),
-             _settle((progress - 0.25) / 0.75, 1.6))
-    upper, bend, wrist = (a + _wrap(b - a) * m for a, b, m in zip(first, second, mixes))
+    # Shoulder leads, elbow and wrist follow. Angles are blended without wrapping
+    # so a joint never takes the impossible way round through a full fold.
+    mixes = (_reach(progress / 0.9), _reach((progress - 0.06) / 0.9), _reach((progress - 0.14) / 0.86))
+    upper, bend, wrist = (a + (b - a) * m for a, b, m in zip(first, second, mixes))
 
     way = 1 if index else -1
     if pose in ("swing", "idle"):

@@ -440,15 +440,21 @@ def _colours(o):
             "hair": o["hair"], "shoe": o.get("shoes", "#2B2522")}
 
 
-def _draw_arm(pen, joints, wrist_angle, c, o, act, pose, holding, side_view=False):
+def _draw_arm(pen, joints, wrist_angle, c, o, act, pose, holding, side_view=False, socket=None):
     shoulder, elbow, hand = joints
     belly = tuple(e + (h - e) * 0.3 for e, h in zip(elbow, hand))
     pen.chain([shoulder, elbow, belly, hand], (0.050, 0.034, 0.038, 0.023), c["skin"], c["line"], edge=0.006)
     _shadow(pen, elbow, hand, 0.010, _shade(c["skin"], 0.88), 0.008)
     reach = 0.62 if o.get("lungi") or o.get("saree") else 0.82
     sleeve_end = tuple(s + (e - s) * reach for s, e in zip(shoulder, elbow))
-    pen.chain([shoulder, sleeve_end], (0.062, 0.046), c["shirt"], c["line"], edge=0.006)
-    _shadow(pen, shoulder, sleeve_end, 0.015, _shade(c["shirt"], 0.84), 0.012)
+    pen.chain([shoulder, sleeve_end], (0.050, 0.044), c["shirt"], c["line"], edge=0.006)
+    if socket:
+        _shoulder_seam(pen, shoulder, sleeve_end, c, *socket)
+    else:  # profile: the sleeve head melts into the torso
+        pen.ellipse(*shoulder, 0.028, 0.028, fill=c["shirt"])
+        pen.line([shoulder, tuple(s + (e - s) * 0.3 for s, e in zip(shoulder, sleeve_end))],
+                 c["shirt"], 0.056)
+    _shadow(pen, shoulder, sleeve_end, 0.013, _shade(c["shirt"], 0.84), 0.010)
     if o.get("bangles"):
         dx, dy = hand[0] - elbow[0], hand[1] - elbow[1]
         length = math.hypot(dx, dy) or 1.0
@@ -475,6 +481,30 @@ def _shadow(pen, start, end, offset, colour, width):
         nx, ny = -nx, -ny
     pen.line([(start[0] + dx * k + nx * offset, start[1] + dy * k + ny * offset) for k in (0.18, 0.86)],
              colour, width)
+
+
+def _shoulder_seam(pen, shoulder, sleeve_end, c, neck, side):
+    """Join sleeve and shirt into one shoulder: trapezius, deltoid, then arm.
+
+    Only the outer contour and the underarm are outlined, so no border cuts
+    across the joint where a real shirt has none.
+    """
+    dx, dy = sleeve_end[0] - shoulder[0], sleeve_end[1] - shoulder[1]
+    length = math.hypot(dx, dy) or 1.0
+    dx, dy = dx / length, dy / length
+    nx, ny = side * dy, -side * dx  # outer side of the upper arm
+
+    def arm_point(along, across):
+        return (shoulder[0] + dx * along + nx * across, shoulder[1] + dy * along + ny * across)
+
+    slope = ((neck[0] + shoulder[0]) / 2, min(neck[1], shoulder[1] - 0.030) + 0.004)
+    top = [neck, slope, arm_point(0.0, 0.034), arm_point(length * 0.45, 0.029),
+           arm_point(length, 0.022)]
+    armpit = (shoulder[0] - side * 0.022, shoulder[1] + 0.042)
+    pen.blob(top + [arm_point(length, -0.019), arm_point(length * 0.55, -0.022), armpit,
+                    (neck[0], neck[1] + 0.035)], c["shirt"], smooth=False)
+    pen.stroke(top, c["line"], 0.0065)
+    pen.stroke([armpit, arm_point(length * 0.55, -0.026), arm_point(length, -0.022)], c["line"], 0.0055)
 
 
 def _gamcha(pen, o, sway, shoulder_y, hip_y, body):
@@ -616,7 +646,7 @@ def _draw(pen, o, t, act):
     pen.blob([(sway - neck_w, chin), (sway + neck_w, chin), (sway + neck_w, head_cy + hr * 1.16),
               (sway, head_cy + hr * 1.22), (sway - neck_w, head_cy + hr * 1.16)], _shade(skin, 0.86))
     torso = [(x, shoulder_y + y) for x, y in _front_torso_outline(
-        sway, body["shoulder_w"], body["waist_w"], body["hip_w"], hip_y - shoulder_y + 0.025)]
+        sway, body["shoulder_w"] * 0.86, body["waist_w"], body["hip_w"], hip_y - shoulder_y + 0.025)]
     pen.blob(torso, shirt, line, smooth=False)
     pen.stroke([(sway + body["shoulder_w"] * 0.78, shoulder_y + 0.055),
                 (sway + body["waist_w"] * 0.76, shoulder_y + (hip_y - shoulder_y) * 0.64),
@@ -686,12 +716,25 @@ def _draw(pen, o, t, act):
 
     # Arms go last so gestures can pass in front of the face.
     for index, side in enumerate((-1, 1)):
-        shoulder = (side * body["shoulder_w"] * 0.9 + sway, shoulder_y + 0.035)
+        shoulder = (side * body["shoulder_w"] * 0.80 + sway, shoulder_y + 0.035)
         *joints, wrist = arm_joints(o, POSES, t, previous, pose, index, shoulder, side,
                                     walking=walking, running=running, phase=phase,
                                     stride_scale=mechanics["stride_scale"])
         holding = side == 1 and bool(act["hold"])
-        _draw_arm(pen, joints, wrist, c, o, act, pose if mix > 0.5 else previous, holding)
+        neck = (sway + side * hr * 0.36, shoulder_y - 0.015)
+        _draw_arm(pen, joints, wrist, c, o, act, pose if mix > 0.5 else previous, holding,
+                  socket=(neck, side))
+        if o.get("saree") and side == -1:  # anchal falls over the left shoulder
+            w, hip_w = body["shoulder_w"], body["hip_w"]
+            outer = ((sway - w * 0.98, shoulder_y + 0.004), (sway + body["waist_w"] * 0.3, hip_y))
+            inner = ((sway - w * 0.45, shoulder_y - 0.018), (sway + hip_w * 1.02, hip_y - 0.04))
+
+            def along(edge, k):
+                return tuple(p + (q - p) * k for p, q in zip(*edge))
+
+            pen.blob([outer[0], inner[0], along(inner, 0.42), along(outer, 0.42)], o["saree"], smooth=False)
+            pen.line([outer[0], along(outer, 0.42)], line, 0.005, round_ends=False)
+            pen.line([inner[0], along(inner, 0.42)], o["border"], 0.016, round_ends=False)
     if o.get("gamcha") and not o.get("headband"):
         _gamcha(pen, o, sway, shoulder_y, hip_y, body)
 
