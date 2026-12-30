@@ -51,20 +51,24 @@ python story.py examples/story.txt story.mp4
 - Character identity, scale and stage-position continuity across script scenes; deterministic environment layouts
 - Contact-sheet preview before rendering
 
-## Recent development status (2026-12-29)
+## Recent development status (2026-12-30)
 
 The latest merged development work includes:
 
 - **Bengali alignment diagnostics (NG-56, PR #117):** adds signed boundary bias, duration error, interval IoU and worst-case token examples to the reviewed-reference benchmark. These are timing diagnostics, not proof of phonetic accuracy.
 - **Natural character secondary motion (NG-57, PR #118):** adds deterministic, identity-based breathing, torso sway and delayed head counter-motion. Visual tuning and review remain in progress.
 - **Natural artwork foundations (NG-58, PR #119):** adds tapered hand silhouettes, initial dog/cat/goat differentiation, varied foreground grass and layered river details.
-- **Environment and character refinements:** PR #123 adds a detailed wooden country fishing boat; PR #124 refines front-view facial proportions; PR #125 integrates the compatible human-anatomy, house and market-stall improvements from earlier NG-58 phases.
-- **Latest integrated validation:** Python CI and the 60-second end-to-end render both passed on the exact PR #125 head before it was squash-merged to `main`. No 5-minute render was generated.
+- **Environment and character refinements (PRs #123–#125):** adds a detailed wooden country fishing boat, refines front-view facial proportions, and integrates compatible human-anatomy, house and market-stall improvements.
+- **Lifelike character motion (PR #131):** adds heel-strike/toe-push-off gait timing, grounded stance-foot behavior, idle weight shift, head tilt, talking motion and restrained shading.
+- **Shoulder and arm articulation (PR #132):** improves the shoulder-to-sleeve transition and sequences shoulder, elbow and wrist movement with smoother timing.
+- **Natural world artwork (PR #133):** expands skies, land, water and poultry; adds layered rural scenery, a country boat with reflections and boatman, and distinct hen/rooster/chick artwork.
+- **Human arm and hand movement (PR #134):** adds shoulder/elbow-driven poses, forearm foreshortening, sequential joint movement and articulated finger shapes for relaxed, open, flat, loose and pointing poses.
 
-**NG-58 is still in progress.** The merged work is an incremental foundation, not a claim of fully realistic artwork. Full-body human anatomy, species-specific animal proportions and gait, road/shop/riverbank scene depth, scene-to-scene visual continuity, and native-resolution plus in-motion visual review remain open. Passing automated tests does not constitute visual-quality sign-off.
+**Latest verified validation:** the Python CI and 60-second end-to-end rendering workflows both passed on the exact PR #134 head before merge. Python CI also passed on the resulting merge commit on `main`. The automated render is a synthetic test pipeline; it is not a substitute for reviewing a real story video with human narration.
+
+**NG-58 remains in progress.** The merged changes are substantial foundations, not a claim of fully realistic artwork. Full-body human proportions and facial refinement, species-specific animal proportions and gait, road/shop/riverbank perspective and materials, scene-to-scene visual consistency, and native-resolution plus in-motion human review remain open. Passing automated tests does not constitute visual-quality sign-off.
 
 For the detailed remaining work and acceptance gates, see the [Next-Generation Animation Engine Roadmap](docs/NEXT_GENERATION_ROADMAP.md) and [NG-58 natural artwork realism notes](docs/development/NG58_NATURAL_ARTWORK_REALISM.md).
-
 ## Bangla speech-to-lip-sync workflow
 Install the optional dependencies in `requirements-speech.txt`, FFmpeg, (eSpeak NG comes with `espeakng-loader`). Then run:
 
