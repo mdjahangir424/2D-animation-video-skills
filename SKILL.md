@@ -8,6 +8,17 @@ compatibility: Python 3.10+, Pillow (with libraqm for Bangla), FFmpeg
 
 Run all commands from this skill's folder (or use full paths to `render.py`).
 
+## Setup (once)
+
+```bash
+python scripts/install_skill.py --check      # shows what is missing
+python -m pip install -r requirements.txt    # Pillow
+```
+
+FFmpeg must be on `PATH`. Bangla text needs Pillow with raqm; if the check reports it missing,
+fix that before rendering Bangla. Write scripts and videos to the user's working folder, not into
+this skill's folder.
+
 ## Quickest path: a dialogue script
 For dialogue stories write a script instead of JSON (see `examples/story.txt`):
 
@@ -136,7 +147,7 @@ Any numeric value can animate: `"to": {"x": 800}, "start": 0, "end": 2, "easing"
 - `preset`: `boy`, `girl`, `man`, `woman`, `elder`, `teacher`, and the village cast `farmer` (কৃষক),
   `fisherman` (জেলে), `bou` (গ্রামের বউ), `dadi` (দাদি), `rakhal` (রাখাল), `kishori` (কিশোরী)
 - colours: `shirt`, `pants`, `hair`, `skin`; `facing`: 1 or -1
-- `arm_pose`: `swing`, `wave`, `point`, `think`, `cheer`, `shrug`, `explain`, `clap`, `hands_on_hips`
+- `arm_pose`: `swing`, `idle`, `wave`, `point`, `think`, `cheer`, `shrug`, `explain`, `clap`, `hands_on_hips`
 - `expression`: `smile`, `happy`, `neutral`, `sad`, `angry`, `surprised`
 - `actions`: `[{"at":2,"arm_pose":"wave","expression":"happy"}]`, poses blend smoothly
 - walking and facing are automatic while `to.x` animates; a walking person turns to profile
