@@ -9,6 +9,7 @@ from performance import resolve_profile
 from facial_performance import resolve_facial_state
 from body_mechanics import resolve_body_mechanics
 import anatomy
+import gait as gaitlib
 from arm_motion import arm_joints
 from anatomy import SIT_DROP
 
@@ -143,6 +144,8 @@ def _arm_points(pose, side_index, side, t):
 class _Pen:
     """Draws in character units: (0, 0) is between the feet, y up is negative."""
 
+    img = None  # backing image, needed to tilt the head
+
     def __init__(self, draw, ox, oy, scale):
         self.d, self.ox, self.oy, self.k = draw, ox, oy, scale
 
@@ -238,6 +241,7 @@ def draw_person(layer, obj, t):
     ss = SS if size <= 600 else 2  # close-ups are large enough already
     canvas = Image.new("RGBA", (math.ceil(size * half_w * 2 * ss), math.ceil(size * (top + bottom) * ss)), (0, 0, 0, 0))
     pen = _Pen(ImageDraw.Draw(canvas), size * half_w * ss, size * top * ss, size * ss)
+    pen.img = canvas
     shrink = 1 - min(0.5, act["jump"] * 1.5)
     pen.ellipse(0, 0, 0.22 * shrink, 0.028 * shrink, fill=(20, 30, 40, 60))
     if act["sit"] > 0.5 and look_cfg.get("seat", True):
@@ -308,14 +312,20 @@ def _spline(pts, steps=6):
 
 def _shade(colour, factor):
     """Darken (<1) or lighten (>1) a colour."""
-    r, g, b = ImageColor.getrgb(colour)[:3]
+    r, g, b = (ImageColor.getrgb(colour) if isinstance(colour, str) else colour)[:3]
     if factor <= 1:
         return (round(r * factor), round(g * factor), round(b * factor))
     mix = factor - 1
     return tuple(round(c + (255 - c) * mix) for c in (r, g, b))
 
 
-def _draw_shoe(pen, foot, shoe, line, side_view=False):
+def _turn(points, centre, angle):
+    cos, sin = math.cos(angle), math.sin(angle)
+    return [(centre[0] + (x - centre[0]) * cos - (y - centre[1]) * sin,
+             centre[1] + (x - centre[0]) * sin + (y - centre[1]) * cos) for x, y in points]
+
+
+def _draw_shoe(pen, foot, shoe, line, side_view=False, pitch=0.0):
     """Draw a shaped shoe with a distinct heel, instep and toe."""
     cx, cy = foot[0], foot[1] + 0.014
     if side_view:
@@ -326,14 +336,17 @@ def _draw_shoe(pen, foot, shoe, line, side_view=False):
         upper = [(cx - 0.03, cy - 0.024), (cx + 0.03, cy - 0.024), (cx + 0.044, cy + 0.004),
                  (cx + 0.042, cy + 0.024), (cx, cy + 0.028), (cx - 0.042, cy + 0.024),
                  (cx - 0.044, cy + 0.004)]
-    pen.blob(upper, shoe, line)
     reach = (cx + 0.088) if side_view else (cx + 0.036)
-    pen.line([(cx - 0.036, cy + 0.019), (reach, cy + 0.019)], _shade(shoe, 1.3), 0.005)
+    sole = [(cx - 0.036, cy + 0.019), (reach, cy + 0.019)]
+    if side_view:
+        upper, sole = _turn(upper, foot, pitch), _turn(sole, foot, pitch)
+    pen.blob(upper, shoe, line)
+    pen.line(sole, _shade(shoe, 1.3), 0.005)
 
 
-def _draw_foot(pen, o, foot, c, side_view=False):
+def _draw_foot(pen, o, foot, c, side_view=False, pitch=0.0):
     if not o.get("barefoot"):
-        _draw_shoe(pen, foot, c["shoe"], c["line"], side_view=side_view)
+        _draw_shoe(pen, foot, c["shoe"], c["line"], side_view=side_view, pitch=pitch)
         return
     x, y = foot[0], foot[1] + 0.016
     if side_view:
@@ -342,6 +355,8 @@ def _draw_foot(pen, o, foot, c, side_view=False):
     else:
         shape = [(x - 0.024, y - 0.024), (x + 0.024, y - 0.024), (x + 0.038, y + 0.014),
                  (x + 0.028, y + 0.028), (x - 0.028, y + 0.028), (x - 0.038, y + 0.014)]
+    if side_view:
+        shape = _turn(shape, foot, pitch)
     pen.blob(shape, c["skin"], c["line"])
     if not side_view:
         for k in (-0.014, 0.0, 0.014):
@@ -405,7 +420,7 @@ def _motion(o, t, act):
     if running:
         bob = -abs(math.cos(phase)) * 0.045
     else:
-        bob = -abs(math.cos(phase)) * 0.018 if walking else math.sin(t * 2.2) * float(o.get("idle_breath", 0.004))
+        bob = 0.018 * (1 - abs(math.cos(phase))) - 0.002 if walking else math.sin(t * 2.2) * float(o.get("idle_breath", 0.004))
     return walking, running, phase, gait, bob + SIT_DROP * act["sit"]
 
 
@@ -419,9 +434,11 @@ def _draw_arm(pen, joints, wrist_angle, c, o, act, pose, holding, side_view=Fals
     shoulder, elbow, hand = joints
     belly = tuple(e + (h - e) * 0.3 for e, h in zip(elbow, hand))
     pen.chain([shoulder, elbow, belly, hand], (0.050, 0.034, 0.038, 0.023), c["skin"], c["line"], edge=0.006)
+    _shadow(pen, elbow, hand, 0.010, _shade(c["skin"], 0.88), 0.008)
     reach = 0.62 if o.get("lungi") or o.get("saree") else 0.82
     sleeve_end = tuple(s + (e - s) * reach for s, e in zip(shoulder, elbow))
     pen.chain([shoulder, sleeve_end], (0.062, 0.046), c["shirt"], c["line"], edge=0.006)
+    _shadow(pen, shoulder, sleeve_end, 0.015, _shade(c["shirt"], 0.84), 0.012)
     if o.get("bangles"):
         dx, dy = hand[0] - elbow[0], hand[1] - elbow[1]
         length = math.hypot(dx, dy) or 1.0
@@ -437,6 +454,17 @@ def _draw_arm(pen, joints, wrist_angle, c, o, act, pose, holding, side_view=Fals
     pivot = (hand[0] - (dx * math.cos(a) - dy * math.sin(a)), hand[1] - (dx * math.sin(a) + dy * math.cos(a)))
     _draw_hand(pen, hand, pivot, c["skin"], c["line"], pose="hold" if holding else pose,
                side_view=side_view)
+
+
+def _shadow(pen, start, end, offset, colour, width):
+    """Shade strip on the side of a limb facing away from the light (upper left)."""
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    length = math.hypot(dx, dy) or 1.0
+    nx, ny = -dy / length, dx / length
+    if nx + ny < 0:
+        nx, ny = -nx, -ny
+    pen.line([(start[0] + dx * k + nx * offset, start[1] + dy * k + ny * offset) for k in (0.18, 0.86)],
+             colour, width)
 
 
 def _gamcha(pen, o, sway, shoulder_y, hip_y, body):
@@ -541,8 +569,11 @@ def _draw(pen, o, t, act):
     shoulder_y = body["shoulder"] + bob + mechanics["breath"] * 0.55
     head_cy = (anatomy.head_center(preset, hr) + bob + act["head_nod"] * hr
                + mechanics["breath"] * 0.18)
-    sway = mechanics["torso_sway"]
-    head_pen = _Pen(pen.d, pen.ox + mechanics["head_lag"] * pen.k, pen.oy, pen.k)
+    shift = gaitlib.stance_shift(o, t, walking, sit)
+    talk = gaitlib.speech_level(o, t)
+    sway = mechanics["torso_sway"] + shift
+    head_cy += talk * 0.005 * math.sin(t * 5.4)
+    head_pen = _Pen(pen.d, pen.ox + (mechanics["head_lag"] + shift * 0.8) * pen.k, pen.oy, pen.k)
 
     # Hair that falls behind the body.
     if not o.get("ghomta"):
@@ -553,11 +584,13 @@ def _draw(pen, o, t, act):
     for side in (-1, 1):
         lift = max(0.0, math.cos(phase) * side) * step if walking else 0.0
         lift += act["jump"] * 0.35
-        legs.append(anatomy.front_leg(preset, side, gait * side, stride, lift, sit, bob, walking))
-    for hip, knee, foot in legs:
+        legs.append(anatomy.front_leg(preset, side, gait * side, stride, lift, sit, bob, walking, shift))
+    for side, (hip, knee, foot) in zip((-1, 1), legs):
         pen.chain([(hip[0], hip[1] + 0.022), knee, foot], (0.078, 0.060, 0.044),
                   skin if o.get("lungi") or o.get("saree") else c["pants"], line)
-        _draw_foot(pen, o, foot, c)
+        leg_colour = skin if o.get("lungi") or o.get("saree") else c["pants"]
+        _shadow(pen, knee, foot, 0.014, _shade(leg_colour, 0.85), 0.012)
+        _draw_foot(pen, o, foot, c, pitch=gaitlib.foot_pitch(phase, side, walking) * 0.5)
 
     if sit > 0.5:  # lap: both thighs seen end-on
         (_, lk, _), (_, rk, _) = legs
@@ -575,6 +608,9 @@ def _draw(pen, o, t, act):
     torso = [(x, shoulder_y + y) for x, y in _front_torso_outline(
         sway, body["shoulder_w"], body["waist_w"], body["hip_w"], hip_y - shoulder_y + 0.025)]
     pen.blob(torso, shirt, line, smooth=False)
+    pen.stroke([(sway + body["shoulder_w"] * 0.78, shoulder_y + 0.055),
+                (sway + body["waist_w"] * 0.76, shoulder_y + (hip_y - shoulder_y) * 0.64),
+                (sway + body["hip_w"] * 0.78, hip_y)], _shade(shirt, 0.86), 0.022)
     wrapped = bool(o.get("lungi") or o.get("saree"))
     if wrapped:
         _wrap_cloth(pen, o, hip_y - 0.015, legs, body["hip_w"] * 1.04, sit)
@@ -610,7 +646,11 @@ def _draw(pen, o, t, act):
         pen.line([(sway - body["shoulder_w"] * 0.45, shoulder_y - 0.014),
                   (sway + body["hip_w"] * 0.98, hip_y - 0.042)], o["border"], 0.016, round_ends=False)
 
-    # Head.
+    # Head, drawn on its own layer so it can tilt around the neck.
+    body_pen, tilt_layer = head_pen, None
+    if pen.img is not None:
+        tilt_layer = Image.new("RGBA", pen.img.size, (0, 0, 0, 0))
+        head_pen = _Pen(ImageDraw.Draw(tilt_layer), head_pen.ox, head_pen.oy, head_pen.k)
     if o.get("ghomta"):
         _ghomta_back(head_pen, o, hr, head_cy, line)
     for side in (-1, 1):
@@ -619,11 +659,20 @@ def _draw(pen, o, t, act):
                          (side * hr * 0.98, head_cy + hr * 0.2)], _shade(skin, 0.8), hr * 0.035)
     head_pen.blob([(x * hr * 0.96, head_cy + y * hr) for x, y in _front_head_outline()],
                   skin, line, width=0.007)
+    head_pen.stroke([(x * hr * 0.87, head_cy + y * hr * 0.93) for x, y in
+                     [(0.97, -0.2), (0.94, 0.30), (0.78, 0.66), (0.50, 0.91), (0.16, 1.02)]],
+                    _shade(skin, 0.91), hr * 0.085)
     _hair_front(head_pen, style, c["hair"], hr, head_cy)
     _face(head_pen, o, t, expression, hr, head_cy, line, c["hair"])
     if o.get("ghomta"):
         _ghomta_front(head_pen, o, hr, head_cy)
     _headwear(head_pen, o, hr, head_cy)
+    if tilt_layer is not None:
+        neck = head_pen.p(0.0, head_cy + hr * 1.05)
+        tilt = gaitlib.head_tilt(o, t) + talk * 1.2 * math.sin(t * 3.1)
+        tilt_layer = tilt_layer.rotate(tilt, resample=Image.Resampling.BICUBIC, center=neck)
+        pen.img.alpha_composite(tilt_layer)
+    head_pen = body_pen
 
     # Arms go last so gestures can pass in front of the face.
     for index, side in enumerate((-1, 1)):
@@ -843,10 +892,11 @@ def _draw_side(pen, o, t, act):
 
     def leg(way):
         lift = (max(0.0, math.cos(phase) * way) * step if walking else 0.0) + act["jump"] * 0.35
-        hip, knee, foot = anatomy.side_leg(preset, gait * way, stride, lift, sit, bob)
+        pitch = gaitlib.foot_pitch(phase, way, walking)
+        hip, knee, foot = anatomy.side_leg(preset, gait * way, stride, lift, sit, bob, pitch)
         cloth = skin if o.get("lungi") or o.get("saree") else c["pants"]
         pen.chain([hip, knee, foot], (0.092, 0.062, 0.044), cloth if way > 0 else _shade(cloth, 0.82), line)
-        _draw_foot(pen, o, foot, c, side_view=True)
+        _draw_foot(pen, o, foot, c, side_view=True, pitch=pitch)
         drawn[way] = (hip, knee, foot)
 
     def arm(index, way, near):
