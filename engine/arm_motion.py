@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 
 import anatomy
+from gait import speech_level
 
 
 def _wrap(angle):
@@ -107,6 +108,12 @@ def arm_joints(obj, poses, t, previous, pose, index, shoulder, side, *,
             bend += 0.02 * math.sin(t * 2.2 + index * 0.9 - 0.8)
             if side_view:
                 upper, bend = -0.03 + 0.012 * breath, 0.16
+            # Talking people gesture: mostly one hand, the other joins in lightly.
+            talk = speech_level(obj, t) * (1.0 if index == 1 else 0.3)
+            beat = math.sin(t * 4.6 + index) + 0.5 * math.sin(t * 7.1)
+            upper += talk * (0.14 + 0.05 * math.sin(t * 2.3))
+            bend += talk * ((1.15 if side_view else 0.85) + 0.22 * beat)
+            wrist += talk * 0.25 * math.sin(t * 4.6 + index - 1.0)
 
     # The shoulder girdle rises when the arm is lifted.
     lift = max(0.0, 0.35 - math.cos(upper)) / 1.35

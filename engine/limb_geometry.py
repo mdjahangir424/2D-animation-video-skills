@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 
 import anatomy
+import gait as gaitlib
 from arm_motion import arm_joints
 from characters import POSES, _motion, acting_at, state_at
 from body_mechanics import resolve_body_mechanics
@@ -54,7 +55,8 @@ def character_limb_segments(obj, t):
         for side, label in ((-1, "rear"), (1, "front")):
             lift = max(0.0, math.cos(phase) * side) * step if walking else 0.0
             lift += act["jump"] * 0.35
-            add_leg(label, anatomy.side_leg(preset, gait * side, stride, lift, sit, bob))
+            add_leg(label, anatomy.side_leg(preset, gait * side, stride, lift, sit, bob,
+                                              gaitlib.foot_pitch(phase, side, walking)))
         for index, label in ((0, "rear"), (1, "front")):
             add_arm(label, arm_joints(obj, POSES, t, previous, pose, index, (lean, shoulder_y + 0.04), 1,
                                       side_view=True, walking=walking, running=running, phase=phase,
@@ -63,11 +65,12 @@ def character_limb_segments(obj, t):
         stride, step = (0.15, 0.11) if running else (0.09, 0.05)
         stride *= mechanics["stride_scale"]
         step *= mechanics["stride_scale"]
-        sway = mechanics["torso_sway"]
+        shift = gaitlib.stance_shift(obj, t, walking, sit)
+        sway = mechanics["torso_sway"] + shift
         for side, label in ((-1, "left"), (1, "right")):
             lift = max(0.0, math.cos(phase) * side) * step if walking else 0.0
             lift += act["jump"] * 0.35
-            add_leg(label, anatomy.front_leg(preset, side, gait * side, stride, lift, sit, bob, walking))
+            add_leg(label, anatomy.front_leg(preset, side, gait * side, stride, lift, sit, bob, walking, shift))
         for index, side, label in ((0, -1, "left"), (1, 1, "right")):
             shoulder = (side * body["shoulder_w"] * 0.9 + sway, shoulder_y + 0.035)
             add_arm(label, arm_joints(obj, POSES, t, previous, pose, index, shoulder, side,

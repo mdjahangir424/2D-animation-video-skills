@@ -75,9 +75,9 @@ def arm(preset, shoulder, elbow_offset, hand_offset):
     return shoulder, elbow, hand
 
 
-def front_leg(preset, side, swing, stride, lift, sit, bob, walking):
+def front_leg(preset, side, swing, stride, lift, sit, bob, walking, shift=0.0):
     b = body(preset)
-    hip = (side * b["hip_w"] * 0.55, b["hip"] + bob)
+    hip = (side * b["hip_w"] * 0.55 + shift, b["hip"] + bob)
     foot = (side * 0.062 + swing * stride, ANKLE_Y - lift)
     knee = ((hip[0] + foot[0]) / 2 + side * 0.004 + (0.012 if walking else 0.0),
             (hip[1] + foot[1]) / 2 - lift * 0.25)
@@ -87,10 +87,10 @@ def front_leg(preset, side, swing, stride, lift, sit, bob, walking):
     return hip, knee, foot
 
 
-def side_leg(preset, swing, stride, lift, sit, bob):
+def side_leg(preset, swing, stride, lift, sit, bob, pitch=0.0):
     b = body(preset)
     hip = (0.0, b["hip"] + bob)
-    foot = (swing * stride, ANKLE_Y - lift)
+    foot = (swing * stride, ANKLE_Y - lift - abs(math.sin(pitch)) * 0.035)
     bone = (ANKLE_Y - b["hip"]) / 2 * 1.015
     knee, foot = two_bone(hip, foot, bone, bone, (1.0, (hip[1] + foot[1]) / 2))
     seat_knee, seat_foot = (bone, hip[1] + 0.02), (bone, ANKLE_Y)
