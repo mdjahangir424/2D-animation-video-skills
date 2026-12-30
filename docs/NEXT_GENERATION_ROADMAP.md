@@ -369,3 +369,41 @@ A milestone is complete only when:
 - Acceptance gates: add anatomy/silhouette and scene-composition tests where measurable; Python CI plus the existing 1-minute E2E render on the feature branch/PR; visually inspect outputs at native resolution and in motion. CI passing alone is not visual sign-off.
 - Constraints: preserve scene JSON compatibility, existing script syntax, Bengali text, character IDs/wardrobe/voice/lip-sync, camera and Windows packaging. Make changes additive and staged by renderer subsystem. Keep offline rendering supported.
 - Storage policy: only 1-minute E2E renders; no 5-minute MP4 artifacts unless explicitly requested. Never trigger E2E rendering on pushes to main.
+
+## Verified implementation update — 2026-12-30
+
+This dated update records merged work and validation observed in GitHub. It supplements the milestone history above; it does not mark NG-58 or the overall roadmap complete.
+
+### Merged changes
+
+- **PR #131 — Lifelike character motion:** adds heel-strike and toe-push-off gait timing, stance-foot grounding, idle weight shift, head tilt, talking motion, and restrained shading on limbs, clothing and face.
+- **PR #132 — Shoulder and arm articulation:** blends sleeves into the shoulder silhouette and sequences shoulder, elbow and wrist movement with smoother, minimum-jerk timing.
+- **PR #133 — Natural world artwork:** adds a nature-rendering module and expands sky, land, water and rural scenery; includes a country boat with boatman/reflections and distinct duck, hen, rooster and chick artwork.
+- **PR #134 — Natural arm and hand movement:** authors poses using shoulder and elbow angles, keeps elbows outside the torso, applies forearm foreshortening for forward folds, sequences joint movement, and bends fingers across three joints for relaxed, open, flat, loose and pointing shapes.
+
+### Verified CI status
+
+- The Python animation-skill CI workflow completed successfully on the exact PR #134 head.
+- The 60-second End-to-End Story Rendering workflow completed successfully on the exact PR #134 head.
+- After merge, Python CI also completed successfully on the resulting `main` merge commit.
+- These results establish automated workflow success only. They do not establish visual realism, acoustic lip-sync accuracy, or production readiness. Review actual rendered frames and motion at native resolution before signing off.
+
+### NG-58 remaining acceptance work
+
+NG-58 remains the highest-priority artwork milestone and is still in progress. The following work remains open:
+
+- **Human anatomy:** refine full-body proportions and joint transitions, facial/head anatomy across presets and expressions, ankles/feet, hand-to-prop contact, and front/profile/three-quarter poses. Review the new articulated arm and finger poses in actual renders.
+- **Animals:** refine species-specific body proportions, jointed gait and surface detail for every supported species; inspect idle and walking motion at native render size.
+- **Environments and props:** improve road, shop, boat and riverbank perspective, material definition, depth and scale; inspect houses, market stalls and rural scenes in complete compositions.
+- **Art direction and continuity:** check consistent line weight, palette, lighting, texture density, character identity and environment continuity across adjacent scenes and camera shots.
+- **Visual sign-off:** produce representative contact sheets and a short story render, inspect native-resolution stills and moving footage, record defects, and fix them before declaring the milestone complete.
+
+### Validation and storage rules reaffirmed
+
+- Run Python CI and the existing **60-second** end-to-end render on feature branches and pull requests.
+- Do not generate 5-minute MP4 artifacts unless the user explicitly requests them.
+- Do not trigger the end-to-end render workflow on pushes to `main`.
+- Preserve existing scene JSON, script syntax, Bengali text, character identity/wardrobe/voice/lip-sync, camera behavior, offline rendering and Windows packaging.
+- Keep changes on a dedicated feature branch until the user explicitly approves merging to `main`.
+
+Older milestone notes that mention a 5-minute E2E workflow are historical records; the current storage policy above takes precedence.
