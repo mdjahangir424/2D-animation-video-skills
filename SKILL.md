@@ -117,7 +117,10 @@ A Bangla font is bundled, so `font` is normally unnecessary.
 - `pan`: `{"from":0,"to":500,"start":0,"end":4}` moves the camera sideways in pixels with
   parallax. Object x positions are world positions, so place later arrivals beyond the frame
 - `sounds`: `[{"at":1.5,"name":"thunder","volume":0.7}]`; synthesised: `rain`, `thunder`, `wind`,
-  `birds`, `footsteps`, `pop`, `whoosh`, `applause`, `water`, `cow`, `dog`, `cat`, `goat`, `duck`
+  `birds`, `footsteps`, `pop`, `whoosh`, `applause`, `water`, `cow`, `dog`, `cat`, `goat`, `duck`,
+  `rooster`, `hen`, `chick`, `crickets`, `leaves`, `frogs`, `owl`, `crowd`, `traffic`, `splash`, `bell`, `step`.
+  Story scripts add place ambience, animal calls and a scene swish; `"auto_foley": true`
+  adds a footstep for each step of a walking person
 - `shots`: `[{"at":0,"shot":"wide"},{"at":2,"shot":"closeup","target":"mitu"}]` cuts between
   `wide`, `medium`, `closeup`, `two_shot` and `over_shoulder` (the last two require distinct `target` and `target2` character names; add `"push":0.1` for a smooth creep-in); `camera` applies only during wide shots
 - `captions`: `[{"start":0.3,"end":2.5,"text":"..."}]`; word highlight is spread evenly over
@@ -136,7 +139,8 @@ Any numeric value can animate: `"to": {"x": 800}, "start": 0, "end": 2, "easing"
 - `arm_pose`: `swing`, `wave`, `point`, `think`, `cheer`, `shrug`, `explain`, `clap`, `hands_on_hips`
 - `expression`: `smile`, `happy`, `neutral`, `sad`, `angry`, `surprised`
 - `actions`: `[{"at":2,"arm_pose":"wave","expression":"happy"}]`, poses blend smoothly
-- walking and facing are automatic while `to.x` animates
+- walking and facing are automatic while `to.x` animates; a walking person turns to profile
+  unless `view` is set
 - `view`: `front` or `side` (profile); turns are animated when `view` or `facing` changes in `actions`
 - `gait`: `walk` or `run` (a runner moving with `to.x` turns to profile)
 - `hold`: `book`, `ball`, `flower`, `cup`, `phone`, `bag`

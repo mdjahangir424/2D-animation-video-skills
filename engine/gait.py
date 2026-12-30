@@ -4,6 +4,26 @@ from __future__ import annotations
 import math
 
 
+SIDE_STRIDE = 0.13  # half a step, as a fraction of character size
+
+
+def foot_path(phase, way):
+    """(position -1..1, lift 0..1) of one foot.
+
+    For half of each cycle the foot is planted and slides back at a constant rate
+    (the body passing over it); for the other half it swings forward in an arc.
+    """
+    cycle = ((phase + (0.0 if way > 0 else math.pi) + math.pi / 2) % math.tau) / math.pi
+    if cycle < 1.0:  # swing
+        return -math.cos(math.pi * cycle), math.sin(math.pi * cycle) ** 1.2
+    return 1.0 - 2.0 * (cycle - 1.0), 0.0
+
+
+def travel_phase(distance, size, stride_scale=1.0):
+    """Gait phase after walking `distance` pixels, so planted feet do not skate."""
+    return distance / (4 * SIDE_STRIDE * stride_scale * size) * math.tau
+
+
 def foot_pitch(phase, way, walking):
     """Foot rotation in radians; positive lifts the heel, negative lifts the toes.
 

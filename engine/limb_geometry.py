@@ -53,9 +53,9 @@ def character_limb_segments(obj, t):
         stride *= mechanics["stride_scale"]
         step *= mechanics["stride_scale"]
         for side, label in ((-1, "rear"), (1, "front")):
-            lift = max(0.0, math.cos(phase) * side) * step if walking else 0.0
-            lift += act["jump"] * 0.35
-            add_leg(label, anatomy.side_leg(preset, gait * side, stride, lift, sit, bob,
+            forward, raised = gaitlib.foot_path(phase, side) if walking else (0.0, 0.0)
+            lift = raised * step + act["jump"] * 0.35
+            add_leg(label, anatomy.side_leg(preset, forward, stride, lift, sit, bob,
                                               gaitlib.foot_pitch(phase, side, walking)))
         for index, label in ((0, "rear"), (1, "front")):
             add_arm(label, arm_joints(obj, POSES, t, previous, pose, index, (lean, shoulder_y + 0.04), 1,
