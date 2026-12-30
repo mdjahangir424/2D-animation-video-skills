@@ -363,56 +363,97 @@ def _draw_foot(pen, o, foot, c, side_view=False, pitch=0.0):
             pen.line([(x + k, y + 0.015), (x + k, y + 0.026)], c["line"], 0.003, round_ends=False)
 
 
-def _draw_hand(pen, wrist, elbow, skin, line, pose="idle", side_view=False):
-    """Palm, four fingers and a thumb aligned to the forearm, as one silhouette."""
+# Bend at the knuckle, middle and tip joints (radians), index finger to little finger.
+_CURL = {
+    "relaxed": ((0.10, 0.28, 0.24), (0.16, 0.38, 0.32), (0.22, 0.46, 0.38), (0.28, 0.52, 0.42)),
+    "open":    ((0.02, 0.05, 0.05), (0.02, 0.06, 0.06), (0.04, 0.08, 0.08), (0.06, 0.12, 0.10)),
+    "flat":    ((0.03, 0.08, 0.06),) * 4,
+    "loose":   ((0.20, 0.55, 0.50), (0.35, 0.85, 0.70), (0.45, 1.00, 0.80), (0.55, 1.10, 0.85)),
+}
+_HAND_SHAPE = {"swing": "relaxed", "idle": "relaxed", "wave": "open", "cheer": "open", "shrug": "open",
+               "explain": "open", "clap": "flat", "hands_on_hips": "flat", "think": "loose", "point": "point",
+               "hold": "hold"}
+_PALM_UP_OR_OUT = ("wave", "cheer", "shrug", "explain")
+
+
+def _draw_hand(pen, wrist, elbow, skin, line, pose="idle", side_view=False, thumb=1):
+    """A palm with four three-jointed fingers and a two-jointed thumb.
+
+    `thumb` is +1 or -1: which side of the forearm the thumb sits on.
+    """
     dx, dy = wrist[0] - elbow[0], wrist[1] - elbow[1]
     length = math.hypot(dx, dy)
     if length < 1e-6:
         dx, dy, length = 0.0, 1.0, 1.0
     ux, uy = dx / length, dy / length
     px, py = -uy, ux
-    k = 0.72 if side_view else 1.0
+    k = (0.78 if side_view else 1.0) * thumb
+    shape = _HAND_SHAPE.get(pose, "relaxed")
+    crease = (_shade(skin, 0.76) if isinstance(skin, str)
+              else tuple(round(channel * 0.76) for channel in skin[:3]))
 
     def point(forward, across):
+        """`across` is negative towards the thumb."""
         return (wrist[0] + ux * forward + px * across * k,
                 wrist[1] + uy * forward + py * across * k)
 
-    # Slightly separate the four digits so they remain readable at normal video size.
-    finger_offsets = (-0.020, -0.0065, 0.0065, 0.020)
-    finger_reaches = (0.074, 0.086, 0.081, 0.068)
-    fingers = []
-    for i, (across, reach) in enumerate(zip(finger_offsets, finger_reaches)):
-        start = point(0.036, across)
-        if pose == "point":
-            fingers.append([start, point(0.108 if i == 1 else 0.050, across * 1.05)])
-        elif pose == "hold":
-            # Curl back across the prop, which is centred on the wrist.
-            fingers.append([start, point(0.008, across * 1.3), point(-0.026, across * 1.5)])
-        elif pose in ("idle", "swing"):
-            fingers.append([start, point(reach * 0.82, across * 1.2), point(reach * 0.93, across * 0.7)])
-        else:
-            fingers.append([start, point(reach, across * 1.25)])
-    if pose == "hold":
-        thumb = [point(0.008, -0.018), point(-0.006, -0.036), point(-0.028, -0.016)]
-    else:
-        thumb = [point(0.012, -0.017), point(0.032, -0.036), point(0.050, -0.038)]
-    palm = [point(-0.008, -0.020), point(0.012, -0.027), point(0.040, -0.024),
-            point(0.042, 0.024), point(0.012, 0.027), point(-0.008, 0.020)]
+    def digit(root, spread, lengths, bends, widths):
+        """Walk the finger bones; each joint folds further towards the thumb side."""
+        forward, across = root
+        angle, chain = spread, [point(forward, across)]
+        for bone, bend in zip(lengths, bends):
+            angle -= bend * 0.62
+            reach = bone * (0.55 + 0.45 * math.cos(min(bend, math.pi / 2)))
+            forward, across = forward + math.cos(angle) * reach, across + math.sin(angle) * reach
+            chain.append(point(forward, across))
+        pen.chain(chain, widths, skin, line, edge=0.0030)
+        return chain
 
-    for i, digit in enumerate(fingers):
-        pen.chain(digit, (0.0105,) + (0.0085,) * (len(digit) - 1), skin, line, edge=0.0038)
-        # A restrained crease separates the distal finger segments without
-        # turning the hand into a set of outlined sausages.
-        if pose not in ("point", "hold"):
-            crease = (_shade(skin, 0.78) if isinstance(skin, str)
-                      else tuple(round(channel * 0.78) for channel in skin[:3]))
-            across = finger_offsets[i]
-            pen.line([point(0.057, across - 0.0035), point(0.057, across + 0.0035)],
-                     crease, 0.0028, round_ends=False)
-    pen.chain(thumb, (0.016, 0.012, 0.009), skin, line, edge=0.0038)
-    pen.blob(palm, skin, line, width=0.0045)
-    # Blend finger and thumb roots into the palm.
-    pen.blob([point(0.0, -0.017), point(0.038, -0.019), point(0.038, 0.019), point(0.0, 0.016)], skin)
+    fingers = ((-0.0165, (0.021, 0.015, 0.012)), (-0.0055, (0.024, 0.017, 0.013)),
+               (0.0055, (0.022, 0.016, 0.013)), (0.0160, (0.018, 0.013, 0.011)))
+    widths = (0.0118, 0.0108, 0.0098, 0.0086)
+    spread = {"open": (-0.15, -0.04, 0.07, 0.20), "flat": (0.0, 0.0, 0.0, 0.02)}.get(shape, (-0.05, 0.0, 0.03, 0.07))
+    folded = []
+    for i, (across, bones) in enumerate(fingers):
+        root = (0.036, across)
+        if shape == "point" and i == 0:
+            digit(root, -0.02, (0.030, 0.022, 0.018), (0.0, 0.02, 0.02), widths)
+        elif shape == "point":
+            folded.append(across)
+        elif shape == "hold":
+            # Curl back across the prop, which is centred on the wrist.
+            pen.chain([point(0.036, across), point(0.012, across * 1.3), point(-0.014, across * 1.45),
+                       point(-0.027, across * 1.25)], widths, skin, line, edge=0.0036)
+        else:
+            chain = digit(root, spread[i], bones, _CURL[shape][i], widths)
+            if shape in ("open", "relaxed"):  # crease at the middle joint
+                (jx, jy), (nx, ny) = chain[1], chain[2]
+                size = math.hypot(nx - jx, ny - jy) or 1.0
+                ax, ay = -(ny - jy) / size * 0.0032, (nx - jx) / size * 0.0032
+                pen.line([(jx - ax, jy - ay), (jx + ax, jy + ay)], crease, 0.0022, round_ends=False)
+
+    palm = [point(-0.008, -0.019), point(0.012, -0.025), point(0.038, -0.023),
+            point(0.043, 0.0), point(0.037, 0.022), point(0.012, 0.024), point(-0.008, 0.019)]
+    pen.blob(palm, skin, line, width=0.0040)
+    pen.blob([point(-0.002, -0.016), point(0.035, -0.018), point(0.035, 0.018), point(-0.002, 0.016)], skin)
+    for across in folded:  # fingers folded into the palm show as rounded knuckles
+        pen.chain([point(0.036, across), point(0.050, across * 1.02), point(0.038, across * 0.9)],
+                  (0.0118, 0.0112, 0.0095), skin, line, edge=0.0030)
+
+    if shape == "hold":
+        pen.chain([point(0.008, -0.018), point(-0.006, -0.036), point(-0.028, -0.016)],
+                  (0.017, 0.013, 0.010), skin, line, edge=0.0036)
+    else:
+        if shape == "point":  # the thumb wraps over the folded fingers
+            joints = [point(0.010, -0.018), point(0.033, -0.028), point(0.045, -0.010)]
+        elif shape == "open":
+            joints = [point(0.008, -0.018), point(0.027, -0.038), point(0.047, -0.046)]
+        elif shape == "flat":
+            joints = [point(0.008, -0.018), point(0.028, -0.031), point(0.050, -0.032)]
+        else:
+            joints = [point(0.008, -0.018), point(0.030, -0.033), point(0.050, -0.028)]
+        pen.chain(joints, (0.0172, 0.0128, 0.0094), skin, line, edge=0.0030)
+        pen.blob([point(0.0, -0.014), point(0.014, -0.027), point(0.028, -0.022), point(0.020, -0.006)], skin)
 
 
 def _front_torso_outline(sway=0.0, shoulder_w=0.118, waist_w=0.078, hip_w=0.092, length=0.28):
@@ -440,7 +481,7 @@ def _colours(o):
             "hair": o["hair"], "shoe": o.get("shoes", "#2B2522")}
 
 
-def _draw_arm(pen, joints, wrist_angle, c, o, act, pose, holding, side_view=False, socket=None):
+def _draw_arm(pen, joints, wrist_angle, c, o, act, pose, holding, side_view=False, socket=None, way=1):
     shoulder, elbow, hand = joints
     belly = tuple(e + (h - e) * 0.3 for e, h in zip(elbow, hand))
     pen.chain([shoulder, elbow, belly, hand], (0.050, 0.034, 0.038, 0.023), c["skin"], c["line"], edge=0.006)
@@ -468,8 +509,12 @@ def _draw_arm(pen, joints, wrist_angle, c, o, act, pose, holding, side_view=Fals
     dx, dy = hand[0] - elbow[0], hand[1] - elbow[1]
     a = 0.0 if holding else -wrist_angle
     pivot = (hand[0] - (dx * math.cos(a) - dy * math.sin(a)), hand[1] - (dx * math.sin(a) + dy * math.cos(a)))
+    # Hanging palms face the thighs (thumb inwards from behind the hand); raised palms face out.
+    thumb = 1 if side_view else (way if pose in _PALM_UP_OR_OUT else -way)
+    if side_view:
+        thumb = -1 if pose not in _PALM_UP_OR_OUT else 1
     _draw_hand(pen, hand, pivot, c["skin"], c["line"], pose="hold" if holding else pose,
-               side_view=side_view)
+               side_view=side_view, thumb=thumb)
 
 
 def _shadow(pen, start, end, offset, colour, width):
@@ -723,7 +768,7 @@ def _draw(pen, o, t, act):
         holding = side == 1 and bool(act["hold"])
         neck = (sway + side * hr * 0.36, shoulder_y - 0.015)
         _draw_arm(pen, joints, wrist, c, o, act, pose if mix > 0.5 else previous, holding,
-                  socket=(neck, side))
+                  socket=(neck, side), way=side)
         if o.get("saree") and side == -1:  # anchal falls over the left shoulder
             w, hip_w = body["shoulder_w"], body["hip_w"]
             outer = ((sway - w * 0.98, shoulder_y + 0.004), (sway + body["waist_w"] * 0.3, hip_y))
