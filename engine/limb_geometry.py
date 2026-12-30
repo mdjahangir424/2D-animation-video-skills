@@ -72,7 +72,7 @@ def character_limb_segments(obj, t):
             lift += act["jump"] * 0.35
             add_leg(label, anatomy.front_leg(preset, side, gait * side, stride, lift, sit, bob, walking, shift))
         for index, side, label in ((0, -1, "left"), (1, 1, "right")):
-            shoulder = (side * body["shoulder_w"] * 0.9 + sway, shoulder_y + 0.035)
+            shoulder = (side * body["shoulder_w"] * 0.80 + sway, shoulder_y + 0.035)
             add_arm(label, arm_joints(obj, POSES, t, previous, pose, index, shoulder, side,
                                       walking=walking, running=running, phase=phase,
                                       stride_scale=mechanics["stride_scale"]))
