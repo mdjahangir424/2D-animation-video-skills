@@ -681,7 +681,8 @@ def sound_events(cfg):
                 events.append({"name":"whoosh","at":offset,"volume":0.3})
             events+=footstep_events(sc,offset)
         offset+=math.ceil(duration*fps)/fps
-    if not cfg.get("music"):  # a music file replaces the built-in mood music
+    # Built-in mood music is off unless asked for; a music file replaces it.
+    if cfg.get("builtin_music") and not cfg.get("music"):
         offset=0.0; spans=[]
         for sc in cfg["scenes"]:
             length=math.ceil(float(sc["duration"])*fps)/fps

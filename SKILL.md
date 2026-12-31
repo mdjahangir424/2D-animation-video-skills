@@ -1,6 +1,6 @@
 ---
 name: 2d-animation-video
-description: Create 2D cartoon story and explainer MP4 videos from JSON scenes, with Bangla text, talking characters, gestures, captions and music. Use for animated stories, social videos and narrated explainers.
+description: Create 2D cartoon story and explainer MP4 videos from JSON scenes, with Bangla text, talking characters, gestures, captions and sound. Use for animated stories, social videos and narrated explainers.
 compatibility: Python 3.10+, Pillow (with libraqm for Bangla), FFmpeg
 ---
 
@@ -95,10 +95,10 @@ character. Verify speaker attribution when preparing recordings.
 
 ## Sound
 
-Script videos get the natural sound of each place (birds, water, crickets, rain, wind) and soft
-original music automatically. `~ calm`, `~ happy`, `~ sad` or `~ none` picks a scene's music;
-otherwise it follows the expressions. In scene JSON use `mood` and `sounds`. A top-level `music`
-file replaces the built-in music.
+Script videos get the natural sound of each place (birds, water, crickets, rain, wind)
+automatically. **Background music is off by default.** To turn the built-in music on, set
+top-level `"builtin_music": true` in scene JSON; then `~ calm`, `~ happy`, `~ sad` or `~ none`
+(`mood` in JSON) picks a scene's music. A top-level `music` file plays your own music instead.
 
 The finished mix is brought to about -14 LUFS (raised by at most 12 dB) with peaks limited.
 
