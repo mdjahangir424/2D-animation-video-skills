@@ -21,6 +21,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import cast
 from PIL import Image, ImageDraw
 
 PRESET_HEAD = {
@@ -28,6 +29,7 @@ PRESET_HEAD = {
     "elder": 0.117, "teacher": 0.115, "farmer": 0.115, "fisherman": 0.115,
     "bou": 0.115, "dadi": 0.117, "rakhal": 0.14, "kishori": 0.14,
 }
+PRESET_HEAD.update({key: look["head"] for key, look in cast.LOOKS.items()})
 
 
 def _run(command):

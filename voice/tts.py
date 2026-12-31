@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 
+import cast
+
 FEMALE, MALE = "bn-BD-NabanitaNeural", "bn-BD-PradeepNeural"
 VOICES = {
     None: (FEMALE, "+0Hz", "-5%"),
@@ -21,6 +23,12 @@ VOICES = {
     "rakhal": (MALE, "+32Hz", "+2%"),
     "kishori": (FEMALE, "+22Hz", "+0%"),
 }
+
+# Each added character speaks like its base type, nudged in pitch so a family does not sound identical.
+for _index, (_key, _base) in enumerate(cast.BASES.items()):
+    _voice, _pitch, _rate = VOICES[_base]
+    VOICES[_key] = (_voice, f"{int(_pitch[:-2]) + (_index % 5 - 2) * 3:+d}Hz", _rate)
+
 
 class VoiceError(ValueError):
     pass

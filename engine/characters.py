@@ -9,6 +9,7 @@ from performance import resolve_profile
 from facial_performance import resolve_facial_state
 from body_mechanics import resolve_body_mechanics
 import anatomy
+import cast
 import gait as gaitlib
 from arm_motion import arm_joints
 from anatomy import SIT_DROP
@@ -40,6 +41,8 @@ PRESETS = {
     "kishori":   {"shirt": "#2FA39A", "pants": "#35507A", "hair": "#1E1614", "hair_style": "braids", "head": 0.14,
                   "skin": "#E0A87E", "ribbon": "#D8343F", "barefoot": True},
 }
+PRESETS["elder"]["old"] = PRESETS["dadi"]["old"] = True
+PRESETS.update(cast.LOOKS)
 
 # Hand and elbow targets in units of character size, relative to the shoulder.
 # x is mirrored per side (positive = away from the body); y grows downward.
@@ -605,10 +608,70 @@ def _wrap_cloth(pen, o, waist_y, legs, half_w, sit, side_view=False):
                  round_ends=False)
 
 
+def _patches(pen, o, x, y, half_w):
+    """Two hand-stitched cloth patches."""
+    for (dx, dy, w), colour in zip(((-0.55, 0.0, 0.030), (0.45, 0.075, 0.024)), o["patches"]):
+        left, top = x + dx * half_w, y + dy
+        pen.blob([(left - w, top - 0.022), (left + w, top - 0.026), (left + w * 0.9, top + 0.024),
+                  (left - w * 1.1, top + 0.022)], colour, _shade(colour, 0.6), smooth=False)
+        for k in (-0.5, 0.5):
+            pen.line([(left + k * w, top - 0.033), (left + k * w, top - 0.016)], "#EFE7D2", 0.004, round_ends=False)
+
+
+def _apron(pen, o, x, shoulder_y, hip_y, half_w, sit):
+    colour = o["apron"]
+    top, low = shoulder_y + 0.11, hip_y + 0.13 * (1 - sit * 0.8)
+    for side in (-1, 1):
+        pen.line([(x + side * half_w * 0.6, top), (x + side * half_w * 0.35, shoulder_y)], _shade(colour, 0.7), 0.012)
+    pen.blob([(x - half_w * 0.65, top), (x + half_w * 0.65, top), (x + half_w, low), (x - half_w, low)],
+             colour, _shade(colour, 0.6), smooth=False)
+    pen.line([(x - half_w * 0.82, hip_y - 0.03), (x + half_w * 0.82, hip_y - 0.03)], _shade(colour, 0.7), 0.014,
+             round_ends=False)
+
+
+def _orna(pen, o, x, shoulder_y, shoulder_w):
+    colour = o["orna"]
+    pen.stroke([(x - shoulder_w * 0.68, shoulder_y), (x - shoulder_w * 0.3, shoulder_y + 0.10),
+                (x, shoulder_y + 0.125), (x + shoulder_w * 0.3, shoulder_y + 0.10),
+                (x + shoulder_w * 0.68, shoulder_y)], colour, 0.04)
+
+
+def _id_card(pen, x, shoulder_y):
+    for side in (-1, 1):
+        pen.line([(x + side * 0.036, shoulder_y), (x, shoulder_y + 0.13)], "#1D4E89", 0.008)
+    pen.blob([(x - 0.028, shoulder_y + 0.128), (x + 0.028, shoulder_y + 0.128), (x + 0.028, shoulder_y + 0.182),
+              (x - 0.028, shoulder_y + 0.182)], "#F7F9FC", "#1D4E89", smooth=False)
+    pen.line([(x - 0.016, shoulder_y + 0.163), (x + 0.016, shoulder_y + 0.163)], "#5A6B85", 0.006, round_ends=False)
+
+
 def _headwear(pen, o, hr, cy):
     def pts(values):
         return [(x * hr, cy + y * hr) for x, y in values]
 
+    if o.get("cap"):  # work scarf tied over the hair
+        colour = o["cap"]
+        pen.blob(pts([(-1.09, -0.52), (-0.98, -1.04), (-0.45, -1.33), (0.15, -1.38), (0.75, -1.18),
+                      (1.09, -0.52), (0.55, -0.80), (0, -0.86), (-0.55, -0.80)]), colour, _shade(colour, 0.6))
+        pen.blob(pts([(-0.98, -0.80), (-1.42, -0.55), (-1.3, -0.15), (-1.02, -0.55)]), colour, _shade(colour, 0.6))
+    if o.get("topi"):
+        colour = o["topi"]
+        pen.blob(pts([(-0.86, -0.82), (-0.66, -1.24), (0, -1.40), (0.66, -1.24), (0.86, -0.82),
+                      (0, -0.94)]), colour, _shade(colour, 0.55))
+    if o.get("helmet"):
+        colour = o["helmet"]
+        pen.blob(pts([(-1.14, -0.66), (-0.92, -1.22), (-0.42, -1.48), (0.42, -1.48), (0.92, -1.22),
+                      (1.14, -0.66), (0, -0.80)]), colour, _shade(colour, 0.55))
+        pen.line(pts([(-1.32, -0.64), (0, -0.82), (1.32, -0.64)]), _shade(colour, 0.8), hr * 0.16)
+        pen.line(pts([(0, -1.46), (0, -0.86)]), _shade(colour, 0.8), hr * 0.12)
+    if o.get("basket"):  # a load carried on the head
+        cane = o["basket"]
+        for dx, dy, r, fill in ((-0.6, -1.9, 0.34, "#C65D3B"), (0.0, -2.02, 0.4, "#7FA34A"), (0.62, -1.9, 0.33, "#D9A23B")):
+            pen.ellipse(dx * hr, cy + dy * hr, r * hr, r * hr * 0.85, fill=fill, outline=_shade(fill, 0.6))
+        pen.blob(pts([(-1.42, -1.86), (1.42, -1.86), (0.86, -1.14), (-0.86, -1.14)]), cane, _shade(cane, 0.55),
+                 smooth=False)
+        pen.line(pts([(-1.42, -1.86), (1.42, -1.86)]), _shade(cane, 0.75), hr * 0.14)
+        for x in (-0.8, -0.27, 0.27, 0.8):
+            pen.line(pts([(x * 1.3, -1.8), (x * 0.9, -1.18)]), _shade(cane, 0.7), hr * 0.04, round_ends=False)
     if o.get("headband"):
         colour = o["gamcha"]
         pen.blob(pts([(-1.08, -0.58), (-0.6, -0.86), (0.2, -0.90), (1.08, -0.60), (1.02, -0.34),
@@ -724,6 +787,15 @@ def _draw(pen, o, t, act):
     for side in (-1, 1):
         pen.stroke([(sway + side * body["waist_w"] * 0.95, hip_y - 0.085),
                     (sway + side * body["waist_w"] * 0.35, hip_y - 0.062)], _shade(shirt, 0.82), 0.006)
+
+    if o.get("patches"):
+        _patches(pen, o, sway, shoulder_y + 0.11, body["waist_w"])
+    if o.get("apron"):
+        _apron(pen, o, sway, shoulder_y, hip_y, body["hip_w"] * 0.98, sit)
+    if o.get("orna"):
+        _orna(pen, o, sway, shoulder_y, body["shoulder_w"])
+    if o.get("id_card"):
+        _id_card(pen, sway, shoulder_y)
 
     if o.get("saree"):  # anchal across the chest to the left shoulder
         pen.blob([(sway - body["shoulder_w"] * 0.98, shoulder_y + 0.004),
@@ -910,7 +982,7 @@ def _face(pen, o, t, expression, hr, cy, line, hair):
     look += ((glance * 37) % 7 - 3) * 0.006
     skin = o.get("skin", "#F1C29B")
     lashes = anatomy.body(o.get("preset", "boy"))["lashes"]
-    brow = _shade(hair, 0.9) if o.get("preset") not in ("elder", "dadi") else "#B9B4AE"
+    brow = _shade(hair, 0.9) if not o.get("old") else "#B9B4AE"
     eye_y = cy - hr * 0.02
     for side in (-1, 1):
         ex = side * hr * 0.4
@@ -1053,6 +1125,19 @@ def _draw_side(pen, o, t, act):
                  shirt, line, smooth=False)
         pen.line([(-w * 0.94, hip_y - 0.008), (w * 0.84, hip_y - 0.008)], shirt, 0.02, round_ends=False)
 
+    if o.get("patches"):
+        _patches(pen, o, lean, shoulder_y + 0.11, body["waist_w"] * 0.7)
+    if o.get("apron"):
+        low = hip_y + 0.13 * (1 - sit * 0.8)
+        pen.blob([(lean + chest * 0.4, shoulder_y + 0.11), (lean + chest * 1.02, shoulder_y + 0.12),
+                  (body["hip_w"] * 0.95, low), (body["hip_w"] * 0.2, low)], o["apron"],
+                 _shade(o["apron"], 0.6), smooth=False)
+    if o.get("orna"):
+        pen.stroke([(lean - 0.03, shoulder_y), (lean + chest * 0.9, shoulder_y + 0.09),
+                    (lean - 0.01, shoulder_y + 0.06)], o["orna"], 0.034)
+    if o.get("id_card"):
+        _id_card(pen, lean + chest * 0.5, shoulder_y)
+
     # Head in profile: forehead, brow, nose, lips and chin form one contour.
     pen.blob([at(*p) for p in [(0.0, -1.06), (0.62, -0.86), (0.88, -0.45), (0.86, -0.12),
                                (0.93, 0.06), (1.11, 0.30), (0.95, 0.40), (0.97, 0.52),
@@ -1087,7 +1172,7 @@ def _draw_side(pen, o, t, act):
              hr, line, body["lashes"], 1)
     slant = {"angry": 0.14, "sad": -0.1}.get(expression, 0.0)
     brow_lift = float(o.get("_facial_brow_raise", 0.0)) * 0.18
-    brow = hair if preset not in ("elder", "dadi") else "#B9B4AE"
+    brow = hair if not o.get("old") else "#B9B4AE"
     pen.chain([(eye_x - hr * 0.2, eye_y - hr * (0.29 + slant / 2 + brow_lift)),
                (eye_x + hr * 0.18, eye_y - hr * (0.29 - slant / 2 + brow_lift))],
               (hr * 0.08, hr * 0.05), brow, brow, edge=0.0)

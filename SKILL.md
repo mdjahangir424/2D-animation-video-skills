@@ -157,6 +157,8 @@ Any numeric value can animate: `"to": {"x": 800}, "start": 0, "end": 2, "easing"
 `x`, `y` (feet), `size` (about 0.55 x frame height for landscape).
 - `preset`: `boy`, `girl`, `man`, `woman`, `elder`, `teacher`, and the village cast `farmer` (কৃষক),
   `fisherman` (জেলে), `bou` (গ্রামের বউ), `dadi` (দাদি), `rakhal` (রাখাল), `kishori` (কিশোরী)
+- 50 more working people (fishing, weaving, garment and poor families, trades): see
+  [docs/CHARACTERS.md](docs/CHARACTERS.md) for the preset names
 - colours: `shirt`, `pants`, `hair`, `skin`; `facing`: 1 or -1
 - `arm_pose`: `swing`, `idle`, `wave`, `point`, `think`, `cheer`, `shrug`, `explain`, `clap`, `hands_on_hips`
 - `expression`: `smile`, `happy`, `neutral`, `sad`, `angry`, `surprised`

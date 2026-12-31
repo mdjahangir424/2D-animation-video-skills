@@ -11,6 +11,9 @@ import difflib, functools, importlib.util, json, math, re, subprocess, sys, temp
 from pathlib import Path
 from typing import Any
 
+import cast
+from characters import PRESETS
+
 ROOT = Path(__file__).resolve().parent
 RENDERER = ROOT / "render.py"
 
@@ -293,7 +296,7 @@ def run_app() -> None:
         c1,c2,c3,c4=st.columns(4)
         with c1: aspect=st.selectbox("ভিডিও অনুপাত",["9:16","16:9"])
         with c2: environment=st.selectbox("ব্যাকগ্রাউন্ড",["park","village","river","room","classroom","city","night","field","forest","beach","market"])
-        with c3: character=st.selectbox("চরিত্র",["boy","girl","man","woman","elder","teacher","farmer","fisherman","bou","dadi","rakhal","kishori"])
+        with c3: character=st.selectbox("চরিত্র", list(PRESETS), format_func=lambda key: cast.LABELS.get(key, key))
         with c4: shirt=st.selectbox("চরিত্রের পোশাক",["#2563EB","#D9485F","#15806D","#7C3AED"])
         c5,c6=st.columns(2)
         with c5: weather=st.selectbox("আবহাওয়া",["none","rain","storm","snow","leaves","fog"])
