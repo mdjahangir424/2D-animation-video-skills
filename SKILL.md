@@ -1,6 +1,6 @@
 ---
 name: 2d-animation-video
-description: Create 2D cartoon story and explainer MP4 videos from JSON scenes, with Bangla text, talking characters, gestures, captions and sound. Use for animated stories, social videos and narrated explainers.
+description: Create 2D cartoon story and explainer MP4 videos from JSON scenes, with Bangla text, talking characters, gestures, captions and sound, plus motion graphics videos (animated text, charts, templates, transitions). Use for animated stories, social videos, explainers, intros, promos and lower thirds.
 compatibility: Python 3.10+, Pillow (with libraqm for Bangla), FFmpeg
 ---
 
@@ -18,6 +18,17 @@ python -m pip install -r requirements.txt    # Pillow
 FFmpeg must be on `PATH`. Bangla text needs Pillow with raqm; if the check reports it missing,
 fix that before rendering Bangla. Write scripts and videos to the user's working folder, not into
 this skill's folder.
+
+## Motion graphics (titles, charts, promos, explainers)
+
+For videos without cartoon characters use `motion.py`, and read [docs/MOTION_GRAPHICS.md](docs/MOTION_GRAPHICS.md)
+for the project format. Start from `examples/motion_showcase.json`.
+
+```bash
+python motion.py --preview project.json sheet.png   # view the sheet before rendering
+python motion.py project.json out.mp4
+python motion.py --list
+```
 
 ## Quickest path: a dialogue script
 For dialogue stories write a script instead of JSON (see `examples/story.txt`):

@@ -153,6 +153,17 @@ Windows-এ `run_windows.bat` চালালেও হয়।
 
 **সীমাবদ্ধতা:** চরিত্রগুলো flat 2D, শুধু সামনে ও পাশ থেকে দেখা যায়; ছবির মতো বাস্তব নয়।
 
+## 🎞️ মোশন গ্রাফিক্স
+
+কার্টুন চরিত্র ছাড়াই টাইটেল, ইনফোগ্রাফিক, প্রোমো, লোয়ার থার্ড ও আউট্রো বানান।
+
+```bash
+python motion.py --preview examples/motion_showcase.json sheet.png
+python motion.py examples/motion_showcase.json showcase.mp4
+```
+
+সব অপশন: [মোশন গ্রাফিক্স গাইড](docs/MOTION_GRAPHICS.md)
+
 ## 🗂️ প্রজেক্টের গঠন
 
 | Path | What is in it |
@@ -161,6 +172,7 @@ Windows-এ `run_windows.bat` চালালেও হয়।
 | `render.py`, `story.py`, `app.py` | Render a scene file, turn a script into video, open the Studio app |
 | `engine/` | Drawing: characters, animals, places, weather, movement |
 | `direction/` | Acting, camera and story planning |
+| `motion.py`, `motiongfx/` | Motion graphics: templates, animation, transitions, export |
 | `audio/`, `voice/` | Sounds, music, mixing; Bangla speech and alignment |
 | `studio/` | Studio app editor and timeline |
 | `qa/`, `scripts/`, `tests/` | Checks, install and benchmark scripts, automated tests |
