@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from copy import deepcopy
 
+import cast
+
 PROFILES = {
     "boy": {"blink_period": 3.5, "blink_offset": 0.25, "walk_speed": 8.6, "run_speed": 12.9, "idle_breath": 0.0045},
     "girl": {"blink_period": 3.7, "blink_offset": 0.55, "walk_speed": 8.2, "run_speed": 12.3, "idle_breath": 0.0042},
@@ -21,6 +23,9 @@ PROFILES = {
     "rakhal": {"blink_period": 3.3, "blink_offset": 0.2, "walk_speed": 8.8, "run_speed": 13.0, "idle_breath": 0.0046},
     "kishori": {"blink_period": 3.4, "blink_offset": 0.6, "walk_speed": 8.4, "run_speed": 12.6, "idle_breath": 0.0043},
 }
+
+for _index, (_key, _base) in enumerate(cast.BASES.items()):  # same gait as the base, own blink timing
+    PROFILES[_key] = dict(PROFILES[_base], blink_offset=round(0.2 + (_index * 0.17) % 0.6, 2))
 
 # Small, composable acting beats understood by the existing character timeline.
 PRIMITIVES = {

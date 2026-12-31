@@ -1,5 +1,6 @@
 import pytest
 
+import cast
 from characters import acting_at
 from performance import PROFILES, expand_primitive, resolve_profile
 
@@ -7,7 +8,7 @@ from performance import PROFILES, expand_primitive, resolve_profile
 def test_every_character_preset_has_a_complete_performance_profile():
     expected = {"blink_period", "blink_offset", "walk_speed", "run_speed", "idle_breath"}
     assert set(PROFILES) == {"boy", "girl", "man", "woman", "elder", "teacher",
-                             "farmer", "fisherman", "bou", "dadi", "rakhal", "kishori"}
+                             "farmer", "fisherman", "bou", "dadi", "rakhal", "kishori", *cast.BASES}
     assert all(set(profile) == expected for profile in PROFILES.values())
 
 

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import math
 
+import cast
+
 SIT_DROP = 0.2
 ANKLE_Y = -0.035
 
@@ -35,6 +37,9 @@ BODIES.update({
     "rakhal": {**BODIES["boy"], "waist_w": 0.070},
     "kishori": {**BODIES["girl"], "tunic": 0.13},
 })
+
+
+BODIES.update({key: BODIES[base] for key, base in cast.BASES.items()})
 
 
 def body(preset):
