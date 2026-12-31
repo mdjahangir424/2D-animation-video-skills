@@ -1,0 +1,18 @@
+{
+  "format": "16:9",
+  "theme": "midnight",
+  "fps": 30,
+  "auto_sfx": true,
+  "effects": {"vignette": 0.35, "grain": 0.15},
+  "scenes": [
+    {"template": "intro", "title": "মোশন গ্রাফিক্স স্টুডিও", "subtitle": "বাংলা টেক্সট থেকে প্রফেশনাল ভিডিও", "duration": 3.5},
+    {"template": "bullets", "title": "যা যা পাবেন", "items": ["অ্যানিমেটেড টাইপোগ্রাফি", "চার্ট, কাউন্টার ও ইনফোগ্রাফিক", "প্রফেশনাল ট্রানজিশন", "লোয়ার থার্ড, লোগো ও আউট্রো"], "transition": "push", "duration": 4.5},
+    {"template": "stats", "title": "এক নজরে", "items": [{"value": 12, "label": "রেডিমেড টেমপ্লেট", "bangla": true}, {"value": 12, "label": "ট্রানজিশন", "bangla": true}, {"value": 60, "label": "সর্বোচ্চ FPS", "bangla": true}], "transition": "zoom", "duration": 4},
+    {"template": "chart", "title": "মাসিক ভিউ", "chart": "bar", "suffix": "K", "data": [{"label": "জানু", "value": 12}, {"label": "ফেব", "value": 19}, {"label": "মার্চ", "value": 27}, {"label": "এপ্রিল", "value": 41}], "transition": "wipe", "duration": 4},
+    {"template": "steps", "title": "কাজের ধাপ", "items": ["স্ক্রিপ্ট লিখুন", "টেমপ্লেট বাছুন", "প্রিভিউ দেখুন", "রেন্ডার করুন"], "transition": "blinds", "duration": 4.5},
+    {"template": "comparison", "title": "পার্থক্য", "left": {"title": "আগে", "items": ["শুধু কার্টুন দৃশ্য", "সীমিত লেখা"]}, "right": {"title": "এখন", "items": ["মোশন গ্রাফিক্স", "চার্ট ও টেমপ্লেট"]}, "transition": "color_sweep", "duration": 4},
+    {"template": "quote", "quote": "ভালো ডিজাইন চোখে পড়ে, ভালো মোশন মনে থাকে।", "author": "মোশন স্টুডিও", "transition": "iris", "duration": 4},
+    {"template": "logo_reveal", "title": "আপনার ব্র্যান্ড", "transition": "glitch", "duration": 3},
+    {"template": "outro", "title": "ধন্যবাদ!", "button": "সাবস্ক্রাইব করুন", "subtitle": "পরের ভিডিওতে দেখা হবে", "transition": "whip", "duration": 3.5}
+  ]
+}

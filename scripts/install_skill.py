@@ -14,11 +14,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "2d-animation-video"
-FILES = ("SKILL.md", "README.md", "LICENSE", "VERSION", "_paths.py", "app.py", "render.py",
+FILES = ("SKILL.md", "README.md", "LICENSE", "VERSION", "_paths.py", "app.py", "render.py", "motion.py",
          "story.py", "human_voice_evaluation.py", "environment.yml", "run_windows.bat",
          "requirements.txt", "requirements-app.txt", "requirements-speech.txt",
          "requirements-voice.txt")
-FOLDERS = ("assets", "audio", "direction", "docs", "engine", "examples", "packaging", "qa",
+FOLDERS = ("assets", "audio", "direction", "docs", "engine", "examples", "motiongfx", "packaging", "qa",
            "scripts", "studio", "voice")
 
 

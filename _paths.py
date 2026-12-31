@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 
-FOLDERS = ("engine", "direction", "audio", "voice", "studio", "qa")
+FOLDERS = ("engine", "direction", "audio", "voice", "studio", "qa", "motiongfx")
 ROOT = Path(__file__).resolve().parent
 
 for _folder in FOLDERS:
