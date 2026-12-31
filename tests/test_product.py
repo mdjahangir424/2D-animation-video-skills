@@ -146,13 +146,15 @@ def test_app_voice_mode_builds_a_preview():
     assert len(app.session_state["project"]["config"]["scenes"]) == 2
 
 
-def test_script_video_always_has_natural_sound_and_music():
+def test_script_video_has_natural_sound_and_opt_in_music():
     cfg = story.build("@ village\nএক।\n@ river | night\n~ sad\nদুই।\n@ room\n~ none\nতিন।\n")
     first, second, third = cfg["scenes"]
     assert (first["mood"], second["mood"], third["mood"]) == ("calm", "sad", "none")
     assert [s["name"] for s in first["sounds"]] == ["birds", "leaves"]
     assert {s["name"] for s in second["sounds"]} == {"crickets", "water", "leaves", "frogs", "splash"}
     assert not third["sounds"]
+    assert not [e for e in render.sound_events(cfg) if e["name"] == "music"]  # off by default
+    cfg["builtin_music"] = True
     events = render.sound_events(cfg)
     assert [e["mood"] for e in events if e["name"] == "music"] == ["calm", "sad"]
     cfg["music"] = "own.mp3"
