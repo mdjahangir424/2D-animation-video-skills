@@ -344,10 +344,13 @@ def build(text, portrait=False, base=None, workdir=None, speak=None,
                     actors[partner]["actions"] += reaction["actions"][partner]
                 if partner:
                     action["look"] = gaze_offset(actor["x"], actors[partner]["x"])
-                    actors[partner]["actions"].append({
-                        "at": start,
-                        "look": gaze_offset(actors[partner]["x"], actor["x"]),
-                    })
+                    # Everyone on stage turns to whoever is talking, not just the partner.
+                    for other in people:
+                        if other != speaker:
+                            actors[other]["actions"].append({
+                                "at": start, "blend": 0.4,
+                                "look": gaze_offset(actors[other]["x"], actor["x"]),
+                            })
                 interaction_kind = next((mod for mod in mods if mod in INTERACTION_KINDS), None)
                 interaction_kind = interaction_kind or infer_interaction(beat["text"])
                 if interaction_kind:

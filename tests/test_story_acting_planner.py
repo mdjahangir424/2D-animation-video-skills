@@ -5,7 +5,7 @@ def test_dialogue_compiler_infers_emotion_and_gesture_from_bengali():
     cfg = story.build("রাহিম = boy\nরাহিম: আজ আমি খুব খুশি!\n")
     actor = next(obj for obj in cfg["scenes"][0]["objects"] if obj["type"] == "person")
     assert actor["actions"][0]["expression"] == "happy"
-    assert actor["actions"][0]["arm_pose"] == "cheer"
+    assert actor["actions"][0]["arm_pose"] == "explain"  # joy shows on the face, not by raising both arms
     assert cfg["scenes"][0]["mood"] == "happy"
 
 
