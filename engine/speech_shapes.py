@@ -43,6 +43,30 @@ def units(text):
     return tuple(out) or (("E", 1.0), ("REST", 0.5))
 
 
+def natural_viseme(t, lines, loudness=None, step=0.045):
+    """`viseme_from_text` eased over neighbouring frames, following the voice's loudness.
+
+    Lips do not snap between every letter: the opening is averaged over about a
+    tenth of a second (closures for ব/ম/প stay closed), scaled by how loud the
+    voice is, and rests closed in quiet gaps while a line is still running.
+    """
+    now = viseme_from_text(t, lines)
+    if now is None:
+        return None
+    if loudness is not None and loudness <= 0.06:
+        return {"viseme": "REST", "opening": 0.0}
+    if now["viseme"] == "MBP":
+        return now
+    near = [viseme_from_text(t + d, lines) or {"viseme": "REST", "opening": 0.0} for d in (-step, step)]
+    opening = 0.5 * now["opening"] + 0.25 * (near[0]["opening"] + near[1]["opening"])
+    shape = now["viseme"]
+    if shape in ("L", "CH", "REST") and opening > 0.15:  # a quick consonant keeps the vowel's shape
+        shape = max(near, key=lambda n: n["opening"])["viseme"]
+    if loudness is not None:
+        opening *= 0.6 + 0.4 * min(1.0, loudness / 0.45)
+    return {"viseme": shape, "opening": opening}
+
+
 def viseme_from_text(t, lines):
     """Active mouth shape at time t for [[start, end, text], ...], blended between sounds."""
     for start, end, text in lines:

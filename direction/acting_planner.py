@@ -53,7 +53,8 @@ def plan_beat(text: str, explicit_mods=()) -> dict:
     explicit_emotion = next((m for m in ("smile", "happy", "neutral", "sad", "angry", "surprised") if m in mods), None)
     explicit_pose = next((m for m in ("swing", "idle", "wave", "hands_on_hips", "point", "think", "cheer", "shrug", "explain", "clap") if m in mods), None)
     emotion = explicit_emotion or infer_emotion(text)
-    pose = explicit_pose or infer_pose(text) or ("cheer" if emotion == "happy" else "explain")
+    # Being happy shows on the face; both arms go up only for real celebration words.
+    pose = explicit_pose or infer_pose(text) or "explain"
     cues = {"expression": emotion or "smile", "arm_pose": pose, "source": "explicit" if explicit_emotion or explicit_pose else "inferred"}
     if _has(text, ("হ্যাঁ", "ঠিক বলেছ", "ঠিক আছে", "সম্মতি", "yes", "okay", "correct")):
         cues["head_nod"] = 0.045

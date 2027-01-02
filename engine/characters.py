@@ -234,7 +234,8 @@ def draw_person(layer, obj, t):
     preset = obj.get("preset", "boy")
     look_cfg = {**PRESETS.get(preset, PRESETS["boy"]), **resolve_profile(preset, obj.get("performance")), **obj}
     act = acting_at(look_cfg, t)
-    look_cfg["look"] = act["look"]
+    # `look` is in screen space; a mirrored character is drawn facing the other way.
+    look_cfg["look"] = act["look"] * (-1 if act["facing"] < 0 else 1)
     look_cfg["walk"] = act["walk"]
     look_cfg["_blink"] = act["blink"]
     look_cfg.update({"_facial_" + key: value for key, value in resolve_facial_state(look_cfg, t).items()})
@@ -721,7 +722,8 @@ def _draw(pen, o, t, act):
                + mechanics["breath"] * 0.18)
     shift = gaitlib.stance_shift(o, t, walking, sit)
     talk = gaitlib.speech_level(o, t)
-    sway = mechanics["torso_sway"] + shift
+    yaw = max(-1.0, min(1.0, float(o.get("look", 0)) / 32.0))  # head turned towards someone
+    sway = mechanics["torso_sway"] + shift + yaw * 0.018  # chest leans to the listener
     head_cy += talk * 0.005 * math.sin(t * 5.4)
     head_pen = _Pen(pen.d, pen.ox + (mechanics["head_lag"] + shift * 0.8) * pen.k, pen.oy, pen.k)
 
@@ -756,7 +758,7 @@ def _draw(pen, o, t, act):
     pen.blob([(sway - neck_w, chin), (sway + neck_w, chin), (sway + neck_w, head_cy + hr * 1.16),
               (sway, head_cy + hr * 1.22), (sway - neck_w, head_cy + hr * 1.16)], _shade(skin, 0.86))
     torso = [(x, shoulder_y + y) for x, y in _front_torso_outline(
-        sway, body["shoulder_w"] * 0.86, body["waist_w"], body["hip_w"], hip_y - shoulder_y + 0.025)]
+        sway, body["shoulder_w"] * 0.86 * (1 - 0.1 * abs(yaw)), body["waist_w"], body["hip_w"], hip_y - shoulder_y + 0.025)]
     pen.blob(torso, shirt, line, smooth=False)
     pen.stroke([(sway + body["shoulder_w"] * 0.78, shoulder_y + 0.055),
                 (sway + body["waist_w"] * 0.76, shoulder_y + (hip_y - shoulder_y) * 0.64),
@@ -779,11 +781,12 @@ def _draw(pen, o, t, act):
         pen.line([(sway - body["hip_w"], hip_y + 0.002), (sway + body["hip_w"], hip_y + 0.002)],
                  _shade(c["pants"], 0.7), 0.016, round_ends=False)
     # Collar, placket and folds give the clothing volume.
-    pen.blob([(sway - neck_w * 1.05, shoulder_y - 0.014), (sway, shoulder_y + 0.036),
+    chest = sway + yaw * 0.022  # collar and buttons show which way the body faces
+    pen.blob([(sway - neck_w * 1.05, shoulder_y - 0.014), (chest, shoulder_y + 0.036),
               (sway + neck_w * 1.05, shoulder_y - 0.014)], skin, smooth=False)
-    pen.line([(sway - neck_w * 1.3, shoulder_y - 0.014), (sway, shoulder_y + 0.042),
+    pen.line([(sway - neck_w * 1.3, shoulder_y - 0.014), (chest, shoulder_y + 0.042),
               (sway + neck_w * 1.3, shoulder_y - 0.014)], _shade(shirt, 1.4), 0.012, round_ends=False)
-    pen.line([(sway, shoulder_y + 0.05), (sway, shoulder_y + 0.15)], _shade(shirt, 0.78), 0.004)
+    pen.line([(chest, shoulder_y + 0.05), (chest, shoulder_y + 0.15)], _shade(shirt, 0.78), 0.004)
     for side in (-1, 1):
         pen.stroke([(sway + side * body["waist_w"] * 0.95, hip_y - 0.085),
                     (sway + side * body["waist_w"] * 0.35, hip_y - 0.062)], _shade(shirt, 0.82), 0.006)
@@ -813,29 +816,37 @@ def _draw(pen, o, t, act):
     if o.get("ghomta"):
         _ghomta_back(head_pen, o, hr, head_cy, line)
     for side in (-1, 1):
-        head_pen.ellipse(side * hr * 0.97, head_cy + hr * 0.1, hr * 0.15, hr * 0.22, fill=skin, outline=line)
-        head_pen.stroke([(side * hr * 1.01, head_cy), (side * hr * 1.06, head_cy + hr * 0.1),
-                         (side * hr * 0.98, head_cy + hr * 0.2)], _shade(skin, 0.8), hr * 0.035)
-    head_pen.blob([(x * hr * 0.96, head_cy + y * hr) for x, y in _front_head_outline()],
+        ear = -yaw * hr * 0.24  # turning hides the far ear and shows the near one
+        head_pen.ellipse(side * hr * 0.97 + ear, head_cy + hr * 0.1, hr * 0.15, hr * 0.22, fill=skin, outline=line)
+        if side * yaw < 0.35:
+            head_pen.stroke([(side * hr * 1.01 + ear, head_cy), (side * hr * 1.06 + ear, head_cy + hr * 0.1),
+                             (side * hr * 0.98 + ear, head_cy + hr * 0.2)], _shade(skin, 0.8), hr * 0.035)
+    jaw = _jaw_drop(o)
+    head_pen.blob([(x * hr * 0.96 + yaw * hr * 0.17 * max(0.0, y),
+                    head_cy + y * hr + jaw * hr * max(0.0, y - 0.35))
+                   for x, y in _front_head_outline()],
                   skin, line, width=0.007)
     head_pen.stroke([(x * hr * 0.87, head_cy + y * hr * 0.93) for x, y in
                      [(0.97, -0.2), (0.94, 0.30), (0.78, 0.66), (0.50, 0.91), (0.16, 1.02)]],
                     _shade(skin, 0.91), hr * 0.085)
-    _hair_front(head_pen, style, c["hair"], hr, head_cy)
-    _face(head_pen, o, t, expression, hr, head_cy, line, c["hair"])
+    turned = _Pen(head_pen.d, head_pen.ox + yaw * hr * 0.15 * head_pen.k, head_pen.oy, head_pen.k)
+    _hair_front(turned, style, c["hair"], hr, head_cy)
+    face_pen = _Pen(head_pen.d, head_pen.ox + yaw * hr * 0.33 * head_pen.k, head_pen.oy, head_pen.k)
+    face_pen.img = head_pen.img
+    _face(face_pen, o, t, expression, hr, head_cy, line, c["hair"], yaw)
     if o.get("ghomta"):
         _ghomta_front(head_pen, o, hr, head_cy)
     _headwear(head_pen, o, hr, head_cy)
     if tilt_layer is not None:
         neck = head_pen.p(0.0, head_cy + hr * 1.05)
-        tilt = gaitlib.head_tilt(o, t) + talk * 1.2 * math.sin(t * 3.1)
+        tilt = gaitlib.head_tilt(o, t) + talk * 2.2 * math.sin(t * 3.1) - yaw * 2.0
         tilt_layer = tilt_layer.rotate(tilt, resample=Image.Resampling.BICUBIC, center=neck)
         pen.img.alpha_composite(tilt_layer)
     head_pen = body_pen
 
     # Arms go last so gestures can pass in front of the face.
     for index, side in enumerate((-1, 1)):
-        shoulder = (side * body["shoulder_w"] * 0.80 + sway, shoulder_y + 0.035)
+        shoulder = (side * body["shoulder_w"] * 0.80 * (1 - 0.1 * abs(yaw)) + sway, shoulder_y + 0.035)
         *joints, wrist = arm_joints(o, POSES, t, previous, pose, index, shoulder, side,
                                     walking=walking, running=running, phase=phase,
                                     stride_scale=mechanics["stride_scale"])
@@ -971,7 +982,7 @@ def _eye(pen, o, ex, ey, half_w, half_h, pupil_dx, hr, line, lashes, side):
                  line, hr * 0.04)
 
 
-def _face(pen, o, t, expression, hr, cy, line, hair):
+def _face(pen, o, t, expression, hr, cy, line, hair, yaw=0.0):
     period = float(o.get("blink_period", 3.7))
     blink = max(float(o.get("_blink", 0.0)),
                  1.0 if abs((t + float(o.get("blink_offset", 0.4))) % period - 0.12) < 0.07 else 0.0)
@@ -979,21 +990,23 @@ def _face(pen, o, t, expression, hr, cy, line, hair):
     look = max(-0.07, min(0.07, float(o.get("look", 0)) / max(1.0, size * 0.19)))
     # Eyes are never perfectly still: small jumps of attention every second or two.
     glance = math.floor(t / 1.4 + float(o.get("blink_offset", 0.4)) * 3)
-    look += ((glance * 37) % 7 - 3) * 0.006
+    look += ((glance * 37) % 7 - 3) * 0.006 * (1 - 0.8 * abs(yaw))  # eyes hold on the listener
     skin = o.get("skin", "#F1C29B")
     lashes = anatomy.body(o.get("preset", "boy"))["lashes"]
     brow = _shade(hair, 0.9) if not o.get("old") else "#B9B4AE"
     eye_y = cy - hr * 0.02
     for side in (-1, 1):
-        ex = side * hr * 0.4
-        if blink > 0.82 or expression == "happy":
+        far = abs(yaw) if side * yaw > 0 else 0.0  # the far eye is foreshortened
+        ex = side * hr * 0.4 * (1 - 0.22 * far)
+        # Laughing eyes close only when facing the camera; talking to someone keeps them open.
+        if blink > 0.82 or (expression == "happy" and abs(yaw) < 0.5):
             pen.d.arc(pen.box(ex - hr * 0.18, eye_y - hr * 0.08, ex + hr * 0.18, eye_y + hr * 0.16),
                       200, 340, fill=line, width=pen.w(hr * 0.065))
         else:
             big = 1.16 if expression == "surprised" else 1.0
             eye_height = max(0.025, float(o.get("_facial_eye_open", 1.0)) * (1.0 - blink * 0.9) * (1.0 - 0.65 * float(o.get("_facial_squint", 0.0))))
-            _eye(pen, o, ex, eye_y, hr * 0.225 * big, hr * (0.155 if lashes else 0.14) * big * eye_height,
-                 look * hr * 1.1, hr, line, lashes, side)
+            _eye(pen, o, ex, eye_y, hr * 0.225 * big * (1 - 0.3 * far), hr * (0.155 if lashes else 0.14) * big * eye_height,
+                 look * hr * (1.1 + 0.9 * abs(yaw)), hr, line, lashes, side)
         inner, outer = -0.37, -0.33
         if expression == "angry":
             inner, outer = -0.21, -0.38
@@ -1003,15 +1016,17 @@ def _face(pen, o, t, expression, hr, cy, line, hair):
             inner, outer = -0.42, -0.40
         lift = float(o.get("_facial_brow_raise", 0.0)) * 0.18
         lift += gaitlib.speech_level(o, t) * max(0.0, math.sin(t * 2.9)) ** 4 * 0.07  # emphasis
-        pen.chain([(side * hr * 0.19, cy + hr * (inner - lift)),
-                   (side * hr * 0.44, cy + hr * ((inner + outer) / 2 - 0.035 - lift)),
-                   (side * hr * 0.66, cy + hr * (outer - lift))],
+        pen.chain([(side * (1 - 0.22 * far) * hr * 0.19, cy + hr * (inner - lift)),
+                   (side * (1 - 0.22 * far) * hr * 0.44, cy + hr * ((inner + outer) / 2 - 0.035 - lift)),
+                   (side * (1 - 0.22 * far) * hr * 0.66, cy + hr * (outer - lift))],
                   (hr * 0.08, hr * 0.07, hr * 0.028), brow, brow, edge=0.0)
-        pen.ellipse(side * hr * 0.56, cy + hr * 0.32, hr * 0.15, hr * 0.07, fill=_blush(skin))
+        pen.ellipse(side * (1 - 0.22 * far) * hr * 0.56, cy + hr * 0.32, hr * 0.15, hr * 0.07, fill=_blush(skin))
     # Nose: a soft side plane, rounded tip and nostrils.
     shadow = _shade(skin, 0.76)
-    pen.stroke([(hr * 0.045, cy + hr * 0.04), (hr * 0.07, cy + hr * 0.18), (hr * 0.12, cy + hr * 0.26),
-                (hr * 0.055, cy + hr * 0.305)], shadow, hr * 0.034)
+    point = -1 if yaw < -0.2 else 1  # the nose points where the head turns
+    tip = hr * (1 + 0.5 * abs(yaw)) * point
+    pen.stroke([(0.045 * tip, cy + hr * 0.04), (0.07 * tip, cy + hr * 0.18), (0.12 * tip, cy + hr * 0.26),
+                (0.055 * tip, cy + hr * 0.305)], shadow, hr * 0.034)
     pen.stroke([(-hr * 0.11, cy + hr * 0.26), (-hr * 0.045, cy + hr * 0.305), (hr * 0.015, cy + hr * 0.29)],
                shadow, hr * 0.03)
     if o.get("beard"):
@@ -1197,6 +1212,14 @@ def _draw_side(pen, o, t, act):
         _gamcha(pen, o, lean + body["shoulder_w"] * 0.45, shoulder_y, hip_y, body)
 
 
+def _jaw_drop(o):
+    """How far the chin drops (in head radii) for the current mouth shape."""
+    viseme = o.get("_viseme_state")
+    if viseme:
+        return 0.13 * max(0.0, min(1.0, float(viseme.get("opening", 0.0))))
+    return 0.07 * max(0.0, min(1.0, float(o.get("_audio_level", 0.0))))
+
+
 def _mouth(pen, o, t, expression, hr, my, line):
     def oval(half_w, half_h, tongue=True):
         pen.ellipse(0, my, half_w, half_h, fill="#7E2036", outline=line, width=0.006)
@@ -1215,6 +1238,13 @@ def _mouth(pen, o, t, expression, hr, my, line):
                     (half_w * 0.9, my + half_h * 0.45)], rose, hr * 0.055)
 
     viseme = o.get("_viseme_state")
+    if viseme and viseme.get("viseme") == "REST":  # relaxed lips between words
+        curve = {"happy": 0.07, "smile": 0.045, "sad": -0.045, "angry": -0.035}.get(expression, 0.0)
+        pen.stroke([(-hr * 0.17, my - hr * curve), (0, my + hr * curve * 0.5), (hr * 0.17, my - hr * curve)],
+                   "#7A263A", hr * 0.055)
+        pen.stroke([(-hr * 0.09, my + hr * 0.085), (0, my + hr * 0.105), (hr * 0.09, my + hr * 0.085)],
+                   "#B4525C", hr * 0.035)
+        return
     if viseme:
         g = viseme_geometry(viseme.get("viseme", "REST"), float(viseme.get("opening", 0.0)))
         w, h, shape = hr * g["width"] * 1.15, max(hr * 0.012, hr * g["height"]), g["shape"]

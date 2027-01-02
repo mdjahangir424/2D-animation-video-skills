@@ -27,7 +27,8 @@ import audio_mastering
 import audio_intelligence
 import gait as gaitlib
 import nature
-from speech_shapes import viseme_from_text
+from speech_shapes import natural_viseme
+from conversation import direct
 from weather import draw_weather, grade, time_tint, darkness, WEATHER, TIMES
 
 BUNDLED_FONT = ROOT / "assets" / "fonts" / "NotoSansBengali.ttf"
@@ -599,7 +600,7 @@ def render_frame(cfg, sc, size, t, level=0.0):
         box=(left,top,left+size[0]/z,top+size[1]/z)
         frame=frame.resize(size,Image.Resampling.LANCZOS,box=box)
     actors=Image.new("RGBA",size,(0,0,0,0)); titles=[]
-    for obj in sc.get("objects",[]):
+    for obj in direct(sc.get("objects",[])):
         if obj.get("type") in ("person","animal"):
             obj=dict(obj)
             # Walk and face the travel direction while x is animating.
@@ -621,8 +622,8 @@ def render_frame(cfg, sc, size, t, level=0.0):
             elif obj.get("phonemes"):
                 obj["_viseme_state"]=viseme_at(t,obj["phonemes"])
             else:
-                shape=viseme_from_text(t,obj.get("mouth_text",[]))
-                if shape and (not obj.get("lip_sync") or level>0.06):
+                shape=natural_viseme(t,obj.get("mouth_text",[]),level if obj.get("lip_sync") else None)
+                if shape:
                     obj["_viseme_state"]=shape
                 elif obj.get("lip_sync"):
                     obj["_audio_level"]=level
